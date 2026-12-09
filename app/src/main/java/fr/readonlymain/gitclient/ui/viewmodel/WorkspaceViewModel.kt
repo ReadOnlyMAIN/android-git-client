@@ -128,7 +128,12 @@ class WorkspaceViewModel @Inject constructor(
             val actualBranch = gitRepository.checkoutBranch(path, newBranch).getOrThrow()
             if (!current(path, generation)) return@action
             val nextGeneration = ++version
-            state.value = state.value.copy(branchName = actualBranch, selectedUnstaged = emptySet(), selectedStaged = emptySet())
+            state.value = state.value.copy(
+                branchName = actualBranch,
+                selectedUnstaged = emptySet(),
+                selectedStaged = emptySet(),
+                discardRequest = null
+            )
             repositoriesPreferences.saveSelectedBranch(actualBranch)
             refreshAfterOperation(Result.success(Unit)) { refresh(path, nextGeneration) }
         }
@@ -221,11 +226,23 @@ class WorkspaceViewModel @Inject constructor(
     fun unstageAll() = mutate("All files unstaged") { gitRepository.unstageFiles(it, null) }
 
     fun discardSelection() {
-        val selection = selectedUnstagedFiles.value
-        val files = (selection.ifEmpty { unstagedFiles.value }).toList()
+        val workspace = state.value
+        if (workspace.repositoryPath == null) return
+        val selection = workspace.selectedUnstaged
+        val files = selection.ifEmpty { workspace.status.unstaged }.sorted()
         if (files.isEmpty()) return
-        mutate(if (selection.isEmpty()) "All changes discarded" else "Changes discarded for ${files.size} files") {
-            gitRepository.discardFiles(it, files)
+        state.value = workspace.copy(discardRequest = DiscardRequest(files, allUnstaged = selection.isEmpty()))
+    }
+
+    fun dismissDiscard() {
+        state.value = state.value.copy(discardRequest = null)
+    }
+
+    fun confirmDiscard() {
+        val request = state.value.discardRequest ?: return
+        dismissDiscard()
+        mutate("Unstaged changes discarded") {
+            gitRepository.discardFiles(it, request.files)
         }
     }
 
@@ -289,7 +306,8 @@ class WorkspaceViewModel @Inject constructor(
                     branches = snapshot.branches, commits = snapshot.commits,
                     needPush = snapshot.ahead > 0, needPull = snapshot.behind > 0, status = status,
                     selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged),
-                    selectedStaged = state.value.selectedStaged.intersect(status.staged)
+                    selectedStaged = state.value.selectedStaged.intersect(status.staged),
+                    discardRequest = state.value.discardRequest.takeIf { state.value.branchName == snapshot.branch }
                 )
             }
         } finally {

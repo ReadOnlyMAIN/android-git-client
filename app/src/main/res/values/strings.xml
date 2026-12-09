@@ -1,3 +1,14 @@
 <resources>
     <string name="app_name">AGit Client</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_action">Discard</string>
+    <string name="discard_changes_warning">Untracked files in this list will be permanently deleted.</string>
+    <plurals name="discard_all_unstaged_summary">
+        <item quantity="one">Discard all unstaged changes in %d file.</item>
+        <item quantity="other">Discard all unstaged changes in %d files.</item>
+    </plurals>
+    <plurals name="discard_selected_summary">
+        <item quantity="one">Discard unstaged changes in %d selected file.</item>
+        <item quantity="other">Discard unstaged changes in %d selected files.</item>
+    </plurals>
 </resources>

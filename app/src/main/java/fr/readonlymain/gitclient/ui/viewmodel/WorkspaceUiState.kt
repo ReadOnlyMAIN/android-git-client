@@ -18,5 +18,8 @@ data class WorkspaceUiState(
     val isLoading: Boolean = false,
     val isPushing: Boolean = false,
     val isPulling: Boolean = false,
-    val isSynchronizing: Boolean = false
+    val isSynchronizing: Boolean = false,
+    val discardRequest: DiscardRequest? = null
 )
+
+data class DiscardRequest(val files: List<String>, val allUnstaged: Boolean)

@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
@@ -70,11 +71,12 @@ fun WorkspaceFileLists(
                     )
                     IconButton(
                         onClick = onDiscard,
+                        enabled = state.status.unstaged.isNotEmpty(),
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_outlined_delete),
-                            contentDescription = "Discard"
+                            contentDescription = stringResource(R.string.discard_changes_action)
                         )
                     }
                     IconButton(

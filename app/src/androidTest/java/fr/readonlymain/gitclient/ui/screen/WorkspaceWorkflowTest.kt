@@ -34,7 +34,7 @@ class WorkspaceWorkflowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private var directory: File? = null
 
-    private fun workspace(): WorkspaceViewModel {
+    private fun workspace(withUntrackedFile: Boolean = false): WorkspaceViewModel {
         val root = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "workflow-${UUID.randomUUID()}")
         directory = root
         Git.init().setDirectory(root).setInitialBranch("main").call().use { git ->
@@ -44,6 +44,7 @@ class WorkspaceWorkflowTest {
                 .setCommitter("Test", "test@example.invalid").call()
         }
         File(root, "file.txt").writeText("modified")
+        if (withUntrackedFile) File(root, "untracked.txt").writeText("untracked")
         val preferences = FakeRepositoriesPreferences()
         val config = FakeGitConfigPreferences()
         runBlocking {
@@ -99,5 +100,35 @@ class WorkspaceWorkflowTest {
         compose.onNodeWithText("Review commit").assertExists()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Review commit").assertDoesNotExist()
+    }
+
+    @Test fun compact_workspace_summarizes_discard_before_modifying_files() {
+        val vm = workspace(withUntrackedFile = true)
+        val tracked = File(directory!!, "file.txt")
+        val untracked = File(directory!!, "untracked.txt")
+        compose.setContent {
+            GitClientTheme(ThemeMode.LIGHT) {
+                WorkspaceScreen(remember { SnackbarHostState() }, isCompact = true, viewModel = vm)
+            }
+        }
+        compose.waitUntil(10_000) { vm.unstagedFiles.value.size == 2 }
+        compose.onNodeWithContentDescription("Toggle Button", substring = true).performClick()
+        compose.onNodeWithText("Changes").performClick()
+        compose.onNodeWithContentDescription("Discard").performClick()
+        compose.onNodeWithText("Discard all unstaged changes in 2 files.").assertIsDisplayed()
+        compose.onNodeWithText("Untracked files in this list will be permanently deleted.").assertIsDisplayed()
+        assertThat(tracked.readText()).isEqualTo("modified")
+        assertThat(untracked.exists()).isTrue()
+
+        compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+        compose.onNodeWithText("Discard changes?").assertDoesNotExist()
+        assertThat(tracked.readText()).isEqualTo("modified")
+        assertThat(untracked.exists()).isTrue()
+
+        compose.onNodeWithContentDescription("Discard").performClick()
+        compose.onNodeWithText("Discard", useUnmergedTree = true).performClick()
+        compose.waitUntil(10_000) { vm.unstagedFiles.value.isEmpty() }
+        assertThat(tracked.readText()).isEqualTo("initial")
+        assertThat(untracked.exists()).isFalse()
     }
 }
