@@ -117,8 +117,8 @@ Hosted follow-up validation: [Android checks run #5](https://github.com/ReadOnly
 #### Next step before Phase 2
 
 1. Reconcile workspace state after an interrupted Git operation or a failed branch preference write. **Implemented** with JVM regression coverage for a pull cancelled after repository changes and a successful checkout followed by a failed preference write. Physical-device validation is pending.
-2. Measure workspace opening and refresh on a representative Godot repository on a physical Android device. Record elapsed time and compare CPU and storage activity. Reuse the commit history when the refs that determine it and its sync status are unchanged. Verify that ref changes still trigger a fresh history read.
-3. Install a signed, minified release on a physical device. Clone a test repository, edit a project file in Godot, stage, commit, and push. Check the workspace state after a revoked token and an interrupted transfer.
+2. Reuse commit history when the refs that determine it and its sync status are unchanged. **Implemented** with JVM regression coverage for worktree-only changes, new commits, and remote ref changes. Before/after measurements of elapsed time and CPU, storage, and network activity on a physical Android device with a representative Godot repository are pending.
+3. **Next implementation step — signed release smoke test.** Install a signed, minified release on a physical device. Clone a test repository, edit a project file in Godot, stage, commit, and push. Check the workspace state after a revoked token and an interrupted transfer.
 
 **Battery use is the optimization priority.** Compare idle, history refresh, and fetch scenarios on the same physical device and network. Measure CPU, storage, and network activity before and after reducing redundant work.
 

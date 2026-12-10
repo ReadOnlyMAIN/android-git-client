@@ -18,14 +18,17 @@ import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.ListBranchCommand
 import org.eclipse.jgit.api.ResetCommand
 import org.eclipse.jgit.lib.BranchTrackingStatus
+import org.eclipse.jgit.lib.ObjectId
 import org.eclipse.jgit.lib.ProgressMonitor
 import org.eclipse.jgit.revwalk.RevWalk
 import org.eclipse.jgit.transport.RefSpec
 import org.eclipse.jgit.transport.RemoteRefUpdate
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Collections
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -422,6 +425,23 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     //endregion
 
     //region Commit Management
+    private data class HistoryKey(
+        val gitDirectory: String,
+        val branch: String,
+        val head: ObjectId?,
+        val localRefs: Map<String, ObjectId>,
+        val remoteRefs: Map<String, ObjectId>,
+        val shallowCommits: Set<ObjectId>,
+        val locale: Locale,
+        val timeZone: TimeZone
+    )
+
+    private data class CachedHistory(val key: HistoryKey, val commits: List<CommitInfo>)
+
+    // Keep only the most recently read history to bound retention across repositories.
+    @Volatile
+    private var cachedHistory: CachedHistory? = null
+
     /**
      * Retrieves the list of commits from the current branch of a local Git repository.
      *
@@ -439,10 +459,8 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     ): List<CommitInfo> =
         withContext(Dispatchers.IO) {
             val commitList = mutableListOf<CommitInfo>()
-            val dateFormatter = SimpleDateFormat(
-                "dd/MM/yyyy HH:mm",
-                Locale.getDefault()
-            )
+            val locale = Locale.getDefault()
+            val dateFormatter = SimpleDateFormat("dd/MM/yyyy HH:mm", locale)
 
             try {
                 Git.open(File(repoPath)).use { git ->
@@ -450,33 +468,41 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
 
                     val targetBranch = if (branchName.isNullOrBlank()) repo.branch else branchName
 
+                    fun refs(prefix: String): Map<String, ObjectId> =
+                        repo.refDatabase.getRefsByPrefix(prefix).mapNotNull { ref ->
+                            ref.objectId?.let { ref.name to it }
+                        }.toMap()
+
+                    // Every local and remote tip can affect commit badges, even on other branches.
+                    val key = HistoryKey(
+                        gitDirectory = repo.directory.canonicalPath,
+                        branch = targetBranch,
+                        head = repo.resolve("HEAD"),
+                        localRefs = refs("refs/heads/"),
+                        remoteRefs = refs("refs/remotes/"),
+                        shallowCommits = repo.objectDatabase.shallowCommits.toSet(),
+                        locale = locale,
+                        timeZone = dateFormatter.timeZone
+                    )
+                    cachedHistory?.takeIf { it.key == key }?.let { return@withContext it.commits }
+
+                    val tips = buildSet {
+                        key.localRefs["refs/heads/$targetBranch"]?.let { add(it) }
+                        key.remoteRefs.forEach { (name, id) ->
+                            if (name.removePrefix("refs/remotes/").substringAfter('/') == targetBranch) {
+                                add(id)
+                            }
+                        }
+                    }
                     val logCommand = git.log()
-                    var hasStarted = false
-
-                    // Add local branch
-                    val localRef = repo.resolve("refs/heads/$targetBranch")
-                    if (localRef != null) {
-                        logCommand.add(localRef)
-                        hasStarted = true
+                    if (tips.isEmpty()) {
+                        logCommand.add(key.head ?: return@withContext emptyList())
+                    } else {
+                        tips.forEach { logCommand.add(it) }
                     }
 
-                    // Add all remote tracking branches with that name
-                    repo.refDatabase.getRefsByPrefix("refs/remotes/").forEach { ref ->
-                        if (ref.name.removePrefix("refs/remotes/").substringAfter('/') == targetBranch) {
-                            logCommand.add(ref.objectId)
-                            hasStarted = true
-                        }
-                    }
-
-                    if (!hasStarted) {
-                        val head = repo.resolve("HEAD") ?: return@withContext emptyList()
-                        logCommand.add(head)
-                    }
-
-                    suspend fun reachable(prefix: String): Set<String> = RevWalk(repo).use { walk ->
-                        repo.refDatabase.getRefsByPrefix(prefix).forEach { ref ->
-                            walk.markStart(walk.parseCommit(ref.objectId))
-                        }
+                    suspend fun reachable(tips: Collection<ObjectId>): Set<String> = RevWalk(repo).use { walk ->
+                        tips.forEach { walk.markStart(walk.parseCommit(it)) }
                         buildSet {
                             for (commit in walk) {
                                 coroutineContext.ensureActive()
@@ -485,8 +511,8 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                         }
                     }
                     // Two linear traversals replace a reachability walk for every commit/ref pair.
-                    val localCommits = reachable("refs/heads/")
-                    val remoteCommits = reachable("refs/remotes/")
+                    val localCommits = reachable(key.localRefs.values)
+                    val remoteCommits = reachable(key.remoteRefs.values)
 
                     val logs = logCommand.call()
                     (logs as? AutoCloseable).use {
@@ -516,13 +542,15 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                             )
                         }
                     }
+                    coroutineContext.ensureActive()
+                    val commits = Collections.unmodifiableList(commitList)
+                    cachedHistory = CachedHistory(key, commits)
+                    commits
                 }
             } catch (e: Exception) {
                 e.preserveCancellation()
                 throw classifyGitFailure(e)
             }
-
-            return@withContext commitList
         }
     //endregion
 
