@@ -16,6 +16,7 @@ import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
 import fr.readonlymain.gitclient.data.repository.GitRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,9 +26,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -134,8 +137,19 @@ class WorkspaceViewModel @Inject constructor(
                 selectedStaged = emptySet(),
                 discardRequest = null
             )
-            repositoriesPreferences.saveSelectedBranch(actualBranch)
+            val preferenceError = try {
+                repositoriesPreferences.saveSelectedBranch(actualBranch)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e
+            }
             refreshAfterOperation(Result.success(Unit)) { refresh(path, nextGeneration) }
+            if (preferenceError != null && current(path, nextGeneration)) {
+                val detail = preferenceError.localizedMessage ?: "Unknown error"
+                events.send(UiEvent.Error("Cannot save selected branch: $detail"))
+            }
         }
     }
 
@@ -156,17 +170,17 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onSynchronize() {
-        if (syncJob?.isActive == true) { syncJob?.cancel(); return }
+        if (syncJob?.isCompleted == false) { syncJob?.cancel(); return }
         syncJob = remote(RemoteAction.FETCH)
     }
 
     fun onPull() {
-        if (pullJob?.isActive == true) { pullJob?.cancel(); return }
+        if (pullJob?.isCompleted == false) { pullJob?.cancel(); return }
         pullJob = remote(RemoteAction.PULL)
     }
 
     fun onPush() {
-        if (pushJob?.isActive == true) { pushJob?.cancel(); return }
+        if (pushJob?.isCompleted == false) { pushJob?.cancel(); return }
         pushJob = remote(RemoteAction.PUSH)
     }
 
@@ -190,6 +204,28 @@ class WorkspaceViewModel @Inject constructor(
             }
             // A failed pull can still change the worktree or enter a conflicted state.
             refreshAfterOperation(result) { refresh(path, generation) }
+        } catch (e: CancellationException) {
+            if (viewModelScope.isActive && current(path, generation)) {
+                // Keep the action lock until the local snapshot has caught up with any Git changes.
+                withContext(NonCancellable) {
+                    var refreshFailed = false
+                    try {
+                        refresh(path, generation)
+                    } catch (refreshCancellation: CancellationException) {
+                        throw refreshCancellation
+                    } catch (_: Exception) {
+                        refreshFailed = true
+                    }
+
+                    if (viewModelScope.isActive && current(path, generation)) {
+                        if (operation == RemoteAction.PULL) events.trySend(UiEvent.Info("Pull cancelled"))
+                        if (refreshFailed) {
+                            events.trySend(UiEvent.Error("Repository information could not be refreshed after cancellation"))
+                        }
+                    }
+                }
+            }
+            throw e
         } finally {
             busy(false)
         }

@@ -116,7 +116,7 @@ Hosted follow-up validation: [Android checks run #5](https://github.com/ReadOnly
 
 #### Next step before Phase 2
 
-1. Reconcile workspace state after an interrupted Git operation or a failed preference write. Cover a pull cancelled after it changes repository state and a successful checkout followed by a failed preference write with regression tests.
+1. Reconcile workspace state after an interrupted Git operation or a failed branch preference write. **Implemented** with JVM regression coverage for a pull cancelled after repository changes and a successful checkout followed by a failed preference write. Physical-device validation is pending.
 2. Measure workspace opening and refresh on a representative Godot repository on a physical Android device. Record elapsed time and compare CPU and storage activity. Reuse the commit history when the refs that determine it and its sync status are unchanged. Verify that ref changes still trigger a fresh history read.
 3. Install a signed, minified release on a physical device. Clone a test repository, edit a project file in Godot, stage, commit, and push. Check the workspace state after a revoked token and an interrupted transfer.
 
