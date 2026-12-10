@@ -114,6 +114,17 @@ Local follow-up validation: 76 JVM tests passed, lint completed without errors, 
 
 Hosted follow-up validation: [Android checks run #5](https://github.com/ReadOnlyMAIN/android-git-client/actions/runs/38569001536) passed all three jobs (`verify`, API 34, API 36) for commit `dbf718f`, including the Gradle 9.6.0 wrapper update. Local Gradle 9.6.0 checks also passed.
 
+#### Next step before Phase 2
+
+1. Reconcile workspace state after an interrupted Git operation or a failed preference write. Cover a pull cancelled after it changes repository state and a successful checkout followed by a failed preference write with regression tests.
+2. Measure workspace opening and refresh on a representative Godot repository on a physical Android device. Record elapsed time and compare CPU and storage activity. Reuse the commit history when the refs that determine it and its sync status are unchanged. Verify that ref changes still trigger a fresh history read.
+3. Install a signed, minified release on a physical device. Clone a test repository, edit a project file in Godot, stage, commit, and push. Check the workspace state after a revoked token and an interrupted transfer.
+
+**Battery use is the optimization priority.** Compare idle, history refresh, and fetch scenarios on the same physical device and network. Measure CPU, storage, and network activity before and after reducing redundant work.
+
+* **Avatar downloads and caching:** Verify that Coil's disk cache reuses avatars after an app restart, including while offline, and compare request counts with an empty and populated cache. Request thumbnails sized for the existing 40 dp display when the provider supports it. Keep the initials fallback for cache misses offline. Evaluate bounded WebP storage only if measurements show that cached images still take significant space, and account for encoding cost. Finish this work in Phase 2 with the avatar download setting below.
+* **APK size:** Defer further size reductions, including narrowing the JGit keep rules. The signed, minified release smoke test remains part of validation.
+
 ### Phase 2 — Functional additions and UX/UI improvements
 
 Start this phase only after the internal reliability work has been validated. Features already present in development still need testing and may depend on Phase 1 corrections.
@@ -132,7 +143,7 @@ Start this phase only after the internal reliability work has been validated. Fe
 
 | Goal | Status |
 |---|---|
-| Explicit confirmation before discarding changes; clearly distinguish selection from all changes | 🔴 Planned |
+| Explicit confirmation before discarding changes; clearly distinguish selection from all changes | 🟢 Implemented — scope covered by JVM tests; physical-device validation pending |
 | Warn before cloning a repository whose remote is already registered locally | 🔴 Planned |
 | Show added, modified, deleted, and conflicted file statuses | 🔴 Planned |
 | Show file change details / diffs | 🔴 Planned |
@@ -142,6 +153,7 @@ Start this phase only after the internal reliability work has been validated. Fe
 | Provide a dedicated commit description input | 🔴 Planned |
 | Complete in-place Git credential editing and host / repository association controls | 🔴 Planned |
 | Show clone progress even when cloning the first repository | 🔴 Planned |
+| Add a persistent **Download avatars** switch in Settings as part of the avatar optimization. Enable downloads by default. When off, make no avatar network requests, reuse cached avatars, and show initials on cache misses. | 🔴 Planned |
 | Validate small screens, landscape, keyboard insets, large fonts, and accessibility | 🔴 Planned |
 | Externalize UI strings and replace generic accessibility descriptions | 🔴 Planned |
 
