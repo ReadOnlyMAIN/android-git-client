@@ -12,8 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import java.security.MessageDigest
 
@@ -23,21 +25,8 @@ fun UserAvatar(
     name: String,
     modifier: Modifier = Modifier
 ) {
-    val avatarUrl = remember(email) {
-        val trimmedEmail = email.trim().lowercase()
-
-        if (trimmedEmail.endsWith("@users.noreply.github.com")) {
-            val handle = trimmedEmail.substringBefore("@")
-            val login = handle.substringAfter("+")
-            "https://github.com/$login.png"
-        } else {
-            // Fallback to Gravatar
-            val md = MessageDigest.getInstance("MD5")
-            val hash = md.digest(trimmedEmail.toByteArray())
-                .joinToString("") { "%02x".format(it) }
-            "https://www.gravatar.com/avatar/$hash?d=404"
-        }
-    }
+    val sizePx = with(LocalDensity.current) { 40.dp.roundToPx() }
+    val avatarUrl = remember(email, sizePx) { avatarImageUrl(email, sizePx) }
 
     // Generate an avatar color based on username (unique but same for each commit).
     val backgroundColor = remember(name) {
@@ -92,4 +81,17 @@ fun UserAvatar(
             }
         )
     }
+}
+
+internal fun avatarImageUrl(email: String, sizePx: Int): String {
+    val trimmedEmail = email.trim().lowercase()
+    if (trimmedEmail.endsWith("@users.noreply.github.com")) {
+        val handle = trimmedEmail.substringBefore("@")
+        val login = handle.substringAfter("+")
+        return "https://github.com/$login.png?size=$sizePx"
+    }
+
+    val hash = MessageDigest.getInstance("MD5").digest(trimmedEmail.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+    return "https://www.gravatar.com/avatar/$hash?d=404&s=$sizePx"
 }

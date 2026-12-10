@@ -124,7 +124,7 @@ Local follow-up validation: All 81 local JVM tests passed, and all 22 instrument
 
 **Battery use is the optimization priority.** Compare idle, history refresh, and fetch scenarios on the same physical device and network. Measure CPU, storage, and network activity before and after reducing redundant work.
 
-* **Avatar downloads and caching:** Verify that Coil's disk cache reuses avatars after an app restart, including while offline, and compare request counts with an empty and populated cache. Request thumbnails sized for the existing 40 dp display when the provider supports it. Keep the initials fallback for cache misses offline. Evaluate bounded WebP storage only if measurements show that cached images still take significant space, and account for encoding cost. Finish this work in Phase 2 with the avatar download setting below.
+* **Avatar downloads and caching:** GitHub and Gravatar requests now use the pixel size of the 40 dp avatar. On the emulator, an instrumented test measured one request with an empty Coil disk cache and zero additional requests after recreating the image loader, including with simulated network failure. The initials fallback remains in place. Validate an actual app restart offline and finish this work in Phase 2 with the avatar download setting below. Evaluate bounded WebP storage only if measurements show significant disk use, and account for encoding cost.
 * **APK size:** Defer further size reductions, including narrowing the JGit keep rules. The signed, minified release smoke test remains part of validation.
 
 ### Phase 2 — Functional additions and UX/UI improvements
