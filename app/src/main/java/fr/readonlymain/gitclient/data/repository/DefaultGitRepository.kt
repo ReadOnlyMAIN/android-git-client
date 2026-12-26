@@ -51,7 +51,13 @@ import javax.inject.Singleton
  *
  */
 @Singleton
-class DefaultGitRepository @Inject constructor() : GitRepository {
+class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepository {
+    @Inject
+    constructor(gate: AndroidLocalNetworkGate) : this(gate as LocalNetworkGate)
+
+    /** Without any consent to ask for, as on the JVM. */
+    constructor() : this(LocalNetworkGate.Open)
+
     private companion object {
         const val NO_REMOTE_URL = "Unknown distant URL."
         const val CLOCK_SKEW_SECONDS = 86_400
@@ -122,6 +128,7 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
         }
 
         try {
+            network.awaitAccess(url)
             var lastFailure: Exception? = null
             for ((index, cred) in attempts.withIndex()) {
                 coroutineContext.ensureActive()
@@ -357,7 +364,9 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
 
                 if (deleteRemote && branch.isRemote) {
                     val remote = branch.remoteRef?.removePrefix("refs/remotes/")?.substringBefore("/") ?: "origin"
-                    withRemoteCredentials(remoteUrl(git.repository, remote, true), credentials) { provider, monitor ->
+                    val url = remoteUrl(git.repository, remote, true)
+                    network.awaitAccess(url)
+                    withRemoteCredentials(url, credentials) { provider, monitor ->
                         validatePushResults(git.push().setRemote(remote)
                             .setTransportConfigCallback(safeGitTransport)
                             .setRefSpecs(RefSpec(":refs/heads/${branch.remoteRef?.removePrefix("refs/remotes/")?.substringAfter('/') ?: branch.name}"))
@@ -500,7 +509,9 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
         try {
             Git.open(File(repoPath)).use { git ->
                 val remote = remoteName(git.repository, push)
-                withRemoteCredentials(remoteUrl(git.repository, remote, push), credentials, onProgress) { provider, monitor ->
+                val url = remoteUrl(git.repository, remote, push)
+                network.awaitAccess(url)
+                withRemoteCredentials(url, credentials, onProgress) { provider, monitor ->
                     operation(git, remote, provider, monitor)
                 }
             }
