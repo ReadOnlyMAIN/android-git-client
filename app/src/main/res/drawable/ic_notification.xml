@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Upward and downward arrows: data moving to and from a remote. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8,4l-5,5h3.5v8h3v-8H13L8,4zM16,20l5,-5h-3.5V7h-3v8H11L16,20z" />
+</vector>

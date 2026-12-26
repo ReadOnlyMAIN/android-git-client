@@ -3,23 +3,13 @@ package fr.readonlymain.gitclient.data.repository
 import fr.readonlymain.gitclient.data.model.GitCredential
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
 import org.eclipse.jgit.lib.ProgressMonitor
 import org.eclipse.jgit.transport.CredentialsProvider
-import kotlin.coroutines.CoroutineContext
-
-internal class GitProgressMonitor(private val context: CoroutineContext) : ProgressMonitor {
-    override fun start(totalTasks: Int) {}
-    override fun beginTask(title: String, totalWork: Int) {}
-    override fun update(completed: Int) {}
-    override fun endTask() {}
-    override fun isCancelled() = !context.isActive
-    override fun showDuration(enabled: Boolean) {}
-}
 
 internal suspend fun <T> withRemoteCredentials(
     url: String,
     credentials: List<GitCredential>,
+    onProgress: (String, Float) -> Unit = { _, _ -> },
     operation: (CredentialsProvider?, ProgressMonitor) -> T
 ): T {
     val context = currentCoroutineContext()
@@ -27,7 +17,7 @@ internal suspend fun <T> withRemoteCredentials(
     for (credential in credentialAttempts(url, credentials)) {
         context.ensureActive()
         try {
-            return operation(credential?.let(::scopedCredentials), GitProgressMonitor(context))
+            return operation(credential?.let(::scopedCredentials), TransferProgressMonitor(context, onProgress))
         } catch (e: Exception) {
             e.preserveCancellation()
             val classified = classifyGitFailure(e)

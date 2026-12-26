@@ -12,7 +12,6 @@ import fr.readonlymain.gitclient.data.model.WorkspaceSnapshot
 import fr.readonlymain.gitclient.data.model.branchesFromRefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.eclipse.jgit.api.CreateBranchCommand
@@ -145,38 +144,7 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                         cloneCommand.setCredentialsProvider(scopedCredentials(cred))
                     }
 
-                    cloneCommand.setProgressMonitor(object : ProgressMonitor {
-                        private var currentTask = ""
-                        private var total = 0
-                        private var current = 0
-
-                        override fun start(totalTasks: Int) {}
-                        private var lastPercent = -1
-
-                        override fun beginTask(title: String, totalWork: Int) {
-                            currentTask = title
-                            total = totalWork
-                            current = 0
-                            lastPercent = -1
-                            report()
-                        }
-
-                        override fun update(completed: Int) {
-                            current += completed
-                            if (total > 0) report()
-                        }
-
-                        override fun endTask() {}
-                        override fun isCancelled(): Boolean = !coroutineContext.isActive
-                        override fun showDuration(enabled: Boolean) {}
-                        private fun report() {
-                            // JGit reports once per object: only publish visible changes.
-                            val percent = if (total > 0) (current * 100L / total).toInt() else -1
-                            if (percent == lastPercent && percent != -1) return
-                            lastPercent = percent
-                            onProgress(currentTask, if (percent < 0) -1f else percent / 100f)
-                        }
-                    })
+                    cloneCommand.setProgressMonitor(TransferProgressMonitor(coroutineContext, onProgress))
 
                     cloneCommand.call().use { }
                     coroutineContext.ensureActive()
@@ -461,14 +429,22 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
             }
         }
     }
-    override suspend fun fetch(repoPath: String, credentials: List<GitCredential>): Result<Unit> =
-        remoteOperation(repoPath, credentials) { git, remote, provider, monitor ->
+    override suspend fun fetch(
+        repoPath: String,
+        credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit
+    ): Result<Unit> =
+        remoteOperation(repoPath, credentials, onProgress) { git, remote, provider, monitor ->
             git.fetch().setRemote(remote).setRemoveDeletedRefs(true).setTransportConfigCallback(safeGitTransport)
                 .setCredentialsProvider(provider).setProgressMonitor(monitor).call()
         }
 
-    override suspend fun pull(repoPath: String, credentials: List<GitCredential>): Result<Unit> =
-        remoteOperation(repoPath, credentials) { git, remote, provider, monitor ->
+    override suspend fun pull(
+        repoPath: String,
+        credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit
+    ): Result<Unit> =
+        remoteOperation(repoPath, credentials, onProgress) { git, remote, provider, monitor ->
             check(git.repository.repositoryState == RepositoryState.SAFE) {
                 "Finish or abort the current merge before pulling"
             }
@@ -490,8 +466,12 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
         return GitOperationException(GitFailureKind.REJECTED, "Pull failed: $detail")
     }
 
-    override suspend fun push(repoPath: String, credentials: List<GitCredential>): Result<Unit> =
-        remoteOperation(repoPath, credentials, push = true) { git, remote, provider, monitor ->
+    override suspend fun push(
+        repoPath: String,
+        credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit
+    ): Result<Unit> =
+        remoteOperation(repoPath, credentials, onProgress, push = true) { git, remote, provider, monitor ->
             val repo = git.repository
             val fullBranch = repo.fullBranch
             check(fullBranch != null && fullBranch.startsWith(Constants.R_HEADS)) {
@@ -513,13 +493,14 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     private suspend fun remoteOperation(
         repoPath: String,
         credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit,
         push: Boolean = false,
         operation: (Git, String, org.eclipse.jgit.transport.CredentialsProvider?, ProgressMonitor) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Git.open(File(repoPath)).use { git ->
                 val remote = remoteName(git.repository, push)
-                withRemoteCredentials(remoteUrl(git.repository, remote, push), credentials) { provider, monitor ->
+                withRemoteCredentials(remoteUrl(git.repository, remote, push), credentials, onProgress) { provider, monitor ->
                     operation(git, remote, provider, monitor)
                 }
             }

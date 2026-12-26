@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.data.preferences
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,6 +23,7 @@ class DataStoreThemePreferences @Inject constructor(
 ) : ThemePreferences {
     companion object {
         private val THEME_KEY = stringPreferencesKey("theme_mode")
+        private val SHOW_AVATARS_KEY = booleanPreferencesKey("show_avatars")
     }
 
     /**
@@ -53,4 +55,10 @@ class DataStoreThemePreferences @Inject constructor(
         }
     }
 
+    override fun getShowAvatars(): Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[SHOW_AVATARS_KEY] ?: true }
+
+    override suspend fun setShowAvatars(show: Boolean) {
+        context.dataStore.edit { prefs -> prefs[SHOW_AVATARS_KEY] = show }
+    }
 }

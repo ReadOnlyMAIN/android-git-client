@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.transfer.TransferManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,7 +55,7 @@ class WorkspaceWorkflowTest {
         lateinit var vm: WorkspaceViewModel
         compose.runOnUiThread {
             vm = WorkspaceViewModel(SerializedGitRepository(DefaultGitRepository(), RepositoryOperationCoordinator()),
-                preferences, FakeCredentialsPreferences(), config)
+                preferences, FakeCredentialsPreferences(), config, TransferManager())
         }
         return vm
     }

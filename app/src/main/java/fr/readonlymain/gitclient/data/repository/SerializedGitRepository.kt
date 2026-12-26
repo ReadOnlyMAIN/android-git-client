@@ -24,9 +24,12 @@ class SerializedGitRepository @Inject constructor(
     override suspend fun deleteBranch(repoPath: String, branch: Branch, credentials: List<GitCredential>, deleteRemote: Boolean, forceDelete: Boolean) =
         locked(repoPath) { delegate.deleteBranch(repoPath, branch, credentials, deleteRemote, forceDelete) }
     override suspend fun getTrackingStatus(repoPath: String, branchName: String) = locked(repoPath) { delegate.getTrackingStatus(repoPath, branchName) }
-    override suspend fun fetch(repoPath: String, credentials: List<GitCredential>) = locked(repoPath) { delegate.fetch(repoPath, credentials) }
-    override suspend fun pull(repoPath: String, credentials: List<GitCredential>) = locked(repoPath) { delegate.pull(repoPath, credentials) }
-    override suspend fun push(repoPath: String, credentials: List<GitCredential>) = locked(repoPath) { delegate.push(repoPath, credentials) }
+    override suspend fun fetch(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
+        locked(repoPath) { delegate.fetch(repoPath, credentials, onProgress) }
+    override suspend fun pull(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
+        locked(repoPath) { delegate.pull(repoPath, credentials, onProgress) }
+    override suspend fun push(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
+        locked(repoPath) { delegate.push(repoPath, credentials, onProgress) }
     override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int) =
         locked(repoPath) { delegate.getCommits(repoPath, branchName, limit) }
     override suspend fun deleteRepositoryFiles(repoPath: String) =

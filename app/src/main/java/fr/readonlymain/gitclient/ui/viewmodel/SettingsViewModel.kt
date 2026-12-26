@@ -31,7 +31,9 @@ data class SettingsUiState(
     val gitConfig: GitConfig = GitConfig(),
     val credentials: List<CredentialSummary> = emptyList(),
     val credentialsReadable: Boolean = false,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    /** Null until read: no picture must be requested before knowing the user's choice. */
+    val showAvatars: Boolean? = null
 )
 
 @HiltViewModel
@@ -65,6 +67,9 @@ class SettingsViewModel @Inject constructor(
         }
         observe(themePreferences.getTheme(), "Cannot read theme preferences") { theme ->
             state.update { it.copy(theme = theme) }
+        }
+        observe(themePreferences.getShowAvatars(), "Cannot read avatar preference") { show ->
+            state.update { it.copy(showAvatars = show) }
         }
     }
 
@@ -101,6 +106,9 @@ class SettingsViewModel @Inject constructor(
         }
 
     fun setTheme(theme: ThemeMode) = write("Cannot save theme preference") { themePreferences.setTheme(theme) }
+
+    fun setShowAvatars(show: Boolean) =
+        write("Cannot save avatar preference") { themePreferences.setShowAvatars(show) }
 
     private fun write(failure: String, onSuccess: () -> Unit = {}, action: suspend () -> Unit): Job =
         viewModelScope.launch {

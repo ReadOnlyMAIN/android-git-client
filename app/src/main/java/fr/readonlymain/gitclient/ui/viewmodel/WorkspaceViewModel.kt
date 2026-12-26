@@ -15,6 +15,9 @@ import fr.readonlymain.gitclient.data.preferences.GitConfigPreferences
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
 import fr.readonlymain.gitclient.data.repository.DEFAULT_HISTORY_LIMIT
 import fr.readonlymain.gitclient.data.repository.GitRepository
+import fr.readonlymain.gitclient.transfer.TransferKey
+import fr.readonlymain.gitclient.transfer.TransferKind
+import fr.readonlymain.gitclient.transfer.TransferManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -36,7 +39,8 @@ class WorkspaceViewModel @Inject constructor(
     private val gitRepository: GitRepository,
     private val repositoriesPreferences: RepositoriesPreferences,
     private val credentialsPreferences: CredentialsPreferences,
-    private val gitConfigPreferences: GitConfigPreferences
+    private val gitConfigPreferences: GitConfigPreferences,
+    private val transfers: TransferManager
 ) : ViewModel() {
     private val state = mutableStateOf(WorkspaceUiState())
     val uiState: State<WorkspaceUiState> = state
@@ -69,9 +73,8 @@ class WorkspaceViewModel @Inject constructor(
     private val actions = Mutex()
     private val refreshes = Mutex()
     private var version = 0L
-    private var pushJob: Job? = null
-    private var pullJob: Job? = null
-    private var syncJob: Job? = null
+    /** Remote actions of this screen, including those still waiting for their turn. */
+    private val remoteJobs = mutableMapOf<TransferKey, Job>()
     private var selectionJob: Job? = null
     private var resumeJob: Job? = null
     private var historyLimit = DEFAULT_HISTORY_LIMIT
@@ -85,6 +88,7 @@ class WorkspaceViewModel @Inject constructor(
                 val generation = ++version
                 historyLimit = DEFAULT_HISTORY_LIMIT
                 state.value = WorkspaceUiState(repositoryPath = path?.let(::canonicalRepositoryPath))
+                updateBusy()
                 safely {
                     if (path != null) {
                         val repository = repositoriesPreferences.repositoriesFlow.first().find {
@@ -99,6 +103,7 @@ class WorkspaceViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch { transfers.transfers.collect { updateBusy() } }
         // Keep the title in sync when the selected repository is renamed.
         viewModelScope.launch {
             repositoriesPreferences.repositoriesFlow.catch { error ->
@@ -145,6 +150,7 @@ class WorkspaceViewModel @Inject constructor(
         val generation = version
         historyLimit = DEFAULT_HISTORY_LIMIT
         state.value = WorkspaceUiState(repositoryPath = path)
+        updateBusy()
         selectionJob = viewModelScope.launch {
             try {
                 repositoriesPreferences.resetSelectedBranch()
@@ -195,55 +201,53 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
-    fun onSynchronize() {
-        if (syncJob?.isActive == true) { syncJob?.cancel(); return }
-        syncJob = remote(RemoteAction.FETCH)
-    }
+    fun onSynchronize() = toggleRemote(TransferKind.FETCH)
 
-    fun onPull() {
-        if (pullJob?.isActive == true) { pullJob?.cancel(); return }
-        pullJob = remote(RemoteAction.PULL)
-    }
+    fun onPull() = toggleRemote(TransferKind.PULL)
 
-    fun onPush() {
-        if (pushJob?.isActive == true) { pushJob?.cancel(); return }
-        pushJob = remote(RemoteAction.PUSH)
-    }
+    fun onPush() = toggleRemote(TransferKind.PUSH)
 
-    private enum class RemoteAction { FETCH, PULL, PUSH }
-
-    private fun remote(operation: RemoteAction): Job {
-        val path = state.value.repositoryPath
-        val generation = version
-        fun busy(value: Boolean) {
-            if (path != null && current(path, generation)) state.value = when (operation) {
-                RemoteAction.FETCH -> state.value.copy(isSynchronizing = value)
-                RemoteAction.PULL -> state.value.copy(isPulling = value)
-                RemoteAction.PUSH -> state.value.copy(isPushing = value)
-            }
+    /** Starts a remote operation, or cancels the one of this kind already running. */
+    private fun toggleRemote(kind: TransferKind) {
+        val path = state.value.repositoryPath ?: return
+        val key = TransferKey(kind, path)
+        val pending = remoteJobs[key]?.takeIf { it.isActive }
+        if (pending != null || transfers.isRunning(key)) {
+            transfers.cancel(key)
+            pending?.cancel()
+            return
         }
-        // Show the cancel control at once, even while waiting behind another operation.
-        busy(true)
-        return action { repository, current ->
-            val credentials = credentialsPreferences.credentialsFlow.first()
-            val result = when (operation) {
-                RemoteAction.FETCH -> gitRepository.fetch(repository, credentials)
-                RemoteAction.PULL -> gitRepository.pull(repository, credentials)
-                RemoteAction.PUSH -> gitRepository.push(repository, credentials)
-            }
-            // A failed pull can still change the worktree or enter a conflicted state.
-            refreshAfterOperation(result) { refresh(repository, current) }
-        }.also { job ->
-            job.invokeOnCompletion {
-                val latest = when (operation) {
-                    RemoteAction.FETCH -> syncJob
-                    RemoteAction.PULL -> pullJob
-                    RemoteAction.PUSH -> pushJob
+        val label = state.value.repositoryName
+        val job = action { repository, generation ->
+            val result = transfers.start(key, label) { onProgress ->
+                val credentials = credentialsPreferences.credentialsFlow.first()
+                when (kind) {
+                    TransferKind.FETCH -> gitRepository.fetch(repository, credentials, onProgress)
+                    TransferKind.PULL -> gitRepository.pull(repository, credentials, onProgress)
+                    TransferKind.PUSH -> gitRepository.push(repository, credentials, onProgress)
+                    TransferKind.CLONE -> error("Cloning is not a workspace operation")
                 }
-                // Leave the indicator alone if a newer operation of the same kind took over.
-                if (latest === job || latest?.isActive != true) busy(false)
-            }
+            }.await()
+            // A failed pull can still change the worktree or enter a conflicted state.
+            refreshAfterOperation(result) { refresh(repository, generation) }
         }
+        remoteJobs[key] = job
+        // Show the cancel control at once, even while waiting behind another operation.
+        updateBusy()
+        job.invokeOnCompletion { updateBusy() }
+    }
+
+    private fun updateBusy() {
+        val path = state.value.repositoryPath
+        fun busy(kind: TransferKind): Boolean {
+            val key = TransferKey(kind, path ?: return false)
+            return remoteJobs[key]?.isActive == true || transfers.isRunning(key)
+        }
+        state.value = state.value.copy(
+            isSynchronizing = busy(TransferKind.FETCH),
+            isPulling = busy(TransferKind.PULL),
+            isPushing = busy(TransferKind.PUSH)
+        )
     }
 
     fun toggleUnstagedFileSelection(filePath: String) {

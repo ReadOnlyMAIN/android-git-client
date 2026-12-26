@@ -33,6 +33,13 @@ class SettingsViewModelTest {
         assertThat(vm.uiState.value.theme).isEqualTo(ThemeMode.DARK)
     }
 
+    @Test fun `author pictures are shown until the user turns them off`() = runTest {
+        val vm = SettingsViewModel(credentials, config, theme)
+        assertThat(vm.uiState.value.showAvatars).isTrue()
+        vm.setShowAvatars(false).join()
+        assertThat(vm.uiState.value.showAvatars).isFalse()
+    }
+
     @Test fun `read failure is retained until UI subscribes and does not crash`() = runTest {
         val failing = object : CredentialsPreferences by credentials {
             override val credentialsFlow = flow<List<GitCredential>> { error("sensitive-payload") }

@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.transfer.TransferManager
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import fr.readonlymain.gitclient.data.model.*
@@ -22,7 +23,7 @@ class WorkspaceReliabilityTest {
     private val preferences = FakeRepositoriesPreferences()
     private val fake = FakeGitRepository()
     private fun viewModel(repository: GitRepository = fake) = WorkspaceViewModel(
-        repository, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences()
+        repository, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager()
     )
 
     @Test fun `repositories with the same name can be switched and clear selections`() = runTest {
@@ -78,7 +79,7 @@ class WorkspaceReliabilityTest {
     }
 
     @Test fun `duplicate imports report an error and preserve the original entry`() = runTest {
-        val vm = RepositoriesViewModel(fake, preferences, FakeCredentialsPreferences())
+        val vm = RepositoriesViewModel(fake, preferences, FakeCredentialsPreferences(), TransferManager())
         vm.uiEvent.test {
             vm.startImport("/repo")
             assertThat(awaitItem()).isInstanceOf(UiEvent.Success::class.java)
@@ -98,7 +99,7 @@ class WorkspaceReliabilityTest {
 
     @Test fun `remote cancellation clears busy state and emits no failure`() = runTest {
         val repository = object : GitRepository by fake {
-            override suspend fun fetch(repoPath: String, credentials: List<GitCredential>): Result<Unit> = awaitCancellation()
+            override suspend fun fetch(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> = awaitCancellation()
         }
         val vm = viewModel(repository)
         vm.onRepositorySelected("/repo")
@@ -165,7 +166,7 @@ class WorkspaceReliabilityTest {
                 if (failRefresh) error("secondary refresh failure")
                 return fake.readWorkspace(repoPath, historyLimit)
             }
-            override suspend fun push(repoPath: String, credentials: List<GitCredential>) = Result.failure<Unit>(rejection)
+            override suspend fun push(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) = Result.failure<Unit>(rejection)
         }
         val vm = viewModel(repository)
         vm.onRepositorySelected("/repo")
@@ -185,7 +186,7 @@ class WorkspaceReliabilityTest {
                 this@WorkspaceReliabilityTest.preferences.saveSelectedRepo(path)
             }
         }
-        val vm = WorkspaceViewModel(fake, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences())
+        val vm = WorkspaceViewModel(fake, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager())
         vm.onRepositorySelected("/good")
         vm.uiEvent.test {
             vm.onRepositorySelected("/bad")

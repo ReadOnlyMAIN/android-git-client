@@ -95,6 +95,8 @@ Follow the phase ordering in [ROADMAP.md](ROADMAP.md): internal reliability work
 * Local branch creation, checkout, and deletion, with an optional remote deletion action
 * Cancellation controls for fetch, pull, and push
 * Automatic creation of a repository subfolder when cloning
+* Clone, fetch, pull and push continue in the background, with a progress notification
+* Optional commit author pictures from GitHub and Gravatar (Settings > Privacy)
 
 These implementations still require reliability and device testing; their presence does not imply release readiness.
 

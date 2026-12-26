@@ -13,4 +13,12 @@ class FakeThemePreferences : ThemePreferences {
     override suspend fun setTheme(mode: ThemeMode) {
         _theme.value = mode
     }
+
+    private val showAvatars = MutableStateFlow(true)
+
+    override fun getShowAvatars(): Flow<Boolean> = showAvatars.asStateFlow()
+
+    override suspend fun setShowAvatars(show: Boolean) {
+        showAvatars.value = show
+    }
 }

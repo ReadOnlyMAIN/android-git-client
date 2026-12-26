@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,7 +17,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import coil3.compose.AsyncImage
-import java.security.MessageDigest
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import coil3.network.HttpException
+
+private const val HTTP_NOT_FOUND = 404
+
+/** Provided at the root of the app, from the user's privacy setting. */
+val LocalShowAvatars = compositionLocalOf { false }
 
 @Composable
 fun UserAvatar(
@@ -24,21 +32,7 @@ fun UserAvatar(
     name: String,
     modifier: Modifier = Modifier
 ) {
-    val avatarUrl = remember(email) {
-        val trimmedEmail = email.trim().lowercase()
-
-        if (trimmedEmail.endsWith("@users.noreply.github.com")) {
-            val handle = trimmedEmail.substringBefore("@")
-            val login = handle.substringAfter("+")
-            "https://github.com/$login.png"
-        } else {
-            // Fallback to Gravatar
-            val md = MessageDigest.getInstance("MD5")
-            val hash = md.digest(trimmedEmail.toByteArray())
-                .joinToString("") { "%02x".format(it) }
-            "https://www.gravatar.com/avatar/$hash?d=404"
-        }
-    }
+    val url = remember(email) { avatarUrl(email) }
 
     // Generate an avatar color based on username (unique but same for each commit).
     val backgroundColor = remember(name) {
@@ -56,7 +50,8 @@ fun UserAvatar(
     Box(
         modifier = modifier
             .background(backgroundColor, CircleShape)
-            .clip(CircleShape),
+            .clip(CircleShape)
+            .clearAndSetSemantics { contentDescription = name },
         contentAlignment = Alignment.Center
     ) {
         // The initial stays visible until, or unless, the picture loads over it.
@@ -66,10 +61,19 @@ fun UserAvatar(
             color = initialColor,
             textAlign = TextAlign.Center
         )
-        AsyncImage(
-            model = avatarUrl,
-            contentDescription = name,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (LocalShowAvatars.current && url !in MissingAvatars) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                onError = { error ->
+                    // Other failures, such as being offline, are worth retrying later.
+                    val cause = error.result.throwable
+                    if (cause is HttpException && cause.response.code == HTTP_NOT_FOUND) {
+                        MissingAvatars.add(url)
+                    }
+                }
+            )
+        }
     }
 }

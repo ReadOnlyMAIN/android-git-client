@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -17,6 +18,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +45,8 @@ fun SettingsScreen(
     state: SettingsUiState,
     onAddCredential: (String, String, String, () -> Unit) -> Unit,
     onDeleteCredential: (String) -> Unit,
-    onSaveGitConfig: (String, String, () -> Unit) -> Unit
+    onSaveGitConfig: (String, String, () -> Unit) -> Unit,
+    onShowAvatarsChange: (Boolean) -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val credentials = state.credentials
@@ -110,6 +113,42 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            text = "Privacy",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = cardsContainerColor
+            )
+        ) {
+            val showAvatars = state.showAvatars != false
+            ListItem(
+                modifier = Modifier.toggleable(
+                    value = showAvatars,
+                    onValueChange = onShowAvatarsChange,
+                    role = Role.Switch
+                ),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                supportingContent = {
+                    Text(
+                        "Loaded from GitHub and Gravatar, which receives a hash of each email address",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                },
+                trailingContent = { Switch(checked = showAvatars, onCheckedChange = null) }
+            ) {
+                Text("Author pictures", style = MaterialTheme.typography.bodyLarge)
             }
         }
 

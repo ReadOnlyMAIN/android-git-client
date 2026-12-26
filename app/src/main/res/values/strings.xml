@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">AGit Client</string>
+    <string name="channel_transfer_progress">Transfer progress</string>
+    <string name="channel_transfer_result">Transfer results</string>
+    <string name="transfer_starting">Git transfer</string>
+    <string name="transfer_cancel">Cancel</string>
+    <plurals name="transfers_running">
+        <item quantity="one">%d Git transfer</item>
+        <item quantity="other">%d Git transfers</item>
+    </plurals>
+    <string name="transfer_cloning">Cloning %s</string>
+    <string name="transfer_fetching">Fetching %s</string>
+    <string name="transfer_pulling">Pulling %s</string>
+    <string name="transfer_pushing">Pushing %s</string>
+    <string name="transfer_cloned">%s cloned</string>
+    <string name="transfer_fetched">%s fetched</string>
+    <string name="transfer_pulled">%s pulled</string>
+    <string name="transfer_pushed">%s pushed</string>
+    <string name="transfer_clone_failed">Cannot clone %s</string>
+    <string name="transfer_fetch_failed">Cannot fetch %s</string>
+    <string name="transfer_pull_failed">Cannot pull %s</string>
+    <string name="transfer_push_failed">Cannot push %s</string>
 </resources>

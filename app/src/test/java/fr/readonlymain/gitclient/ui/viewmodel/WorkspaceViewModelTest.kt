@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.transfer.TransferManager
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import fr.readonlymain.gitclient.data.model.Branch
@@ -50,7 +51,7 @@ class WorkspaceViewModelTest {
             gitRepository = fakeRepository,
             repositoriesPreferences = fakeRepoPrefs,
             credentialsPreferences = fakeCredPrefs,
-            gitConfigPreferences = fakeConfigPrefs
+            gitConfigPreferences = fakeConfigPrefs, TransferManager()
         )
     }
 
