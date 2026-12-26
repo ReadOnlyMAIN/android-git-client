@@ -115,6 +115,9 @@ interface GitRepository {
      */
     suspend fun resetRepository(repoPath: String): Result<Unit>
 
+    /** Permanently deletes the working tree and Git data of a repository from storage. */
+    suspend fun deleteRepositoryFiles(repoPath: String): Result<Unit>
+
     /** Aborts the merge or rebase in progress. */
     suspend fun abortOperation(repoPath: String): Result<Unit>
 

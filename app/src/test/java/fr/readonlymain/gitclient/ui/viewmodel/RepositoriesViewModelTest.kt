@@ -9,6 +9,7 @@ import fr.readonlymain.gitclient.data.preferences.FakeCredentialsPreferences
 import fr.readonlymain.gitclient.data.repository.FakeGitRepository
 import fr.readonlymain.gitclient.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -119,5 +120,44 @@ class RepositoriesViewModelTest {
             val repos = awaitItem()
             assertThat(repos.find { it.id == repo.id }?.name).isEqualTo("New Name")
         }
+    }
+
+    @Test
+    fun `deleting a repository keeps its files by default`() = runTest {
+        val repo = Repository(name = "repo", remoteUrl = "url", localPath = "/path", username = "")
+        fakeRepoPrefs.addRepository(repo)
+
+        viewModel.deleteRepository(repo)
+        runCurrent()
+
+        assertThat(fakeRepository.lastActionCalled).isNull()
+        fakeRepoPrefs.repositoriesFlow.test { assertThat(awaitItem()).isEmpty() }
+    }
+
+    @Test
+    fun `failed file deletion keeps the repository listed`() = runTest {
+        val repo = Repository(name = "repo", remoteUrl = "url", localPath = "/path", username = "")
+        fakeRepoPrefs.addRepository(repo)
+        fakeRepository.shouldFail = true
+
+        viewModel.uiEvent.test {
+            viewModel.deleteRepository(repo, deleteFiles = true)
+            assertThat(awaitItem()).isInstanceOf(UiEvent.Error::class.java)
+        }
+        fakeRepoPrefs.repositoriesFlow.test { assertThat(awaitItem()).containsExactly(repo) }
+    }
+
+    @Test
+    fun `files are not deleted when the folder contains another repository`() = runTest {
+        val outer = Repository(name = "outer", remoteUrl = "url", localPath = "/path", username = "")
+        val inner = Repository(name = "inner", remoteUrl = "url", localPath = "/path/inner", username = "")
+        fakeRepoPrefs.addRepository(outer)
+        fakeRepoPrefs.addRepository(inner)
+
+        viewModel.uiEvent.test {
+            viewModel.deleteRepository(outer, deleteFiles = true)
+            assertThat(awaitItem()).isInstanceOf(UiEvent.Error::class.java)
+        }
+        assertThat(fakeRepository.lastActionCalled).isNull()
     }
 }

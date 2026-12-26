@@ -155,10 +155,22 @@ class RepositoriesViewModel @Inject constructor(
         }
     }
 
-    fun deleteRepository(repo: Repository) {
+    /** The entry is only removed once the requested file deletion has fully succeeded. */
+    fun deleteRepository(repo: Repository, deleteFiles: Boolean = false) {
         launchOperation {
             try {
                 val selectedRepo = repositoriesPreferences.selectedRepoFlow.first()
+
+                if (deleteFiles) {
+                    val root = java.io.File(canonicalRepositoryPath(repo.localPath)).toPath()
+                    val nested = repositoriesPreferences.repositoriesFlow.first().filter {
+                        it.id != repo.id && java.io.File(canonicalRepositoryPath(it.localPath)).toPath().startsWith(root)
+                    }
+                    require(nested.isEmpty()) {
+                        "The folder also contains ${nested.joinToString { it.name }}"
+                    }
+                    gitRepository.deleteRepositoryFiles(repo.localPath).getOrThrow()
+                }
 
                 repositoriesPreferences.deleteRepository(repo.id)
 
@@ -167,7 +179,7 @@ class RepositoriesViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _uiEvent.send(UiEvent.Error("Error: Can't update repository ${repo.name} ($e)"))
+                _uiEvent.send(UiEvent.Error("Error: Can't delete repository ${repo.name} (${e.localizedMessage})"))
             }
         }
     }

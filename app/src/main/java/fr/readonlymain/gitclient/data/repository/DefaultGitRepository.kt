@@ -243,6 +243,16 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     }
     //endregion
 
+    override suspend fun deleteRepositoryFiles(repoPath: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            deleteRepositoryDirectory(File(repoPath))
+            Result.success(Unit)
+        } catch (e: Exception) {
+            e.preserveCancellation()
+            Result.failure(e)
+        }
+    }
+
     //region Branch Management
     override suspend fun getBranches(repoPath: String): Result<List<Branch>> = withContext(Dispatchers.IO) {
         try {

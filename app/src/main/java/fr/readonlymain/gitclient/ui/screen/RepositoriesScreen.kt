@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.ui.components.repositories.DeleteRepositoryDialog
 import androidx.compose.material3.TextButton
 import android.content.Intent
 import android.os.Environment
@@ -69,6 +70,7 @@ sealed class RepositoryDialogState {
     data object Clone : RepositoryDialogState()
     data object Import : RepositoryDialogState()
     data class Edit(val repository: Repository) : RepositoryDialogState()
+    data class Delete(val repository: Repository) : RepositoryDialogState()
 }
 
 /**
@@ -190,7 +192,7 @@ fun RepositoriesScreen(
                             activeDialog = RepositoryDialogState.Edit(repo)
                         },
                         onDelete = {
-                            viewModel.deleteRepository(repo)
+                            activeDialog = RepositoryDialogState.Delete(repo)
                         }
                     )
                 }
@@ -302,6 +304,18 @@ fun RepositoriesScreen(
                 onConfirm = { updatedRepo ->
                     activeDialog = RepositoryDialogState.None
                     viewModel.editRepository(updatedRepo)
+                }
+            )
+        }
+
+        is RepositoryDialogState.Delete -> {
+            val repository = (activeDialog as RepositoryDialogState.Delete).repository
+            DeleteRepositoryDialog(
+                repository = repository,
+                onDismiss = { activeDialog = RepositoryDialogState.None },
+                onConfirm = { deleteFiles ->
+                    activeDialog = RepositoryDialogState.None
+                    viewModel.deleteRepository(repository, deleteFiles)
                 }
             )
         }

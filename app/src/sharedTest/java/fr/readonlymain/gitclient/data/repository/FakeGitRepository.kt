@@ -96,6 +96,11 @@ class FakeGitRepository : GitRepository {
         return handleResult(Unit)
     }
 
+    override suspend fun deleteRepositoryFiles(repoPath: String): Result<Unit> {
+        lastActionCalled = "deleteRepositoryFiles"
+        return handleResult(Unit)
+    }
+
     override suspend fun abortOperation(repoPath: String): Result<Unit> {
         lastActionCalled = "abortOperation"
         return handleResult(Unit)
