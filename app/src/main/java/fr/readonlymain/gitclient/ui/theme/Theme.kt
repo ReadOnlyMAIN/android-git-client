@@ -1,6 +1,5 @@
 package fr.readonlymain.gitclient.ui.theme
 
-import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -50,7 +49,7 @@ fun GitClientTheme(
 
     val context = LocalContext.current
 
-    val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dynamicColor) {
+    val colorScheme = if (dynamicColor) {
         if (darkTheme) {
             dynamicDarkColorScheme(context)
         } else {

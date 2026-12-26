@@ -86,7 +86,13 @@ fun SettingsScreen(
                         colors = ListItemDefaults.colors(
                             containerColor = Color.Transparent
                         ),
-                        headlineContent = {
+                        leadingContent = {
+                            RadioButton(
+                                selected = (themeMode == mode),
+                                onClick = null
+                            )
+                        }
+                    ) {
                             Text(
                                 text = when (mode) {
                                     ThemeMode.LIGHT -> "Light"
@@ -95,14 +101,7 @@ fun SettingsScreen(
                                 },
                                 style = MaterialTheme.typography.bodyLarge
                             )
-                        },
-                        leadingContent = {
-                            RadioButton(
-                                selected = (themeMode == mode),
-                                onClick = null
-                            )
                         }
-                    )
                     if (index < ThemeMode.entries.size - 1) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -138,21 +137,20 @@ fun SettingsScreen(
                         role = Role.Button
                     ),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = {
-                        Text(
-                            when {
-                                gitConfig.name.isNotBlank() -> gitConfig.name
-                                else -> "No configuration"
-                            }
-                        )
-                    },
                     supportingContent = {
                         Text(
                             gitConfig.email,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                )
+                ) {
+                        Text(
+                            when {
+                                gitConfig.name.isNotBlank() -> gitConfig.name
+                                else -> "No configuration"
+                            }
+                        )
+                    }
             }
         }
 
@@ -196,13 +194,6 @@ fun SettingsScreen(
                         role = Role.Button
                     ),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = {
-                        Text(
-                            "Add Git credential",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    },
                     leadingContent = {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_filled_add),
@@ -210,7 +201,13 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
-                )
+                ) {
+                        Text(
+                            "Add Git credential",
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
             }
         }
     }

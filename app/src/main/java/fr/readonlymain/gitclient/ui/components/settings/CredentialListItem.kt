@@ -34,7 +34,6 @@ fun CredentialListItem(
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent
         ),
-        headlineContent = { Text(accountName) },
         supportingContent = { Text(username, style = MaterialTheme.typography.bodySmall) },
         leadingContent = {
             Icon(
@@ -52,5 +51,5 @@ fun CredentialListItem(
                 Text("Delete")
             }
         }
-    )
+    ) { Text(accountName) }
 }

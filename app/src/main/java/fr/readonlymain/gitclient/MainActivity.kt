@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient
 
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,7 +17,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
 
             val isCompact =
-                !currentWindowAdaptiveInfo().windowSizeClass.isAtLeastBreakpoint(
+                !currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(
                     WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
                     WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
                 )
@@ -133,53 +133,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-
-                /*NavigationSuiteScaffold(
-                    navigationSuiteColors = NavigationSuiteDefaults.colors(
-                        navigationRailContainerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxHeight(),
-                    navigationSuiteItems = {
-                        AppDestinations.entries.forEach { destination ->
-                            item(
-                                icon = {
-                                    Icon(
-                                        imageVector = if (currentRoute == destination.label) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = destination.label
-                                    )
-                                },
-                                label = { Text(destination.label) },
-                                selected = currentRoute == destination.label,
-                                onClick = {
-                                    navController.navigate(destination.label) {
-                                        popUpTo(navController.graph.startDestinationId) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            )
-                        }
-                    }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .systemBarsPadding()
-                    ) {
-                        AppNavHost(
-                            navController = navController,
-                            themeMode = themeMode,
-                            onThemeChange = { newTheme ->
-                                coroutineScope.launch {
-                                    prefs.setTheme(newTheme)
-                                }
-                            }
-                        )
-                    }
-                }*/
             }
         }
     }
