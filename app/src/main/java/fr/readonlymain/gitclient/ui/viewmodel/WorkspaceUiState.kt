@@ -18,5 +18,6 @@ data class WorkspaceUiState(
     val isLoading: Boolean = false,
     val isPushing: Boolean = false,
     val isPulling: Boolean = false,
-    val isSynchronizing: Boolean = false
+    val isSynchronizing: Boolean = false,
+    val hasMoreHistory: Boolean = false
 )

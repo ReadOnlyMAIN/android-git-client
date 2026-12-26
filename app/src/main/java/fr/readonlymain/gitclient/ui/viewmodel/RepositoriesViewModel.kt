@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import javax.inject.Inject
 
 /**
@@ -63,6 +64,8 @@ class RepositoriesViewModel @Inject constructor(
     var progress by mutableFloatStateOf(0f)
         private set
 
+    private var cloneJob: Job? = null
+
     private val _uiEvent = Channel<UiEvent>(Channel.BUFFERED)
     val uiEvent = _uiEvent.receiveAsFlow()
 
@@ -74,7 +77,7 @@ class RepositoriesViewModel @Inject constructor(
         isCloning = true
         progress = 0f
         progressTask = ""
-        launchOperation {
+        cloneJob = launchOperation {
             try {
                 val credentials = credentialsPreferences.credentialsFlow.first()
                 val result = gitRepository.cloneRepo(url, credentials, localPath) { task, p ->
@@ -86,12 +89,17 @@ class RepositoriesViewModel @Inject constructor(
                         _uiEvent.send(UiEvent.Success("Successfully cloned repository."))
                     }
                 }.onFailure { error ->
-                    _uiEvent.send(UiEvent.Error("Error: Can't clone repository ($error)"))
+                    _uiEvent.send(UiEvent.Error("Error: Can't clone repository (${error.localizedMessage})"))
                 }
             } finally {
                 isCloning = false
             }
         }
+    }
+
+    /** The partially cloned directory is removed by the repository layer. */
+    fun cancelClone() {
+        cloneJob?.cancel()
     }
 
     /**
@@ -110,7 +118,7 @@ class RepositoriesViewModel @Inject constructor(
                     _uiEvent.send(UiEvent.Success("Successfully imported repository."))
                 }
             }.onFailure { error ->
-                _uiEvent.send(UiEvent.Error("Error: Can't import repository ($error)"))
+                _uiEvent.send(UiEvent.Error("Error: Can't import repository (${error.localizedMessage})"))
             }
         }
     }
@@ -142,7 +150,7 @@ class RepositoriesViewModel @Inject constructor(
             result.onSuccess {
                 repositoriesPreferences.updateRepository(updatedRepo)
             }.onFailure { error ->
-                _uiEvent.send(UiEvent.Error("Error: Can't update repository ${updatedRepo.name} ($error)"))
+                _uiEvent.send(UiEvent.Error("Error: Can't update repository ${updatedRepo.name} (${error.localizedMessage})"))
             }
         }
     }

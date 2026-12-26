@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -81,13 +82,14 @@ fun CompactCommitPanel(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     )
                 ) {
-                    val staged = state.status.staged
+                    val staged = remember(state.status.staged) { state.status.staged.toList() }
 
                     if (staged.isEmpty()) {
                         Text("No changes staged", modifier = Modifier.padding(16.dp))
                     } else {
                         LazyColumn {
-                            items(staged.toList()) { filePath ->
+                            items(staged, key = { it }) { filePath ->
+                                val isSelected = filePath in state.selectedStaged
                                 Text(
                                     text = filePath,
                                     modifier = Modifier
@@ -97,10 +99,14 @@ fun CompactCommitPanel(
                                                 filePath
                                             )
                                         }
-                                        .background(Color.Transparent)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                            else Color.Transparent
+                                        )
                                         .padding(8.dp),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }

@@ -14,7 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import java.security.MessageDigest
 
 @Composable
@@ -56,40 +56,17 @@ fun UserAvatar(
             .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        SubcomposeAsyncImage(
+        // The initial stays visible until, or unless, the picture loads over it.
+        Text(
+            text = name.take(1).uppercase(),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
+            textAlign = TextAlign.Center
+        )
+        AsyncImage(
             model = avatarUrl,
             contentDescription = name,
-            modifier = Modifier.fillMaxSize(),
-            error = {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            },
-            loading = {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

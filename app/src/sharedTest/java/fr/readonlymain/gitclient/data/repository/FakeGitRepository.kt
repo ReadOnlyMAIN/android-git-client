@@ -96,7 +96,12 @@ class FakeGitRepository : GitRepository {
         return handleResult(Unit)
     }
 
-    override suspend fun getCommits(repoPath: String, branchName: String?): List<CommitInfo> {
+    override suspend fun abortOperation(repoPath: String): Result<Unit> {
+        lastActionCalled = "abortOperation"
+        return handleResult(Unit)
+    }
+
+    override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int): List<CommitInfo> {
         lastActionCalled = "getCommits"
         return commitsToReturn
     }

@@ -10,7 +10,8 @@ class SerializedGitRepository @Inject constructor(
     private val delegate: DefaultGitRepository,
     private val coordinator: RepositoryOperationCoordinator
 ) : GitRepository {
-    override suspend fun readWorkspace(repoPath: String) = locked(repoPath) { delegate.readWorkspace(repoPath) }
+    override suspend fun readWorkspace(repoPath: String, historyLimit: Int) =
+        locked(repoPath) { delegate.readWorkspace(repoPath, historyLimit) }
     override suspend fun getBranches(repoPath: String) = locked(repoPath) { delegate.getBranches(repoPath) }
     override suspend fun getCurrentBranch(repoPath: String) = locked(repoPath) { delegate.getCurrentBranch(repoPath) }
     override suspend fun cloneRepo(url: String, credentials: List<GitCredential>, localPath: String, onProgress: (String, Float) -> Unit) =
@@ -26,7 +27,9 @@ class SerializedGitRepository @Inject constructor(
     override suspend fun fetch(repoPath: String, credentials: List<GitCredential>) = locked(repoPath) { delegate.fetch(repoPath, credentials) }
     override suspend fun pull(repoPath: String, credentials: List<GitCredential>) = locked(repoPath) { delegate.pull(repoPath, credentials) }
     override suspend fun push(repoPath: String, credentials: List<GitCredential>) = locked(repoPath) { delegate.push(repoPath, credentials) }
-    override suspend fun getCommits(repoPath: String, branchName: String?) = locked(repoPath) { delegate.getCommits(repoPath, branchName) }
+    override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int) =
+        locked(repoPath) { delegate.getCommits(repoPath, branchName, limit) }
+    override suspend fun abortOperation(repoPath: String) = locked(repoPath) { delegate.abortOperation(repoPath) }
     override suspend fun getRepoStatus(repoPath: String) = locked(repoPath) { delegate.getRepoStatus(repoPath) }
     override suspend fun resetRepository(repoPath: String) = locked(repoPath) { delegate.resetRepository(repoPath) }
     override suspend fun discardFiles(repoPath: String, filePatterns: List<String>) = locked(repoPath) { delegate.discardFiles(repoPath, filePatterns) }

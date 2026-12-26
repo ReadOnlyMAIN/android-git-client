@@ -89,7 +89,7 @@ fun BranchSelectorDialog(
                             }
                         }
                     }
-                    items(branches) { branch ->
+                    items(branches, key = { it.localRef ?: it.remoteRef ?: it.name }) { branch ->
                         val isSelected = branch.name == selectedBranch
                         Card(
                             modifier = Modifier.fillMaxWidth(),
