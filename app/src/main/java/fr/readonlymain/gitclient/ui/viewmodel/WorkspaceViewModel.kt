@@ -13,6 +13,7 @@ import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
 import fr.readonlymain.gitclient.data.preferences.GitConfigPreferences
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
+import fr.readonlymain.gitclient.data.repository.DEFAULT_HISTORY_LIMIT
 import fr.readonlymain.gitclient.data.repository.GitRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -72,6 +73,8 @@ class WorkspaceViewModel @Inject constructor(
     private var pullJob: Job? = null
     private var syncJob: Job? = null
     private var selectionJob: Job? = null
+    private var resumeJob: Job? = null
+    private var historyLimit = DEFAULT_HISTORY_LIMIT
 
     init {
         viewModelScope.launch {
@@ -80,6 +83,7 @@ class WorkspaceViewModel @Inject constructor(
                 events.send(UiEvent.Error("Cannot read selected repository"))
             }.distinctUntilChanged().collectLatest { path ->
                 val generation = ++version
+                historyLimit = DEFAULT_HISTORY_LIMIT
                 state.value = WorkspaceUiState(repositoryPath = path?.let(::canonicalRepositoryPath))
                 safely {
                     if (path != null) {
@@ -95,6 +99,40 @@ class WorkspaceViewModel @Inject constructor(
                 }
             }
         }
+        // Keep the title in sync when the selected repository is renamed.
+        viewModelScope.launch {
+            repositoriesPreferences.repositoriesFlow.catch { error ->
+                // The other subscriber of this flow reports read failures.
+                if (error is CancellationException) throw error
+            }.collect { saved ->
+                val path = state.value.repositoryPath ?: return@collect
+                val name = saved.find { canonicalRepositoryPath(it.localPath) == path }?.name ?: return@collect
+                if (name != state.value.repositoryName) state.value = state.value.copy(repositoryName = name)
+            }
+        }
+    }
+
+    /** Files may have been edited by another app while this one was in the background. */
+    fun onResume() {
+        if (state.value.branchName.isEmpty() || state.value.isLoading || resumeJob?.isActive == true) return
+        resumeJob = action { path, generation -> refresh(path, generation) }
+    }
+
+    fun onLoadMoreHistory() {
+        if (!state.value.hasMoreHistory || state.value.isLoading) return
+        state.value = state.value.copy(hasMoreHistory = false)
+        action { path, generation ->
+            historyLimit += DEFAULT_HISTORY_LIMIT
+            refresh(path, generation)
+        }
+    }
+
+    fun onAbortOperation() {
+        action { path, generation ->
+            val result = gitRepository.abortOperation(path)
+            refreshAfterOperation(result) { refresh(path, generation) }
+            events.send(UiEvent.Success("Merge aborted"))
+        }
     }
 
     fun onRepositorySelected(repoPath: String) {
@@ -105,6 +143,7 @@ class WorkspaceViewModel @Inject constructor(
         // Invalidate in-flight loads immediately, not after the next DataStore emission.
         version++
         val generation = version
+        historyLimit = DEFAULT_HISTORY_LIMIT
         state.value = WorkspaceUiState(repositoryPath = path)
         selectionJob = viewModelScope.launch {
             try {
@@ -125,8 +164,14 @@ class WorkspaceViewModel @Inject constructor(
     fun onBranchSelected(newBranch: Branch) {
         if (branchName.value == newBranch.name) return
         action { path, generation ->
-            val actualBranch = gitRepository.checkoutBranch(path, newBranch).getOrThrow()
+            val result = gitRepository.checkoutBranch(path, newBranch)
+            if (result.isFailure) {
+                // A failed checkout can still have changed the repository.
+                refreshAfterOperation(result.map { }) { refresh(path, generation) }
+            }
+            val actualBranch = result.getOrThrow()
             if (!current(path, generation)) return@action
+            historyLimit = DEFAULT_HISTORY_LIMIT
             val nextGeneration = ++version
             state.value = state.value.copy(branchName = actualBranch, selectedUnstaged = emptySet(), selectedStaged = emptySet())
             repositoriesPreferences.saveSelectedBranch(actualBranch)
@@ -136,8 +181,8 @@ class WorkspaceViewModel @Inject constructor(
 
     fun onBranchCreated(branchName: String, sourceBranch: Branch, overwriteExisting: Boolean) {
         action { path, generation ->
-            gitRepository.createBranch(path, branchName, sourceBranch, overwriteExisting).getOrThrow()
-            refreshAfterOperation(Result.success(Unit)) { refresh(path, generation) }
+            val result = gitRepository.createBranch(path, branchName, sourceBranch, overwriteExisting)
+            refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success("Branch $branchName created based on branch ${sourceBranch.name}"))
         }
     }
@@ -167,26 +212,37 @@ class WorkspaceViewModel @Inject constructor(
 
     private enum class RemoteAction { FETCH, PULL, PUSH }
 
-    private fun remote(operation: RemoteAction): Job = action { path, generation ->
+    private fun remote(operation: RemoteAction): Job {
+        val path = state.value.repositoryPath
+        val generation = version
         fun busy(value: Boolean) {
-            if (current(path, generation)) state.value = when (operation) {
+            if (path != null && current(path, generation)) state.value = when (operation) {
                 RemoteAction.FETCH -> state.value.copy(isSynchronizing = value)
                 RemoteAction.PULL -> state.value.copy(isPulling = value)
                 RemoteAction.PUSH -> state.value.copy(isPushing = value)
             }
         }
+        // Show the cancel control at once, even while waiting behind another operation.
         busy(true)
-        try {
+        return action { repository, current ->
             val credentials = credentialsPreferences.credentialsFlow.first()
             val result = when (operation) {
-                RemoteAction.FETCH -> gitRepository.fetch(path, credentials)
-                RemoteAction.PULL -> gitRepository.pull(path, credentials)
-                RemoteAction.PUSH -> gitRepository.push(path, credentials)
+                RemoteAction.FETCH -> gitRepository.fetch(repository, credentials)
+                RemoteAction.PULL -> gitRepository.pull(repository, credentials)
+                RemoteAction.PUSH -> gitRepository.push(repository, credentials)
             }
             // A failed pull can still change the worktree or enter a conflicted state.
-            refreshAfterOperation(result) { refresh(path, generation) }
-        } finally {
-            busy(false)
+            refreshAfterOperation(result) { refresh(repository, current) }
+        }.also { job ->
+            job.invokeOnCompletion {
+                val latest = when (operation) {
+                    RemoteAction.FETCH -> syncJob
+                    RemoteAction.PULL -> pullJob
+                    RemoteAction.PUSH -> pushJob
+                }
+                // Leave the indicator alone if a newer operation of the same kind took over.
+                if (latest === job || latest?.isActive != true) busy(false)
+            }
         }
     }
 
@@ -222,7 +278,8 @@ class WorkspaceViewModel @Inject constructor(
 
     fun discardSelection() {
         val selection = selectedUnstagedFiles.value
-        val files = (selection.ifEmpty { unstagedFiles.value }).toList()
+        // Conflicted files are resolved or aborted, never discarded one by one.
+        val files = (selection.ifEmpty { unstagedFiles.value } - state.value.status.conflicts).toList()
         if (files.isEmpty()) return
         mutate(if (selection.isEmpty()) "All changes discarded" else "Changes discarded for ${files.size} files") {
             gitRepository.discardFiles(it, files)
@@ -241,7 +298,9 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onCommit(message: String, onCommitSuccess: () -> Unit) {
-        if (message.isBlank() || stagedFiles.value.isEmpty()) return
+        val status = state.value.status
+        // A resolved merge can have nothing staged and still needs its commit.
+        if (message.isBlank() || stagedFiles.value.isEmpty() && !status.operationInProgress) return
         action { path, generation ->
             gitRepository.commit(path, gitConfigPreferences.gitConfigurationFlow.first(), message).getOrThrow()
             refreshAfterOperation(Result.success(Unit)) { refresh(path, generation) }
@@ -281,15 +340,17 @@ class WorkspaceViewModel @Inject constructor(
         if (!current(path, generation)) return@withLock
         state.value = state.value.copy(isLoading = true)
         try {
-            val snapshot = gitRepository.readWorkspace(path)
+            val limit = historyLimit
+            val snapshot = gitRepository.readWorkspace(path, limit)
             val status = snapshot.status
             if (current(path, generation)) {
                 state.value = state.value.copy(
                     branchName = snapshot.branch,
                     branches = snapshot.branches, commits = snapshot.commits,
                     needPush = snapshot.ahead > 0, needPull = snapshot.behind > 0, status = status,
-                    selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged),
-                    selectedStaged = state.value.selectedStaged.intersect(status.staged)
+                    selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged + status.conflicts),
+                    selectedStaged = state.value.selectedStaged.intersect(status.staged),
+                    hasMoreHistory = snapshot.commits.size >= limit
                 )
             }
         } finally {
@@ -301,7 +362,7 @@ class WorkspaceViewModel @Inject constructor(
         val status = gitRepository.getRepoStatus(path)
         if (current(path, generation)) state.value = state.value.copy(
             status = status,
-            selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged),
+            selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged + status.conflicts),
             selectedStaged = state.value.selectedStaged.intersect(status.staged)
         )
     }

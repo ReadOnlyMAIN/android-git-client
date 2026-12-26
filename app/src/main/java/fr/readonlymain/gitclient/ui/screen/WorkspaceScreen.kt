@@ -1,12 +1,16 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -19,7 +23,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -50,7 +53,15 @@ fun WorkspaceScreen(
 ) {
     val state = viewModel.uiState.value
     val repositories by viewModel.repositories.collectAsStateWithLifecycle()
-    val commitMessageState = rememberTextFieldState()
+    // A draft belongs to one repository.
+    val commitMessageState = rememberSaveable(state.repositoryPath, saver = TextFieldState.Saver) {
+        TextFieldState()
+    }
+
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose { }
+    }
 
     ObserveUiEvents(viewModel.uiEvent, snackbarHostState)
 
@@ -71,7 +82,10 @@ fun WorkspaceScreen(
                 if (showFileSheet) {
                     ModalBottomSheet(
                         onDismissRequest = { showFileSheet = false },
-                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                        sheetState = rememberBottomSheetState(
+                            initialValue = SheetValue.Hidden,
+                            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+                        )
                     ) {
                         WorkspaceFileLists(
                             state = state,
@@ -142,7 +156,9 @@ fun WorkspaceScreen(
                 commitMessageState = commitMessageState,
                 isCompact = isCompact,
                 onManageFiles = { showFileSheet = true },
-                onNewCommit = { showCommitSheet = true }
+                onNewCommit = { showCommitSheet = true },
+                onAbortOperation = viewModel::onAbortOperation,
+                onLoadMore = viewModel::onLoadMoreHistory
             )
         }
 

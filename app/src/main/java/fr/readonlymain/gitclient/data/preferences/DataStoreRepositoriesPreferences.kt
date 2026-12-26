@@ -8,6 +8,7 @@ import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.requireUniqueRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
@@ -33,16 +34,11 @@ class DataStoreRepositoriesPreferences @Inject constructor(
      * A [Flow] that emits the list of saved [Repository] objects from the DataStore.
      *
      * The data is stored as a JSON string and decoded into a list. If no repositories
-     * are found or if the JSON decoding fails, an empty list is returned.
+     * are found or if the JSON decoding fails, the flow fails instead of hiding (and later overwriting) the data.
      */
     override val repositoriesFlow: Flow<List<Repository>> = context.dataStore.data
         .map { preferences ->
-            val json = preferences[REPOSITORIES_KEY] ?: return@map emptyList()
-            try {
-                Json.decodeFromString<List<Repository>>(json)
-            } catch (_: Exception) {
-                emptyList()
-            }
+            decode(preferences[REPOSITORIES_KEY])
         }
 
     override val selectedRepoFlow: Flow<String?> =
@@ -62,15 +58,7 @@ class DataStoreRepositoriesPreferences @Inject constructor(
     override suspend fun addRepository(repository: Repository) {
         context.dataStore.edit { preferences ->
             val json = preferences[REPOSITORIES_KEY]
-            val currentList = if (json != null) {
-                try {
-                    Json.decodeFromString<List<Repository>>(json)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
+            val currentList = decode(json)
             requireUniqueRepository(currentList, repository)
             val newList = currentList + repository
             preferences[REPOSITORIES_KEY] = Json.encodeToString(newList)
@@ -85,15 +73,7 @@ class DataStoreRepositoriesPreferences @Inject constructor(
     override suspend fun updateRepository(repository: Repository) {
         context.dataStore.edit { preferences ->
             val json = preferences[REPOSITORIES_KEY]
-            val currentList = if (json != null) {
-                try {
-                    Json.decodeFromString<List<Repository>>(json)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
+            val currentList = decode(json)
             val newList = currentList.map {
                 if (it.id == repository.id) repository else it
             }
@@ -113,15 +93,7 @@ class DataStoreRepositoriesPreferences @Inject constructor(
     override suspend fun deleteRepository(id: String) {
         context.dataStore.edit { preferences ->
             val json = preferences[REPOSITORIES_KEY]
-            val currentList = if (json != null) {
-                try {
-                    Json.decodeFromString<List<Repository>>(json)
-                } catch (_: Exception) {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
+            val currentList = decode(json)
             val newList = currentList.filter { it.id != id }
             preferences[REPOSITORIES_KEY] = Json.encodeToString(newList)
         }
@@ -149,6 +121,15 @@ class DataStoreRepositoriesPreferences @Inject constructor(
     override suspend fun resetSelectedBranch() {
         context.dataStore.edit { preferences ->
             preferences.remove(SELECTED_BRANCH_KEY)
+        }
+    }
+
+    private fun decode(json: String?): List<Repository> {
+        if (json == null) return emptyList()
+        return try {
+            Json.decodeFromString<List<Repository>>(json)
+        } catch (e: SerializationException) {
+            throw IllegalStateException("Saved repository list is unreadable", e)
         }
     }
 }

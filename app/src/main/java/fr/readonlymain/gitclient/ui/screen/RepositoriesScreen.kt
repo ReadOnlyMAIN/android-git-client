@@ -1,8 +1,8 @@
 package fr.readonlymain.gitclient.ui.screen
 
-import android.annotation.SuppressLint
+import fr.readonlymain.gitclient.ui.components.repositories.DeleteRepositoryDialog
+import androidx.compose.material3.TextButton
 import android.content.Intent
-import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,6 +70,7 @@ sealed class RepositoryDialogState {
     data object Clone : RepositoryDialogState()
     data object Import : RepositoryDialogState()
     data class Edit(val repository: Repository) : RepositoryDialogState()
+    data class Delete(val repository: Repository) : RepositoryDialogState()
 }
 
 /**
@@ -85,7 +86,6 @@ sealed class RepositoryDialogState {
  *
  * @param viewModel The [RepositoriesViewModel] handling the business logic for cloning and importing.
  */
-@SuppressLint("ObsoleteSdkInt") // For compatibility if target SDK is set to an older
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RepositoriesScreen(
@@ -97,21 +97,13 @@ fun RepositoriesScreen(
 
     // MANAGE_EXTERNAL_STORAGE permission verification
     var hasManageStoragePermission by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                Environment.isExternalStorageManager()
-            } else {
-                true
-            }
-        )
+        mutableStateOf(Environment.isExternalStorageManager())
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            hasManageStoragePermission = Environment.isExternalStorageManager()
-        }
+        hasManageStoragePermission = Environment.isExternalStorageManager()
     }
 
     var activeDialog by remember { mutableStateOf<RepositoryDialogState>(RepositoryDialogState.None) }
@@ -127,7 +119,7 @@ fun RepositoriesScreen(
         modifier = Modifier
             .fillMaxSize()
     ) {
-        if (!hasManageStoragePermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (!hasManageStoragePermission) {
             ManageStoragePermissionWarning(
                 onAskPermission = {
                     val intent =
@@ -141,16 +133,7 @@ fun RepositoriesScreen(
             return@Box
         }
 
-        if (repositories.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = "Repositories list (empty)",
-                    modifier = Modifier
-                        .align(Alignment.Center),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-            }
-        } else if (viewModel.isCloning) {
+        if (viewModel.isCloning) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -179,7 +162,19 @@ fun RepositoriesScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
+                    TextButton(onClick = viewModel::cancelClone) {
+                        Text("Cancel")
+                    }
                 }
+            }
+        } else if (repositories.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Text(
+                    text = "Repositories list (empty)",
+                    modifier = Modifier
+                        .align(Alignment.Center),
+                    style = MaterialTheme.typography.bodyLarge
+                )
             }
         } else {
             Column(
@@ -197,7 +192,7 @@ fun RepositoriesScreen(
                             activeDialog = RepositoryDialogState.Edit(repo)
                         },
                         onDelete = {
-                            viewModel.deleteRepository(repo)
+                            activeDialog = RepositoryDialogState.Delete(repo)
                         }
                     )
                 }
@@ -309,6 +304,18 @@ fun RepositoriesScreen(
                 onConfirm = { updatedRepo ->
                     activeDialog = RepositoryDialogState.None
                     viewModel.editRepository(updatedRepo)
+                }
+            )
+        }
+
+        is RepositoryDialogState.Delete -> {
+            val repository = (activeDialog as RepositoryDialogState.Delete).repository
+            DeleteRepositoryDialog(
+                repository = repository,
+                onDismiss = { activeDialog = RepositoryDialogState.None },
+                onConfirm = { deleteFiles ->
+                    activeDialog = RepositoryDialogState.None
+                    viewModel.deleteRepository(repository, deleteFiles)
                 }
             )
         }

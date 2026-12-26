@@ -44,8 +44,9 @@ class WorkspaceReliabilityTest {
     @Test fun `a late old repository snapshot cannot overwrite a newer selection`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val repository = object : GitRepository by fake {
-            override suspend fun readWorkspace(repoPath: String) = super<GitRepository>.readWorkspace(repoPath)
-            override suspend fun getCommits(repoPath: String, branchName: String?): List<CommitInfo> {
+            override suspend fun readWorkspace(repoPath: String, historyLimit: Int) =
+                super<GitRepository>.readWorkspace(repoPath, historyLimit)
+            override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int): List<CommitInfo> {
                 if (canonicalRepositoryPath(repoPath) == canonicalRepositoryPath("/old")) {
                     withContext(NonCancellable) { gate.await() }
                     return listOf(CommitInfo("old", "old", "", "old", "", CommitStatus.UNKNOWN))
@@ -138,9 +139,9 @@ class WorkspaceReliabilityTest {
     @Test fun `successful commit remains successful when the following refresh fails`() = runTest {
         var failRefresh = false
         val repository = object : GitRepository by fake {
-            override suspend fun readWorkspace(repoPath: String): WorkspaceSnapshot {
+            override suspend fun readWorkspace(repoPath: String, historyLimit: Int): WorkspaceSnapshot {
                 if (failRefresh) error("refresh unavailable")
-                return fake.readWorkspace(repoPath)
+                return fake.readWorkspace(repoPath, historyLimit)
             }
         }
         fake.statusToReturn = mapOf("staged" to setOf("file.txt"))
@@ -160,9 +161,9 @@ class WorkspaceReliabilityTest {
         var failRefresh = false
         val rejection = IllegalStateException("original push rejection")
         val repository = object : GitRepository by fake {
-            override suspend fun readWorkspace(repoPath: String): WorkspaceSnapshot {
+            override suspend fun readWorkspace(repoPath: String, historyLimit: Int): WorkspaceSnapshot {
                 if (failRefresh) error("secondary refresh failure")
-                return fake.readWorkspace(repoPath)
+                return fake.readWorkspace(repoPath, historyLimit)
             }
             override suspend fun push(repoPath: String, credentials: List<GitCredential>) = Result.failure<Unit>(rejection)
         }

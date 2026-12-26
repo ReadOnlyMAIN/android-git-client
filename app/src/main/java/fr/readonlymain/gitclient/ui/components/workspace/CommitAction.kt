@@ -18,6 +18,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CommitAction(
     onCommit: (String, () -> Unit) -> Unit,
@@ -81,7 +82,7 @@ fun CommitAction(
                                     size
                                 )
                             ),
-                            contentDescription = "Localized description",
+                            contentDescription = null,
                         )
                         Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
                         Text("New Commit", style = ButtonDefaults.textStyleFor(size))
@@ -89,7 +90,7 @@ fun CommitAction(
                 },
                 trailingButton = {
                     Box {
-                        val description = "Toggle Button"
+                        val description = "More commit options"
                         // Icon-only trailing button should have a tooltip for a11y.
                         TooltipBox(
                             positionProvider =
@@ -140,7 +141,7 @@ fun CommitAction(
                                             .graphicsLayer {
                                                 this.rotationZ = rotation
                                             },
-                                    contentDescription = "Localized description",
+                                    contentDescription = null,
                                 )
                             }
                         }

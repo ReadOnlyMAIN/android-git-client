@@ -46,7 +46,6 @@ fun RepositoryCard(
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent
             ),
-            headlineContent = { Text(repositoryData.name) },
             supportingContent = {
                 Text(
                     repositoryData.remoteUrl,
@@ -69,6 +68,6 @@ fun RepositoryCard(
                     Text("Delete")
                 }
             }
-        )
+        ) { Text(repositoryData.name) }
     }
 }

@@ -34,8 +34,8 @@ fun resolveUriToPath(uri: Uri): String? {
                 "/storage/$type/$relativePath"
             }
         }
-    } catch (e: Exception) {
-        e.printStackTrace()
+    } catch (_: Exception) {
+        // Malformed URIs are reported to the caller as unresolvable.
     }
     return null
 }

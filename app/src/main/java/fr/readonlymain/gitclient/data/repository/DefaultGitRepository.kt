@@ -6,22 +6,35 @@ import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.CommitStatus
 import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.GitCredential
-import fr.readonlymain.gitclient.data.model.Repository
+import fr.readonlymain.gitclient.data.model.Repository as SavedRepository
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
+import fr.readonlymain.gitclient.data.model.WorkspaceSnapshot
 import fr.readonlymain.gitclient.data.model.branchesFromRefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.eclipse.jgit.api.CreateBranchCommand
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.ListBranchCommand
+import org.eclipse.jgit.api.PullResult
+import org.eclipse.jgit.api.RebaseCommand
+import org.eclipse.jgit.api.RebaseResult
 import org.eclipse.jgit.api.ResetCommand
+import org.eclipse.jgit.lib.BranchConfig
 import org.eclipse.jgit.lib.BranchTrackingStatus
+import org.eclipse.jgit.lib.Constants
+import org.eclipse.jgit.lib.ObjectId
 import org.eclipse.jgit.lib.ProgressMonitor
+import org.eclipse.jgit.lib.Repository
+import org.eclipse.jgit.lib.RepositoryState
+import org.eclipse.jgit.revwalk.RevCommit
 import org.eclipse.jgit.revwalk.RevWalk
 import org.eclipse.jgit.transport.RefSpec
+import org.eclipse.jgit.transport.RemoteConfig
 import org.eclipse.jgit.transport.RemoteRefUpdate
+import org.eclipse.jgit.treewalk.TreeWalk
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,6 +53,11 @@ import javax.inject.Singleton
  */
 @Singleton
 class DefaultGitRepository @Inject constructor() : GitRepository {
+    private companion object {
+        const val NO_REMOTE_URL = "Unknown distant URL."
+        const val CLOCK_SKEW_SECONDS = 86_400
+    }
+
     override suspend fun getCurrentBranch(repoPath: String): Result<String> =
         withContext(Dispatchers.IO) {
             try {
@@ -49,6 +67,22 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                 Result.failure(e)
             }
         }
+    override suspend fun readWorkspace(repoPath: String, historyLimit: Int): WorkspaceSnapshot =
+        withContext(Dispatchers.IO) {
+            Git.open(File(repoPath)).use { git ->
+                val branch = git.repository.branch
+                val (ahead, behind) = trackingOf(git.repository, branch)
+                WorkspaceSnapshot(
+                    branch = branch,
+                    branches = branchesOf(git),
+                    commits = historyOf(git.repository, branch, historyLimit),
+                    ahead = ahead,
+                    behind = behind,
+                    status = statusOf(git)
+                )
+            }
+        }
+
     //region Repo Management
     /**
      * Clones a Git repository to a local directory.
@@ -117,24 +151,30 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                         private var current = 0
 
                         override fun start(totalTasks: Int) {}
+                        private var lastPercent = -1
+
                         override fun beginTask(title: String, totalWork: Int) {
                             currentTask = title
                             total = totalWork
                             current = 0
+                            lastPercent = -1
                             report()
                         }
 
                         override fun update(completed: Int) {
                             current += completed
-                            report()
+                            if (total > 0) report()
                         }
 
                         override fun endTask() {}
                         override fun isCancelled(): Boolean = !coroutineContext.isActive
                         override fun showDuration(enabled: Boolean) {}
                         private fun report() {
-                            val progress = if (total > 0) current.toFloat() / total else -1f
-                            onProgress(currentTask, progress)
+                            // JGit reports once per object: only publish visible changes.
+                            val percent = if (total > 0) (current * 100L / total).toInt() else -1
+                            if (percent == lastPercent && percent != -1) return
+                            lastPercent = percent
+                            onProgress(currentTask, if (percent < 0) -1f else percent / 100f)
                         }
                     })
 
@@ -193,7 +233,7 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
 
         try {
             Git.open(folder).use { git ->
-                val remoteUrl = git.repository.config.getString("remote", "origin", "url") ?: "Unknown distant URL."
+                val remoteUrl = git.repository.config.getString("remote", "origin", "url") ?: NO_REMOTE_URL
                 Result.success(CloneResult(remoteUrl, folder.canonicalPath, ""))
             }
         } catch (e: Exception) {
@@ -203,21 +243,33 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     }
     //endregion
 
+    override suspend fun deleteRepositoryFiles(repoPath: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            deleteRepositoryDirectory(File(repoPath))
+            Result.success(Unit)
+        } catch (e: Exception) {
+            e.preserveCancellation()
+            Result.failure(e)
+        }
+    }
+
     //region Branch Management
     override suspend fun getBranches(repoPath: String): Result<List<Branch>> = withContext(Dispatchers.IO) {
         try {
-            Git.open(File(repoPath)).use { git ->
-                val refs = git.branchList().setListMode(ListBranchCommand.ListMode.ALL).call().map { it.name }
-                val upstreams = refs.filter { it.startsWith("refs/heads/") }.associate { ref ->
-                    val name = ref.removePrefix("refs/heads/")
-                    name to org.eclipse.jgit.lib.BranchConfig(git.repository.config, name).remoteTrackingBranch
-                }
-                Result.success(branchesFromRefs(refs, upstreams))
-            }
+            Git.open(File(repoPath)).use { git -> Result.success(branchesOf(git)) }
         } catch (e: Exception) {
             e.preserveCancellation()
             Result.failure(classifyGitFailure(e))
         }
+    }
+
+    private fun branchesOf(git: Git): List<Branch> {
+        val refs = git.branchList().setListMode(ListBranchCommand.ListMode.ALL).call().map { it.name }
+        val upstreams = refs.filter { it.startsWith(Constants.R_HEADS) }.associate { ref ->
+            val name = ref.removePrefix(Constants.R_HEADS)
+            name to BranchConfig(git.repository.config, name).remoteTrackingBranch
+        }
+        return branchesFromRefs(refs, upstreams)
     }
 
     override suspend fun getBranchesFullRefs(repoPath: String): Result<List<String>> =
@@ -242,30 +294,46 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
         withContext(Dispatchers.IO) {
             try {
                 Git.open(File(repoPath)).use { git ->
-                    val localName = if (!branch.isLocal && branch.remoteRef != null)
-                        branch.remoteRef.removePrefix("refs/remotes/").substringAfter('/') else branch.name
-                    val command = git.checkout().setName(localName)
-
-                    if (!branch.isLocal && branch.isRemote && branch.remoteRef != null) {
-                        command.setCreateBranch(true)
-                            .setStartPoint(branch.remoteRef) // Utilise "refs/remotes/origin/main"
-                            .setUpstreamMode(CreateBranchCommand.SetupUpstreamMode.TRACK)
+                    val remoteRef = branch.remoteRef
+                    if (branch.isLocal || remoteRef == null) {
+                        git.checkout().setName(branch.name).call()
+                    } else {
+                        checkoutRemoteBranch(git, remoteRef)
                     }
-
-                    command.call()
                     Result.success(git.repository.branch)
                 }
             } catch (e: Exception) {
                 e.preserveCancellation()
-                e.printStackTrace()
-                Result.failure(
-                    Exception(
-                        "Error while checkout on ${branch.name}: ${e.localizedMessage}",
-                        e
-                    )
-                )
+                Result.failure(Exception("Error while checkout on ${branch.name}: ${e.localizedMessage}", e))
             }
         }
+
+    private fun checkoutRemoteBranch(git: Git, remoteRef: String) {
+        val localName = remoteRef.removePrefix(Constants.R_REMOTES).substringAfter('/')
+        val localRef = Constants.R_HEADS + localName
+        if (git.repository.exactRef(localRef) != null) {
+            val upstream = BranchConfig(git.repository.config, localName).remoteTrackingBranch
+            check(upstream == null || upstream == remoteRef) {
+                "Local branch $localName already exists and tracks ${upstream?.removePrefix(Constants.R_REMOTES)}"
+            }
+            git.checkout().setName(localName).call()
+            return
+        }
+        try {
+            git.checkout().setName(localName).setCreateBranch(true).setStartPoint(remoteRef)
+                .setUpstreamMode(CreateBranchCommand.SetupUpstreamMode.TRACK).call()
+        } catch (e: Exception) {
+            // JGit creates the branch before touching the working tree: undo it if the switch failed.
+            try {
+                if (git.repository.fullBranch != localRef && git.repository.exactRef(localRef) != null) {
+                    git.branchDelete().setBranchNames(localName).setForce(true).call()
+                }
+            } catch (cleanup: Exception) {
+                e.addSuppressed(cleanup)
+            }
+            throw e
+        }
+    }
 
     override suspend fun createBranch(
         repoPath: String,
@@ -274,14 +342,24 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
         force: Boolean
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            val name = newBranchName.trim()
+            require(Repository.isValidRefName(Constants.R_HEADS + name)) { "Invalid branch name: $name" }
             Git.open(File(repoPath)).use { git ->
-                val startPoint =
-                    sourceBranch.localRef ?: sourceBranch.remoteRef ?: sourceBranch.name
-                git.branchCreate()
-                    .setName(newBranchName)
-                    .setStartPoint(startPoint)
-                    .setForce(force)
-                    .call()
+                // Moving the checked-out branch would leave the index and files behind.
+                require(git.repository.fullBranch != Constants.R_HEADS + name) {
+                    "Cannot overwrite the checked-out branch"
+                }
+                val startPoint = sourceBranch.localRef ?: sourceBranch.remoteRef ?: sourceBranch.name
+                val command = git.branchCreate().setName(name).setStartPoint(startPoint).setForce(force)
+                if (startPoint.startsWith(Constants.R_REMOTES)) {
+                    // Track only the branch of the same name, never e.g. main from a feature branch.
+                    val sameName = startPoint.removePrefix(Constants.R_REMOTES).substringAfter('/') == name
+                    command.setUpstreamMode(
+                        if (sameName) CreateBranchCommand.SetupUpstreamMode.TRACK
+                        else CreateBranchCommand.SetupUpstreamMode.NOTRACK
+                    )
+                }
+                command.call()
                 Result.success(Unit)
             }
         } catch (e: Exception) {
@@ -311,7 +389,7 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
 
                 if (deleteRemote && branch.isRemote) {
                     val remote = branch.remoteRef?.removePrefix("refs/remotes/")?.substringBefore("/") ?: "origin"
-                    withRemoteCredentials(remoteUrl(repoPath, remote, true), credentials) { provider, monitor ->
+                    withRemoteCredentials(remoteUrl(git.repository, remote, true), credentials) { provider, monitor ->
                         validatePushResults(git.push().setRemote(remote)
                             .setTransportConfigCallback(safeGitTransport)
                             .setRefSpecs(RefSpec(":refs/heads/${branch.remoteRef?.removePrefix("refs/remotes/")?.substringAfter('/') ?: branch.name}"))
@@ -332,39 +410,45 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     ): Result<Pair<Int, Int>> =
         withContext(Dispatchers.IO) {
             try {
-                Git.open(File(repoPath)).use { git ->
-                    val status = BranchTrackingStatus.of(git.repository, branchName)
-                    if (status != null) {
-                        Result.success(Pair(status.aheadCount, status.behindCount))
-                    } else {
-                        Result.success(Pair(0, 0))
-                    }
-                }
+                Git.open(File(repoPath)).use { git -> Result.success(trackingOf(git.repository, branchName)) }
             } catch (e: Exception) {
                 e.preserveCancellation()
                 Result.failure(e)
             }
         }
+
+    /** Without an upstream, "ahead" counts the commits that no remote branch contains yet. */
+    private fun trackingOf(repo: Repository, branchName: String): Pair<Int, Int> {
+        BranchTrackingStatus.of(repo, branchName)?.let { return it.aheadCount to it.behindCount }
+        val head = repo.resolve(Constants.R_HEADS + branchName) ?: return 0 to 0
+        val published = repo.refDatabase.getRefsByPrefix(Constants.R_REMOTES)
+        if (published.isEmpty()) return 0 to 0
+        RevWalk(repo).use { walk ->
+            walk.markStart(walk.parseCommit(head))
+            published.forEach { walk.markUninteresting(walk.parseCommit(it.objectId)) }
+            return walk.count() to 0
+        }
+    }
     //endregion
 
     //region Remote Operations
-    private fun remoteName(repoPath: String, push: Boolean = false): String =
-        Git.open(File(repoPath)).use { git ->
-            val config = git.repository.config
-            (if (push) config.getString("branch", git.repository.branch, "pushRemote")
-                ?: config.getString("remote", null, "pushDefault") else null)
-                ?: config.getString("branch", git.repository.branch, "remote") ?: "origin"
-        }
+    private fun remoteName(repo: Repository, push: Boolean = false): String {
+        val config = repo.config
+        val configured = (if (push) config.getString("branch", repo.branch, "pushRemote")
+            ?: config.getString("remote", null, "pushDefault") else null)
+            ?: config.getString("branch", repo.branch, "remote")
+        if (configured != null) return configured
+        val remotes = config.getSubsections("remote")
+        return if ("origin" in remotes) "origin" else remotes.singleOrNull() ?: "origin"
+    }
 
-    private fun remoteUrl(repoPath: String, remote: String, push: Boolean = false): String =
-        Git.open(File(repoPath)).use { git ->
-            val config = git.repository.config
-            val remoteConfig = org.eclipse.jgit.transport.RemoteConfig(config, remote)
-            val urls = if (push && remoteConfig.pushURIs.isNotEmpty()) remoteConfig.pushURIs else remoteConfig.urIs
-            require(urls.isNotEmpty()) { "Remote has no URL: $remote" }
-            urls.forEach { validateRemoteUrl(it.toPrivateString()) }
-            urls.first().toPrivateString()
-        }
+    private fun remoteUrl(repo: Repository, remote: String, push: Boolean = false): String {
+        val remoteConfig = RemoteConfig(repo.config, remote)
+        val urls = if (push && remoteConfig.pushURIs.isNotEmpty()) remoteConfig.pushURIs else remoteConfig.urIs
+        require(urls.isNotEmpty()) { "Remote has no URL: $remote" }
+        urls.forEach { validateRemoteUrl(it.toPrivateString()) }
+        return urls.first().toPrivateString()
+    }
 
     private fun validatePushResults(results: Iterable<org.eclipse.jgit.transport.PushResult>) {
         results.forEach { result ->
@@ -379,25 +463,51 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     }
     override suspend fun fetch(repoPath: String, credentials: List<GitCredential>): Result<Unit> =
         remoteOperation(repoPath, credentials) { git, remote, provider, monitor ->
-            git.fetch().setRemote(remote).setTransportConfigCallback(safeGitTransport)
+            git.fetch().setRemote(remote).setRemoveDeletedRefs(true).setTransportConfigCallback(safeGitTransport)
                 .setCredentialsProvider(provider).setProgressMonitor(monitor).call()
         }
 
     override suspend fun pull(repoPath: String, credentials: List<GitCredential>): Result<Unit> =
         remoteOperation(repoPath, credentials) { git, remote, provider, monitor ->
+            check(git.repository.repositoryState == RepositoryState.SAFE) {
+                "Finish or abort the current merge before pulling"
+            }
             val result = git.pull().setRemote(remote).setTransportConfigCallback(safeGitTransport)
                 .setCredentialsProvider(provider).setProgressMonitor(monitor).call()
-            if (!result.isSuccessful) {
-                throw GitOperationException(
-                    if (result.mergeResult?.conflicts?.isNotEmpty() == true) GitFailureKind.CONFLICT else GitFailureKind.REJECTED,
-                    "Pull failed: ${result.mergeResult?.mergeStatus ?: result.rebaseResult?.status ?: "Unknown"}")
-            }
+            if (!result.isSuccessful) throw pullFailure(result)
         }
+
+    private fun pullFailure(result: PullResult): GitOperationException {
+        val merge = result.mergeResult
+        val rebase = result.rebaseResult
+        if (!merge?.conflicts.isNullOrEmpty() || rebase?.status == RebaseResult.Status.STOPPED) {
+            return GitOperationException(GitFailureKind.CONFLICT,
+                "Pull stopped on conflicts: resolve the conflicted files, stage them, then commit")
+        }
+        val blocking = merge?.failingPaths?.keys?.joinToString().orEmpty()
+        val detail = if (blocking.isNotEmpty()) "local changes would be overwritten: $blocking"
+            else "${merge?.mergeStatus ?: rebase?.status ?: "Unknown"}"
+        return GitOperationException(GitFailureKind.REJECTED, "Pull failed: $detail")
+    }
 
     override suspend fun push(repoPath: String, credentials: List<GitCredential>): Result<Unit> =
         remoteOperation(repoPath, credentials, push = true) { git, remote, provider, monitor ->
-            validatePushResults(git.push().setRemote(remote).setTransportConfigCallback(safeGitTransport)
-                .setCredentialsProvider(provider).setProgressMonitor(monitor).call())
+            val repo = git.repository
+            val fullBranch = repo.fullBranch
+            check(fullBranch != null && fullBranch.startsWith(Constants.R_HEADS)) {
+                "Check out a branch before pushing"
+            }
+            val branch = repo.branch
+            val publish = repo.config.getString("branch", branch, "merge") == null
+            val command = git.push().setRemote(remote).setTransportConfigCallback(safeGitTransport)
+                .setCredentialsProvider(provider).setProgressMonitor(monitor)
+            if (publish) command.setRefSpecs(RefSpec("$fullBranch:$fullBranch"))
+            validatePushResults(command.call())
+            if (publish) {
+                repo.config.setString("branch", branch, "remote", remote)
+                repo.config.setString("branch", branch, "merge", fullBranch)
+                repo.config.save()
+            }
         }
 
     private suspend fun remoteOperation(
@@ -407,9 +517,9 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
         operation: (Git, String, org.eclipse.jgit.transport.CredentialsProvider?, ProgressMonitor) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val remote = remoteName(repoPath, push)
             Git.open(File(repoPath)).use { git ->
-                withRemoteCredentials(remoteUrl(repoPath, remote, push), credentials) { provider, monitor ->
+                val remote = remoteName(git.repository, push)
+                withRemoteCredentials(remoteUrl(git.repository, remote, push), credentials) { provider, monitor ->
                     operation(git, remote, provider, monitor)
                 }
             }
@@ -423,121 +533,152 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
 
     //region Commit Management
     /**
-     * Retrieves the list of commits from the current branch of a local Git repository.
-     *
-     * This function opens the repository located at [repoPath], iterates through the commit
-     * history, and extracts relevant information such as the short hash, author details,
-     * message, and formatted date.
-     *
-     * @param repoPath The absolute file system path to the local repository directory.
-     * @return A list of [CommitInfo] objects representing the history of the current branch.
-     * Returns an empty list for an unborn repository; other failures propagate to the caller.
+     * Returns at most [limit] commits of the branch and of the remote branches with the same name,
+     * newest first. An unborn repository has no history; other failures propagate to the caller.
      */
     override suspend fun getCommits(
         repoPath: String,
-        branchName: String?
+        branchName: String?,
+        limit: Int
     ): List<CommitInfo> =
         withContext(Dispatchers.IO) {
-            val commitList = mutableListOf<CommitInfo>()
-            val dateFormatter = SimpleDateFormat(
-                "dd/MM/yyyy HH:mm",
-                Locale.getDefault()
-            )
-
             try {
                 Git.open(File(repoPath)).use { git ->
-                    val repo = git.repository
-
-                    val targetBranch = if (branchName.isNullOrBlank()) repo.branch else branchName
-
-                    val logCommand = git.log()
-                    var hasStarted = false
-
-                    // Add local branch
-                    val localRef = repo.resolve("refs/heads/$targetBranch")
-                    if (localRef != null) {
-                        logCommand.add(localRef)
-                        hasStarted = true
-                    }
-
-                    // Add all remote tracking branches with that name
-                    repo.refDatabase.getRefsByPrefix("refs/remotes/").forEach { ref ->
-                        if (ref.name.removePrefix("refs/remotes/").substringAfter('/') == targetBranch) {
-                            logCommand.add(ref.objectId)
-                            hasStarted = true
-                        }
-                    }
-
-                    if (!hasStarted) {
-                        val head = repo.resolve("HEAD") ?: return@withContext emptyList()
-                        logCommand.add(head)
-                    }
-
-                    suspend fun reachable(prefix: String): Set<String> = RevWalk(repo).use { walk ->
-                        repo.refDatabase.getRefsByPrefix(prefix).forEach { ref ->
-                            walk.markStart(walk.parseCommit(ref.objectId))
-                        }
-                        buildSet {
-                            for (commit in walk) {
-                                coroutineContext.ensureActive()
-                                add(commit.name)
-                            }
-                        }
-                    }
-                    // Two linear traversals replace a reachability walk for every commit/ref pair.
-                    val localCommits = reachable("refs/heads/")
-                    val remoteCommits = reachable("refs/remotes/")
-
-                    val logs = logCommand.call()
-                    (logs as? AutoCloseable).use {
-                        for (rev in logs) {
-                            coroutineContext.ensureActive()
-                            val author = rev.authorIdent
-                            val date = Date(rev.commitTime.toLong() * 1000)
-                            val isLocal = rev.name in localCommits
-                            val isRemote = rev.name in remoteCommits
-
-                            val status = when {
-                                isLocal && isRemote -> CommitStatus.SYNCED
-                                isLocal -> CommitStatus.LOCAL_ONLY
-                                isRemote -> CommitStatus.REMOTE_ONLY
-                                else -> CommitStatus.UNKNOWN
-                            }
-
-                            commitList.add(
-                                CommitInfo(
-                                    commitHash = rev.name,
-                                    authorName = author.name ?: "Unknown",
-                                    authorEmail = author.emailAddress ?: "",
-                                    commitMessage = rev.shortMessage,
-                                    commitDate = dateFormatter.format(date),
-                                    status = status
-                                )
-                            )
-                        }
-                    }
+                    val target = if (branchName.isNullOrBlank()) git.repository.branch else branchName
+                    historyOf(git.repository, target, limit)
                 }
             } catch (e: Exception) {
                 e.preserveCancellation()
                 throw classifyGitFailure(e)
             }
-
-            return@withContext commitList
         }
+
+    /**
+     * Reads one page of the log, then finds which of its commits local and remote refs contain.
+     * Both walks stop early, so the cost follows the page size rather than the whole history.
+     */
+    private suspend fun historyOf(repo: Repository, branch: String, limit: Int): List<CommitInfo> {
+        val context = currentCoroutineContext()
+        val page = RevWalk(repo).use { walk ->
+            val tips = buildList {
+                repo.exactRef(Constants.R_HEADS + branch)?.let { add(it.objectId) }
+                repo.refDatabase.getRefsByPrefix(Constants.R_REMOTES)
+                    .filter { it.name.removePrefix(Constants.R_REMOTES).substringAfter('/') == branch }
+                    .forEach { add(it.objectId) }
+                if (isEmpty()) repo.resolve(Constants.HEAD)?.let { add(it) }
+            }
+            tips.forEach { walk.markStart(walk.parseCommit(it)) }
+            buildList {
+                for (commit in walk) {
+                    context.ensureActive()
+                    add(commit)
+                    if (size >= limit) break
+                }
+            }
+        }
+        if (page.isEmpty()) return emptyList()
+
+        RevWalk(repo).use { walk ->
+            val local = walk.newFlag("local")
+            val remote = walk.newFlag("remote")
+            walk.carry(local)
+            walk.carry(remote)
+            for ((prefix, flag) in listOf(Constants.R_HEADS to local, Constants.R_REMOTES to remote)) {
+                repo.refDatabase.getRefsByPrefix(prefix).forEach { ref ->
+                    val commit = walk.parseCommit(ref.objectId)
+                    commit.add(flag)
+                    walk.markStart(commit)
+                }
+            }
+            // Commits much older than the page cannot lead to it, short of badly skewed clocks.
+            val oldest = page.minOf { it.commitTime } - CLOCK_SKEW_SECONDS
+            for (commit in walk) {
+                context.ensureActive()
+                if (commit.commitTime < oldest) break
+            }
+
+            val formatter = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+            return page.map { rev ->
+                val flagged = walk.lookupCommit(rev)
+                val author = rev.authorIdent
+                CommitInfo(
+                    commitHash = rev.name,
+                    authorName = author.name ?: "Unknown",
+                    authorEmail = author.emailAddress ?: "",
+                    commitMessage = rev.shortMessage,
+                    commitDate = formatter.format(Date(rev.commitTime.toLong() * 1000)),
+                    status = when {
+                        flagged.has(local) && flagged.has(remote) -> CommitStatus.SYNCED
+                        flagged.has(local) -> CommitStatus.LOCAL_ONLY
+                        flagged.has(remote) -> CommitStatus.REMOTE_ONLY
+                        else -> CommitStatus.UNKNOWN
+                    }
+                )
+            }
+        }
+    }
     //endregion
 
     //region Status & Working Directory
     override suspend fun getRepoStatus(repoPath: String): RepositoryStatus =
         withContext(Dispatchers.IO) {
+            Git.open(File(repoPath)).use { git -> statusOf(git) }
+        }
+
+    private fun statusOf(git: Git): RepositoryStatus {
+        val status = git.status().call()
+        val conflicts = status.conflicting
+        return RepositoryStatus(
+            unstaged = status.modified + status.untracked + status.missing - conflicts,
+            staged = status.added + status.changed + status.removed - conflicts,
+            conflicts = conflicts,
+            operationInProgress = git.repository.repositoryState != RepositoryState.SAFE
+        )
+    }
+
+    /** Equivalent of merge/rebase --abort: unrelated local changes are kept. */
+    override suspend fun abortOperation(repoPath: String): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
             Git.open(File(repoPath)).use { git ->
-                val status = git.status().call()
-                RepositoryStatus(
-                    unstaged = status.modified + status.untracked + status.missing,
-                    staged = status.added + status.changed + status.removed,
-                    conflicts = status.conflicting
-                )
+                val state = git.repository.repositoryState
+                when {
+                    state.isRebasing -> git.rebase().setOperation(RebaseCommand.Operation.ABORT).call()
+                    state == RepositoryState.MERGING || state == RepositoryState.MERGING_RESOLVED -> abortMerge(git)
+                    else -> error("There is no merge or rebase to abort")
+                }
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            e.preserveCancellation()
+            Result.failure(e)
+        }
+    }
+
+    private fun abortMerge(git: Git) {
+        val repo = git.repository
+        val status = git.status().call()
+        val touched = status.added + status.changed + status.removed + status.conflicting
+        if (touched.isNotEmpty()) {
+            val reset = git.reset()
+            touched.forEach { reset.addPath(it) }
+            reset.call()
+            val inHead = RevWalk(repo).use { walk ->
+                val tree = walk.parseCommit(repo.resolve(Constants.HEAD)).tree
+                touched.filter { path -> TreeWalk.forPath(repo, path, tree)?.use { true } == true }.toSet()
+            }
+            if (inHead.isNotEmpty()) {
+                val checkout = git.checkout()
+                inHead.forEach { checkout.addPath(it) }
+                checkout.call()
+            }
+            (touched - inHead).forEach { path ->
+                val file = checkedRepositoryFile(repo.workTree.path, path)
+                check(file.delete() || !file.exists()) { "Cannot delete merged file: $path" }
             }
         }
+        repo.writeMergeHeads(null)
+        repo.writeMergeCommitMsg(null)
+    }
 
     override suspend fun resetRepository(repoPath: String): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -608,7 +749,9 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                     var hasRm = false
 
                     filePatterns.forEach { pattern ->
-                        if (status.missing.contains(pattern)) {
+                        val deleted = pattern in status.missing ||
+                            pattern in status.conflicting && !File(repoPath, pattern).exists()
+                        if (deleted) {
                             rmCommand.addFilepattern(pattern)
                             hasRm = true
                         } else {
@@ -630,12 +773,22 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
     override suspend fun stageAll(repoPath: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Git.open(File(repoPath)).use { git ->
-                git.add().addFilepattern(".").call()
-
-                val status = git.status().call()
-                if (status.missing.isNotEmpty()) {
+                val before = git.status().call()
+                // "add ." would silently mark conflicted files, markers included, as resolved.
+                if (before.conflicting.isEmpty()) {
+                    git.add().addFilepattern(".").call()
+                } else {
+                    val changed = before.modified + before.untracked - before.conflicting
+                    if (changed.isNotEmpty()) {
+                        val add = git.add()
+                        changed.forEach { add.addFilepattern(it) }
+                        add.call()
+                    }
+                }
+                val missing = git.status().call().missing - before.conflicting
+                if (missing.isNotEmpty()) {
                     val rm = git.rm()
-                    status.missing.forEach { rm.addFilepattern(it) }
+                    missing.forEach { rm.addFilepattern(it) }
                     rm.call()
                 }
                 Result.success(Unit)
@@ -666,9 +819,13 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                         }
                         return@withContext Result.success(Unit)
                     }
+                    // A reset without paths would also drop the merge state.
+                    val paths = filePatterns ?: if (git.repository.repositoryState == RepositoryState.SAFE) null
+                        else statusOf(git).staged.toList()
+                    if (paths?.isEmpty() == true) return@withContext Result.success(Unit)
                     val reset = git.reset()
 
-                    filePatterns?.forEach { reset.addPath(it) }
+                    paths?.forEach { reset.addPath(it) }
 
                     reset.call()
                     Result.success(Unit)
@@ -690,11 +847,19 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
                 require(gitConfig.name.isNotBlank() && gitConfig.email.isNotBlank()) { "Git author name and email are required" }
                 require(message.isNotBlank()) { "Commit message is required" }
                 Git.open(File(repoPath)).use { git ->
-                    git.commit()
-                        .setMessage(message)
-                        .setAuthor(gitConfig.name, gitConfig.email)
-                        .setCommitter(gitConfig.name, gitConfig.email)
-                        .call()
+                    check(git.status().call().conflicting.isEmpty()) { "Resolve and stage all conflicts first" }
+                    if (git.repository.repositoryState.isRebasing) {
+                        val result = git.rebase().setOperation(RebaseCommand.Operation.CONTINUE).call()
+                        check(result.status.isSuccessful || result.status == RebaseResult.Status.STOPPED) {
+                            "Cannot continue rebase: ${result.status}"
+                        }
+                    } else {
+                        git.commit()
+                            .setMessage(message)
+                            .setAuthor(gitConfig.name, gitConfig.email)
+                            .setCommitter(gitConfig.name, gitConfig.email)
+                            .call()
+                    }
                     Result.success(Unit)
                 }
             } catch (e: Exception) {
@@ -703,20 +868,24 @@ class DefaultGitRepository @Inject constructor() : GitRepository {
             }
         }
 
-    override suspend fun editRepository(repo: Repository): Result<Unit> =
+    override suspend fun editRepository(repo: SavedRepository): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
-                validateRemoteUrl(repo.remoteUrl)
                 Git.open(File(repo.localPath)).use { git ->
                     val config = git.repository.config
-                    config.setString("remote", "origin", "url", repo.remoteUrl)
-                    config.save()
+                    val current = config.getString("remote", "origin", "url")
+                    val unchanged = repo.remoteUrl == current ||
+                        current == null && repo.remoteUrl == NO_REMOTE_URL
+                    if (!unchanged) {
+                        validateRemoteUrl(repo.remoteUrl)
+                        config.setString("remote", "origin", "url", repo.remoteUrl)
+                        config.save()
+                    }
                 }
 
                 Result.success(Unit)
             } catch (e: Exception) {
                 e.preserveCancellation()
-                e.printStackTrace()
                 Result.failure(e)
             }
         }

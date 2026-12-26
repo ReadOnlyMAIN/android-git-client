@@ -1,5 +1,13 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +37,8 @@ fun WorkspaceCommitLists(
     isCompact: Boolean,
     onManageFiles: () -> Unit,
     onNewCommit: () -> Unit,
+    onAbortOperation: () -> Unit = {},
+    onLoadMore: () -> Unit = {},
 ) {
     Card(
         modifier = modifier,
@@ -70,17 +80,28 @@ fun WorkspaceCommitLists(
                 onNewCommit = onNewCommit
             )
 
+            if (state.status.operationInProgress) {
+                MergeInProgressBanner(state.status.conflicts.size, onAbortOperation)
+            }
+
             val commits = state.commits
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = spacedBy(4.dp)
             ) {
-                items(commits) { commit ->
+                items(commits, key = { it.commitHash }) { commit ->
                     CommitItem(
                         commit = commit,
                         isCompact = isCompact
                     )
+                }
+                if (state.hasMoreHistory) {
+                    item(key = "load-more") {
+                        TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                            Text("Load more commits")
+                        }
+                    }
                 }
                 if (isCompact) {
                     item {
@@ -93,5 +114,39 @@ fun WorkspaceCommitLists(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MergeInProgressBanner(conflictCount: Int, onAbort: () -> Unit) {
+    var confirming by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (conflictCount > 0) "Merge in progress: $conflictCount conflicted file(s)"
+            else "Merge in progress: commit to finish",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = { confirming = true }) { Text("Abort") }
+    }
+
+    if (confirming) {
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Abort merge?") },
+            text = { Text("Conflict resolutions and merged changes will be discarded.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirming = false
+                    onAbort()
+                }) { Text("Abort merge") }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } }
+        )
     }
 }

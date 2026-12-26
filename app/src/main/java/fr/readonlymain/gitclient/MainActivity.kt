@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient
 
+import fr.readonlymain.gitclient.ui.components.AppSnackbar
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,19 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass
@@ -62,7 +58,7 @@ class MainActivity : ComponentActivity() {
             val snackbarHostState = remember { SnackbarHostState() }
 
             val isCompact =
-                !currentWindowAdaptiveInfo().windowSizeClass.isAtLeastBreakpoint(
+                !currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(
                     WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
                     WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
                 )
@@ -87,29 +83,7 @@ class MainActivity : ComponentActivity() {
                     Scaffold(
                         containerColor = Color.Transparent,
                         snackbarHost = {
-                            SnackbarHost(hostState = snackbarHostState) { data ->
-                                val isError = data.visuals.actionLabel == "Copy"
-
-                                Snackbar(
-                                    containerColor = if (isError) MaterialTheme.colorScheme.onErrorContainer
-                                    else SnackbarDefaults.color,
-                                    contentColor = if (isError) MaterialTheme.colorScheme.errorContainer
-                                    else SnackbarDefaults.contentColor,
-                                    action = data.visuals.actionLabel?.let { actionLabel ->
-                                        {
-                                            TextButton(onClick = { data.performAction() }) {
-                                                Text(actionLabel)
-                                            }
-                                        }
-                                    }
-                                ) {
-                                    Text(
-                                        text = data.visuals.message,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                            SnackbarHost(hostState = snackbarHostState) { data -> AppSnackbar(data) }
                         }
                     ) { padding ->
                         val screenPadding =
@@ -133,53 +107,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-
-                /*NavigationSuiteScaffold(
-                    navigationSuiteColors = NavigationSuiteDefaults.colors(
-                        navigationRailContainerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxHeight(),
-                    navigationSuiteItems = {
-                        AppDestinations.entries.forEach { destination ->
-                            item(
-                                icon = {
-                                    Icon(
-                                        imageVector = if (currentRoute == destination.label) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = destination.label
-                                    )
-                                },
-                                label = { Text(destination.label) },
-                                selected = currentRoute == destination.label,
-                                onClick = {
-                                    navController.navigate(destination.label) {
-                                        popUpTo(navController.graph.startDestinationId) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            )
-                        }
-                    }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .systemBarsPadding()
-                    ) {
-                        AppNavHost(
-                            navController = navController,
-                            themeMode = themeMode,
-                            onThemeChange = { newTheme ->
-                                coroutineScope.launch {
-                                    prefs.setTheme(newTheme)
-                                }
-                            }
-                        )
-                    }
-                }*/
             }
         }
     }

@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
 import java.security.MessageDigest
 
 @Composable
@@ -47,8 +48,10 @@ fun UserAvatar(
             green = (hashName and 0x00FF00 shr 8) / 255f,
             blue = (hashName and 0x0000FF) / 255f,
             alpha = 1f
-        ).copy(alpha = 0.8f)
+        )
     }
+    // Whichever of black or white contrasts more with the generated colour (WCAG).
+    val initialColor = if (backgroundColor.luminance() > 0.179f) Color.Black else Color.White
 
     Box(
         modifier = modifier
@@ -56,40 +59,17 @@ fun UserAvatar(
             .clip(CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        SubcomposeAsyncImage(
+        // The initial stays visible until, or unless, the picture loads over it.
+        Text(
+            text = name.take(1).uppercase(),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = initialColor,
+            textAlign = TextAlign.Center
+        )
+        AsyncImage(
             model = avatarUrl,
             contentDescription = name,
-            modifier = Modifier.fillMaxSize(),
-            error = {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            },
-            loading = {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

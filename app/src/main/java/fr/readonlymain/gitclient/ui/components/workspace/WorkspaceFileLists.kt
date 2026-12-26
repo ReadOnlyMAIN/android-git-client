@@ -1,7 +1,11 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
@@ -38,6 +41,9 @@ fun WorkspaceFileLists(
     onToggleUnstaged: (String) -> Unit,
     onToggleStaged: (String) -> Unit
 ) {
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val discardable = state.selectedUnstaged.intersect(state.status.unstaged)
+
     Column(
         modifier = modifier,
         verticalArrangement = spacedBy(16.dp)
@@ -64,7 +70,9 @@ fun WorkspaceFileLists(
                         style = MaterialTheme.typography.titleLarge
                     )
                     IconButton(
-                        onClick = onDiscard,
+                        onClick = { confirmDiscard = true },
+                        enabled = if (state.selectedUnstaged.isEmpty()) state.status.unstaged.isNotEmpty()
+                        else discardable.isNotEmpty(),
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
@@ -98,8 +106,9 @@ fun WorkspaceFileLists(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     )
                 ) {
-                    // Unstage modified files.
-                    val unstaged = state.status.unstaged
+                    // Conflicted files come first: select them and stage once resolved.
+                    val conflicts = state.status.conflicts
+                    val unstaged = remember(state.status) { (conflicts + state.status.unstaged).toList() }
 
                     if (unstaged.isEmpty()) {
                         Text("No changes detected", modifier = Modifier.padding(16.dp))
@@ -107,25 +116,15 @@ fun WorkspaceFileLists(
                         val selectedFiles = state.selectedUnstaged
 
                         LazyColumn {
-                            items(unstaged.toList()) { filePath ->
+                            items(unstaged, key = { it }) { filePath ->
                                 val isSelected = selectedFiles.contains(filePath)
+                                val isConflict = filePath in conflicts
 
-                                Text(
-                                    text = filePath,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onToggleUnstaged(
-                                                filePath
-                                            )
-                                        }
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                            else Color.Transparent
-                                        )
-                                        .padding(8.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                FileSelectionRow(
+                                    label = if (isConflict) "Conflict: $filePath" else filePath,
+                                    selected = isSelected,
+                                    onToggle = { onToggleUnstaged(filePath) },
+                                    textColor = if (isConflict) MaterialTheme.colorScheme.error
                                     else MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -181,7 +180,7 @@ fun WorkspaceFileLists(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     )
                 ) {
-                    val staged = state.status.staged
+                    val staged = remember(state.status.staged) { state.status.staged.toList() }
 
                     if (staged.isEmpty()) {
                         Text("No changes staged", modifier = Modifier.padding(16.dp))
@@ -189,32 +188,31 @@ fun WorkspaceFileLists(
                         val selectedFiles = state.selectedStaged
 
                         LazyColumn {
-                            items(staged.toList()) { filePath ->
+                            items(staged, key = { it }) { filePath ->
                                 val isSelected = selectedFiles.contains(filePath)
 
-                                Text(
-                                    text = filePath,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onToggleStaged(
-                                                filePath
-                                            )
-                                        }
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                            else Color.Transparent
-                                        )
-                                        .padding(8.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface
-                                )
+                                FileSelectionRow(filePath, isSelected, onToggle = { onToggleStaged(filePath) })
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (confirmDiscard) {
+        val count = discardable.size.takeIf { it > 0 } ?: state.status.unstaged.size
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(if (discardable.isEmpty()) "Discard all changes?" else "Discard selected changes?") },
+            text = { Text("$count file(s) will be restored or deleted. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onDiscard()
+                }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Cancel") } }
+        )
     }
 }

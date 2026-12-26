@@ -10,14 +10,16 @@ import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.WorkspaceSnapshot
 import fr.readonlymain.gitclient.data.model.branchesFromRefs
 
+const val DEFAULT_HISTORY_LIMIT = 200
+
 /**
  * Interface defining the Git operations supported by the application.
  */
 interface GitRepository {
-    suspend fun readWorkspace(repoPath: String): WorkspaceSnapshot {
+    suspend fun readWorkspace(repoPath: String, historyLimit: Int = DEFAULT_HISTORY_LIMIT): WorkspaceSnapshot {
         val branch = getCurrentBranch(repoPath).getOrThrow()
         val branches = getBranches(repoPath).getOrThrow()
-        val commits = getCommits(repoPath, branch)
+        val commits = getCommits(repoPath, branch, historyLimit)
         val (ahead, behind) = getTrackingStatus(repoPath, branch).getOrThrow()
         return WorkspaceSnapshot(branch, branches, commits, ahead, behind, getRepoStatus(repoPath))
     }
@@ -97,7 +99,11 @@ interface GitRepository {
     /**
      * Retrieves the list of commits from a specific branch or the current HEAD.
      */
-    suspend fun getCommits(repoPath: String, branchName: String? = null): List<CommitInfo>
+    suspend fun getCommits(
+        repoPath: String,
+        branchName: String? = null,
+        limit: Int = DEFAULT_HISTORY_LIMIT
+    ): List<CommitInfo>
 
     /**
      * Gets the status of the working directory (staged vs unstaged files).
@@ -108,6 +114,12 @@ interface GitRepository {
      * Performs a hard reset and cleans the working directory.
      */
     suspend fun resetRepository(repoPath: String): Result<Unit>
+
+    /** Permanently deletes the working tree and Git data of a repository from storage. */
+    suspend fun deleteRepositoryFiles(repoPath: String): Result<Unit>
+
+    /** Aborts the merge or rebase in progress. */
+    suspend fun abortOperation(repoPath: String): Result<Unit>
 
     /**
      * Discards changes in the specified files.

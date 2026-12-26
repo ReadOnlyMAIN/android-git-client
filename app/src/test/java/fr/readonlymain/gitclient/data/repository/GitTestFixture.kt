@@ -1,9 +1,12 @@
 package fr.readonlymain.gitclient.data.repository
 
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.lib.PersonIdent
 import org.eclipse.jgit.transport.RefSpec
 import org.eclipse.jgit.transport.URIish
 import java.io.File
+import java.time.Instant
+import java.time.ZoneOffset
 
 /** All repositories and remotes live underneath a JUnit-owned temporary directory. */
 internal class GitTestFixture(private val root: File) {
@@ -18,10 +21,13 @@ internal class GitTestFixture(private val root: File) {
         }
     }
 
+    private var clock = Instant.parse("2026-01-01T00:00:00Z")
+
     fun commit(git: Git, message: String) {
         git.add().addFilepattern(".").call()
-        git.commit().setMessage(message).setAuthor("Test", "test@example.invalid")
-            .setCommitter("Test", "test@example.invalid").call()
+        clock = clock.plusSeconds(60)
+        val person = PersonIdent("Test", "test@example.invalid", clock, ZoneOffset.UTC)
+        git.commit().setMessage(message).setAuthor(person).setCommitter(person).call()
     }
 
     fun remoteWithSeed(): Pair<File, File> {
