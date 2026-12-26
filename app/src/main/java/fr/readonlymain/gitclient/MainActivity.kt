@@ -24,8 +24,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass
 import dagger.hilt.android.AndroidEntryPoint
+import fr.readonlymain.gitclient.data.repository.AndroidLocalNetworkGate
 import fr.readonlymain.gitclient.transfer.TransferManager
-import fr.readonlymain.gitclient.ui.components.NotificationPermissionRequest
+import fr.readonlymain.gitclient.ui.components.PermissionRequests
 import fr.readonlymain.gitclient.ui.components.workspace.LocalShowAvatars
 import javax.inject.Inject
 import fr.readonlymain.gitclient.data.model.AppDestinations
@@ -50,6 +51,7 @@ import fr.readonlymain.gitclient.ui.viewmodel.SettingsViewModel
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var transfers: TransferManager
+    @Inject lateinit var localNetwork: AndroidLocalNetworkGate
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +65,7 @@ class MainActivity : ComponentActivity() {
             val themeMode = settings.theme
 
             val snackbarHostState = remember { SnackbarHostState() }
-            NotificationPermissionRequest(transfers)
+            PermissionRequests(transfers, localNetwork)
 
             val isCompact =
                 !currentWindowAdaptiveInfoV2().windowSizeClass.isAtLeastBreakpoint(

@@ -28,6 +28,12 @@ Clone, fetch, pull and push belong to `TransferManager`, an application-scoped s
 
 A result notification is posted only when the app is not on screen. Without the notification permission, transfers still run and the notifications stay hidden.
 
+## Permissions for remotes
+
+The app targets API 37, where reaching a server of the local network needs `ACCESS_LOCAL_NETWORK`. `DefaultGitRepository` calls `LocalNetworkGate` with the actual remote URL before any network operation; the Android implementation resolves the host and, only for local addresses, waits for the user's answer. Remotes on the internet never trigger the request.
+
+`PermissionRequests` is the single place that shows permission dialogs, one at a time, because Android refuses a request made while another one is on screen.
+
 ## State and lifecycle
 
 Settings use a read-only `StateFlow`. Workspace exposes one read-only Compose state with compatibility projections. Both approaches retain a single state owner in the ViewModel.
