@@ -6,8 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
@@ -123,26 +120,12 @@ fun WorkspaceFileLists(
                                 val isSelected = selectedFiles.contains(filePath)
                                 val isConflict = filePath in conflicts
 
-                                Text(
-                                    text = if (isConflict) "Conflict: $filePath" else filePath,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onToggleUnstaged(
-                                                filePath
-                                            )
-                                        }
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                            else Color.Transparent
-                                        )
-                                        .padding(8.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = when {
-                                        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        isConflict -> MaterialTheme.colorScheme.error
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    }
+                                FileSelectionRow(
+                                    label = if (isConflict) "Conflict: $filePath" else filePath,
+                                    selected = isSelected,
+                                    onToggle = { onToggleUnstaged(filePath) },
+                                    textColor = if (isConflict) MaterialTheme.colorScheme.error
+                                    else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -208,24 +191,7 @@ fun WorkspaceFileLists(
                             items(staged, key = { it }) { filePath ->
                                 val isSelected = selectedFiles.contains(filePath)
 
-                                Text(
-                                    text = filePath,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onToggleStaged(
-                                                filePath
-                                            )
-                                        }
-                                        .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                            else Color.Transparent
-                                        )
-                                        .padding(8.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface
-                                )
+                                FileSelectionRow(filePath, isSelected, onToggle = { onToggleStaged(filePath) })
                             }
                         }
                     }

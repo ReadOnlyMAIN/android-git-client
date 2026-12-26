@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,8 +48,10 @@ fun UserAvatar(
             green = (hashName and 0x00FF00 shr 8) / 255f,
             blue = (hashName and 0x0000FF) / 255f,
             alpha = 1f
-        ).copy(alpha = 0.8f)
+        )
     }
+    // Whichever of black or white contrasts more with the generated colour (WCAG).
+    val initialColor = if (backgroundColor.luminance() > 0.179f) Color.Black else Color.White
 
     Box(
         modifier = modifier
@@ -60,7 +63,7 @@ fun UserAvatar(
         Text(
             text = name.take(1).uppercase(),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
+            color = initialColor,
             textAlign = TextAlign.Center
         )
         AsyncImage(

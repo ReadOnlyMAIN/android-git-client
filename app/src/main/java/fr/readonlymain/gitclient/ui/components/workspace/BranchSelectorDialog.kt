@@ -127,7 +127,7 @@ fun BranchSelectorDialog(
                                         ) {
                                             Icon(
                                                 painterResource(id = R.drawable.ic_outlined_computer),
-                                                contentDescription = "local branch",
+                                                contentDescription = if (branch.isLocal) "local branch" else null,
                                                 tint = if (branch.isLocal) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
@@ -136,7 +136,7 @@ fun BranchSelectorDialog(
                                             )
                                             Icon(
                                                 painterResource(id = R.drawable.ic_outlined_cloud),
-                                                contentDescription = "remote branch",
+                                                contentDescription = if (branch.isRemote) "remote branch" else null,
                                                 tint = if (branch.isRemote) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
@@ -157,7 +157,7 @@ fun BranchSelectorDialog(
                                     Spacer(Modifier.width(8.dp))
                                     Icon(
                                         painterResource(id = R.drawable.ic_outlined_computer),
-                                        contentDescription = "local branch",
+                                        contentDescription = if (branch.isLocal) "local branch" else null,
                                         tint = if (branch.isLocal) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
@@ -167,7 +167,7 @@ fun BranchSelectorDialog(
                                     Spacer(Modifier.width(8.dp))
                                     Icon(
                                         painterResource(id = R.drawable.ic_outlined_cloud),
-                                        contentDescription = "remote branch",
+                                        contentDescription = if (branch.isRemote) "remote branch" else null,
                                         tint = if (branch.isRemote) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
