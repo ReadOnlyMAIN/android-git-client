@@ -32,7 +32,7 @@ class GitHistoryValidationTest {
             Log.i("AGitValidation", "200-commit history: first=${coldMs}ms repeat=${warmMs}ms")
             assertThat(first).hasSize(200)
             assertThat(first.first().commitMessage).isEqualTo("revision 199")
-            assertThat(second).isEqualTo(first)
+            assertThat(second).isSameInstanceAs(first)
             // Timings are reported, not a flaky hardware-dependent pass/fail threshold.
         } finally {
             root.deleteRecursively()

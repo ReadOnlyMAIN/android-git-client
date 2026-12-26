@@ -20,6 +20,7 @@ import fr.readonlymain.gitclient.transfer.TransferKind
 import fr.readonlymain.gitclient.transfer.TransferManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,9 +30,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -179,9 +182,25 @@ class WorkspaceViewModel @Inject constructor(
             if (!current(path, generation)) return@action
             historyLimit = DEFAULT_HISTORY_LIMIT
             val nextGeneration = ++version
-            state.value = state.value.copy(branchName = actualBranch, selectedUnstaged = emptySet(), selectedStaged = emptySet())
-            repositoriesPreferences.saveSelectedBranch(actualBranch)
+            state.value = state.value.copy(
+                branchName = actualBranch,
+                selectedUnstaged = emptySet(),
+                selectedStaged = emptySet(),
+                discardRequest = null
+            )
+            val preferenceError = try {
+                repositoriesPreferences.saveSelectedBranch(actualBranch)
+                null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e
+            }
             refreshAfterOperation(Result.success(Unit)) { refresh(path, nextGeneration) }
+            if (preferenceError != null && current(path, nextGeneration)) {
+                val detail = preferenceError.localizedMessage ?: "Unknown error"
+                events.send(UiEvent.Error("Cannot save selected branch: $detail"))
+            }
         }
     }
 
@@ -211,7 +230,7 @@ class WorkspaceViewModel @Inject constructor(
     private fun toggleRemote(kind: TransferKind) {
         val path = state.value.repositoryPath ?: return
         val key = TransferKey(kind, path)
-        val pending = remoteJobs[key]?.takeIf { it.isActive }
+        val pending = remoteJobs[key]?.takeIf { !it.isCompleted }
         if (pending != null || transfers.isRunning(key)) {
             transfers.cancel(key)
             pending?.cancel()
@@ -219,17 +238,22 @@ class WorkspaceViewModel @Inject constructor(
         }
         val label = state.value.repositoryName
         val job = action { repository, generation ->
-            val result = transfers.start(key, label) { onProgress ->
-                val credentials = credentialsPreferences.credentialsFlow.first()
-                when (kind) {
-                    TransferKind.FETCH -> gitRepository.fetch(repository, credentials, onProgress)
-                    TransferKind.PULL -> gitRepository.pull(repository, credentials, onProgress)
-                    TransferKind.PUSH -> gitRepository.push(repository, credentials, onProgress)
-                    TransferKind.CLONE -> error("Cloning is not a workspace operation")
-                }
-            }.await()
-            // A failed pull can still change the worktree or enter a conflicted state.
-            refreshAfterOperation(result) { refresh(repository, generation) }
+            try {
+                val result = transfers.start(key, label) { onProgress ->
+                    val credentials = credentialsPreferences.credentialsFlow.first()
+                    when (kind) {
+                        TransferKind.FETCH -> gitRepository.fetch(repository, credentials, onProgress)
+                        TransferKind.PULL -> gitRepository.pull(repository, credentials, onProgress)
+                        TransferKind.PUSH -> gitRepository.push(repository, credentials, onProgress)
+                        TransferKind.CLONE -> error("Cloning is not a workspace operation")
+                    }
+                }.await()
+                // A failed pull can still change the worktree or enter a conflicted state.
+                refreshAfterOperation(result) { refresh(repository, generation) }
+            } catch (e: CancellationException) {
+                refreshAfterCancellation(kind, repository, generation)
+                throw e
+            }
         }
         remoteJobs[key] = job
         // Show the cancel control at once, even while waiting behind another operation.
@@ -237,11 +261,32 @@ class WorkspaceViewModel @Inject constructor(
         job.invokeOnCompletion { updateBusy() }
     }
 
+    /** A cancelled operation may already have changed the repository. */
+    private suspend fun refreshAfterCancellation(kind: TransferKind, path: String, generation: Long) {
+        if (!viewModelScope.isActive || !current(path, generation)) return
+        // Keep the action lock until the snapshot has caught up with any Git changes.
+        withContext(NonCancellable) {
+            val refreshed = try {
+                refresh(path, generation)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (!viewModelScope.isActive || !current(path, generation)) return@withContext
+            if (kind == TransferKind.PULL) events.trySend(UiEvent.Info("Pull cancelled"))
+            if (!refreshed) {
+                events.trySend(UiEvent.Error("Repository information could not be refreshed after cancellation"))
+            }
+        }
+    }
+
     private fun updateBusy() {
         val path = state.value.repositoryPath
         fun busy(kind: TransferKind): Boolean {
             val key = TransferKey(kind, path ?: return false)
-            return remoteJobs[key]?.isActive == true || transfers.isRunning(key)
+            return remoteJobs[key]?.isCompleted == false || transfers.isRunning(key)
         }
         state.value = state.value.copy(
             isSynchronizing = busy(TransferKind.FETCH),
@@ -281,12 +326,24 @@ class WorkspaceViewModel @Inject constructor(
     fun unstageAll() = mutate("All files unstaged") { gitRepository.unstageFiles(it, null) }
 
     fun discardSelection() {
-        val selection = selectedUnstagedFiles.value
+        val workspace = state.value
+        if (workspace.repositoryPath == null) return
+        val selection = workspace.selectedUnstaged
         // Conflicted files are resolved or aborted, never discarded one by one.
-        val files = (selection.ifEmpty { unstagedFiles.value } - state.value.status.conflicts).toList()
+        val files = (selection.ifEmpty { workspace.status.unstaged } - workspace.status.conflicts).sorted()
         if (files.isEmpty()) return
-        mutate(if (selection.isEmpty()) "All changes discarded" else "Changes discarded for ${files.size} files") {
-            gitRepository.discardFiles(it, files)
+        state.value = workspace.copy(discardRequest = DiscardRequest(files, allUnstaged = selection.isEmpty()))
+    }
+
+    fun dismissDiscard() {
+        state.value = state.value.copy(discardRequest = null)
+    }
+
+    fun confirmDiscard() {
+        val request = state.value.discardRequest ?: return
+        dismissDiscard()
+        mutate("Unstaged changes discarded") {
+            gitRepository.discardFiles(it, request.files)
         }
     }
 
@@ -354,7 +411,8 @@ class WorkspaceViewModel @Inject constructor(
                     needPush = snapshot.ahead > 0, needPull = snapshot.behind > 0, status = status,
                     selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged + status.conflicts),
                     selectedStaged = state.value.selectedStaged.intersect(status.staged),
-                    hasMoreHistory = snapshot.commits.size >= limit
+                    hasMoreHistory = snapshot.commits.size >= limit,
+                    discardRequest = state.value.discardRequest.takeIf { state.value.branchName == snapshot.branch }
                 )
             }
         } finally {

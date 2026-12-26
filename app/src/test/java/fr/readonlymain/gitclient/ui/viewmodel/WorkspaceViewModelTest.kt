@@ -181,33 +181,48 @@ class WorkspaceViewModelTest {
 
     //region Staging & Index
     @Test
-    fun `discardSelection with selection should call repository discardFiles for selected files`() =
+    fun `confirming discard uses only the files shown in the selection summary`() =
         runTest {
-            // Given
-            fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
             val file = "change.kt"
+            val otherFile = "other.kt"
+            fakeRepository.statusToReturn = mapOf("unstaged" to setOf(file, otherFile))
+            fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+            runCurrent()
             viewModel.toggleUnstagedFileSelection(file)
 
-            // When
             viewModel.discardSelection()
+            assertThat(viewModel.uiState.value.discardRequest).isEqualTo(DiscardRequest(listOf(file), false))
+            assertThat(fakeRepository.lastFilePatterns).isNull()
 
-            // Then
-            assertThat(fakeRepository.lastFilePatterns).contains(file)
+            viewModel.toggleUnstagedFileSelection(otherFile)
+            viewModel.confirmDiscard()
+            runCurrent()
+
+            assertThat(fakeRepository.lastFilePatterns).containsExactly(file)
             assertThat(viewModel.selectedUnstagedFiles.value).isEmpty()
+            assertThat(viewModel.uiState.value.discardRequest).isNull()
         }
 
     @Test
-    fun `discardSelection without selection should call discardFiles for all unstaged files`() =
+    fun `discard without a selection summarizes all unstaged files and can be canceled`() =
         runTest {
-            // Given
             val allFiles = setOf("file1.kt", "file2.kt")
             fakeRepository.statusToReturn = mapOf("unstaged" to allFiles)
             fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+            runCurrent()
 
-            // When
             viewModel.discardSelection()
+            assertThat(viewModel.uiState.value.discardRequest)
+                .isEqualTo(DiscardRequest(allFiles.sorted(), true))
 
-            // Then
+            viewModel.dismissDiscard()
+            viewModel.confirmDiscard()
+            runCurrent()
+            assertThat(fakeRepository.lastFilePatterns).isNull()
+
+            viewModel.discardSelection()
+            viewModel.confirmDiscard()
+            runCurrent()
             assertThat(fakeRepository.lastFilePatterns).containsExactlyElementsIn(allFiles)
         }
 
