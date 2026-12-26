@@ -61,7 +61,8 @@ fun AppNavHost(
                 state = settings,
                 onAddCredential = { name, username, token, success -> settingsViewModel.addCredential(name, username, token, success) },
                 onDeleteCredential = { settingsViewModel.deleteCredential(it) },
-                onSaveGitConfig = { name, email, success -> settingsViewModel.setGitConfig(name, email, success) }
+                onSaveGitConfig = { name, email, success -> settingsViewModel.setGitConfig(name, email, success) },
+                onShowAvatarsChange = { settingsViewModel.setShowAvatars(it) }
             )
         }
     }

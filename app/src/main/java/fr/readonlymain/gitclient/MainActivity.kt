@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dagger.hilt.android.AndroidEntryPoint
 import fr.readonlymain.gitclient.transfer.TransferManager
 import fr.readonlymain.gitclient.ui.components.NotificationPermissionRequest
+import fr.readonlymain.gitclient.ui.components.workspace.LocalShowAvatars
 import javax.inject.Inject
 import fr.readonlymain.gitclient.data.model.AppDestinations
 import fr.readonlymain.gitclient.ui.components.NavigationSuiteScaffoldCustom
@@ -69,47 +71,49 @@ class MainActivity : ComponentActivity() {
                     WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
                 )
 
-            GitClientTheme(themeMode = themeMode) {
+            CompositionLocalProvider(LocalShowAvatars provides (settings.showAvatars == true)) {
+                GitClientTheme(themeMode = themeMode) {
 
-                val backStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = backStackEntry?.destination?.route
+                    val backStackEntry by navController.currentBackStackEntryAsState()
+                    val currentRoute = backStackEntry?.destination?.route
 
-                NavigationSuiteScaffoldCustom(
-                    currentRoute = currentRoute,
-                    onChangeRoute = { destinationLabel ->
-                        navController.navigate(destinationLabel) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
+                    NavigationSuiteScaffoldCustom(
+                        currentRoute = currentRoute,
+                        onChangeRoute = { destinationLabel ->
+                            navController.navigate(destinationLabel) {
+                                popUpTo(navController.graph.startDestinationId) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            launchSingleTop = true
-                            restoreState = true
                         }
-                    }
-                ) {
-                    Scaffold(
-                        containerColor = Color.Transparent,
-                        snackbarHost = {
-                            SnackbarHost(hostState = snackbarHostState) { data -> AppSnackbar(data) }
-                        }
-                    ) { padding ->
-                        val screenPadding =
-                            if (isCompact) PaddingValues(top = padding.calculateTopPadding()) else padding
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                //.systemBarsPadding()
-                                .padding(screenPadding)
-                        ) {
-                            AppNavHost(
-                                navController = navController,
-                                themeMode = themeMode,
-                                onThemeChange = { newTheme ->
-                                    settingsViewModel.setTheme(newTheme)
-                                },
-                                snackbarHostState = snackbarHostState,
-                                isCompact = isCompact,
-                                settingsViewModel = settingsViewModel
-                            )
+                    ) {
+                        Scaffold(
+                            containerColor = Color.Transparent,
+                            snackbarHost = {
+                                SnackbarHost(hostState = snackbarHostState) { data -> AppSnackbar(data) }
+                            }
+                        ) { padding ->
+                            val screenPadding =
+                                if (isCompact) PaddingValues(top = padding.calculateTopPadding()) else padding
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    //.systemBarsPadding()
+                                    .padding(screenPadding)
+                            ) {
+                                AppNavHost(
+                                    navController = navController,
+                                    themeMode = themeMode,
+                                    onThemeChange = { newTheme ->
+                                        settingsViewModel.setTheme(newTheme)
+                                    },
+                                    snackbarHostState = snackbarHostState,
+                                    isCompact = isCompact,
+                                    settingsViewModel = settingsViewModel
+                                )
+                            }
                         }
                     }
                 }

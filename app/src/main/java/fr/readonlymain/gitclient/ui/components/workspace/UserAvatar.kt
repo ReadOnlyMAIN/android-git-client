@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,6 +22,9 @@ import androidx.compose.ui.semantics.contentDescription
 import coil3.network.HttpException
 
 private const val HTTP_NOT_FOUND = 404
+
+/** Provided at the root of the app, from the user's privacy setting. */
+val LocalShowAvatars = compositionLocalOf { false }
 
 @Composable
 fun UserAvatar(
@@ -57,7 +61,7 @@ fun UserAvatar(
             color = initialColor,
             textAlign = TextAlign.Center
         )
-        if (url !in MissingAvatars) {
+        if (LocalShowAvatars.current && url !in MissingAvatars) {
             AsyncImage(
                 model = url,
                 contentDescription = null,
