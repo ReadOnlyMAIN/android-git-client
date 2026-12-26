@@ -9,8 +9,8 @@ plugins {
 android {
     namespace = "fr.readonlymain.gitclient"
     compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
+        version = release(37) {
+            minorApiLevel = 2
         }
     }
 
@@ -78,6 +78,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 bundles an older metadata reader than the Kotlin compiler in use.
+    ksp(libs.kotlin.metadata.jvm)
+    annotationProcessor(libs.kotlin.metadata.jvm)
     implementation(libs.hilt.navigation.compose)
 
     testImplementation(libs.junit)

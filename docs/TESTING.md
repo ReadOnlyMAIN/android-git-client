@@ -3,7 +3,7 @@
 ## Requirements
 
 * JDK 21 for Gradle; compilation targets Java 17.
-* Android SDK platform 36.1 and build-tools 36.0.0.
+* Android SDK platform 37.2 and build-tools 37.0.0.
 * An Android 14+ emulator or a disposable test device for instrumentation.
 
 On Windows, use `gradlew.bat` instead of `./gradlew`. Set `JAVA_HOME` to a working JDK installation; do not depend on an Android Studio installation that has been moved or replaced.
