@@ -1,12 +1,11 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,16 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
@@ -41,9 +44,6 @@ fun WorkspaceFileLists(
     onToggleUnstaged: (String) -> Unit,
     onToggleStaged: (String) -> Unit
 ) {
-    var confirmDiscard by remember { mutableStateOf(false) }
-    val discardable = state.selectedUnstaged.intersect(state.status.unstaged)
-
     Column(
         modifier = modifier,
         verticalArrangement = spacedBy(16.dp)
@@ -70,14 +70,17 @@ fun WorkspaceFileLists(
                         style = MaterialTheme.typography.titleLarge
                     )
                     IconButton(
-                        onClick = { confirmDiscard = true },
-                        enabled = if (state.selectedUnstaged.isEmpty()) state.status.unstaged.isNotEmpty()
-                        else discardable.isNotEmpty(),
+                        onClick = onDiscard,
+                        enabled = if (state.selectedUnstaged.isEmpty()) {
+                            (state.status.unstaged - state.status.conflicts).isNotEmpty()
+                        } else {
+                            (state.selectedUnstaged - state.status.conflicts).isNotEmpty()
+                        },
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_outlined_delete),
-                            contentDescription = "Discard"
+                            contentDescription = stringResource(R.string.discard_changes_action)
                         )
                     }
                     IconButton(
@@ -111,7 +114,7 @@ fun WorkspaceFileLists(
                     val unstaged = remember(state.status) { (conflicts + state.status.unstaged).toList() }
 
                     if (unstaged.isEmpty()) {
-                        Text("No changes detected", modifier = Modifier.padding(16.dp))
+                        EmptyFileListPlaceholder(message = "No changes detected")
                     } else {
                         val selectedFiles = state.selectedUnstaged
 
@@ -183,7 +186,7 @@ fun WorkspaceFileLists(
                     val staged = remember(state.status.staged) { state.status.staged.toList() }
 
                     if (staged.isEmpty()) {
-                        Text("No changes staged", modifier = Modifier.padding(16.dp))
+                        EmptyFileListPlaceholder(message = "No changes staged")
                     } else {
                         val selectedFiles = state.selectedStaged
 
@@ -200,19 +203,36 @@ fun WorkspaceFileLists(
         }
     }
 
-    if (confirmDiscard) {
-        val count = discardable.size.takeIf { it > 0 } ?: state.status.unstaged.size
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(if (discardable.isEmpty()) "Discard all changes?" else "Discard selected changes?") },
-            text = { Text("$count file(s) will be restored or deleted. This cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    onDiscard()
-                }) { Text("Discard", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Cancel") } }
+}
+
+@Composable
+private fun EmptyFileListPlaceholder(message: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            modifier = Modifier.size(64.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_rounded_inventory_2),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
     }
 }

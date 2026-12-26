@@ -36,8 +36,10 @@ import org.eclipse.jgit.transport.RemoteRefUpdate
 import org.eclipse.jgit.treewalk.TreeWalk
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Collections
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -524,6 +526,24 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
     //endregion
 
     //region Commit Management
+    private data class HistoryKey(
+        val gitDirectory: String,
+        val branch: String,
+        val head: ObjectId?,
+        val localRefs: Map<String, ObjectId>,
+        val remoteRefs: Map<String, ObjectId>,
+        val shallowCommits: Set<ObjectId>,
+        val limit: Int,
+        val locale: Locale,
+        val timeZone: TimeZone
+    )
+
+    private data class CachedHistory(val key: HistoryKey, val commits: List<CommitInfo>)
+
+    // Keep only the most recently read history to bound retention across repositories.
+    @Volatile
+    private var cachedHistory: CachedHistory? = null
+
     /**
      * Returns at most [limit] commits of the branch and of the remote branches with the same name,
      * newest first. An unborn repository has no history; other failures propagate to the caller.
@@ -551,13 +571,35 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
      */
     private suspend fun historyOf(repo: Repository, branch: String, limit: Int): List<CommitInfo> {
         val context = currentCoroutineContext()
+        val locale = Locale.getDefault()
+        val formatter = SimpleDateFormat("dd/MM/yyyy HH:mm", locale)
+
+        fun refs(prefix: String): Map<String, ObjectId> =
+            repo.refDatabase.getRefsByPrefix(prefix).mapNotNull { ref ->
+                ref.objectId?.let { ref.name to it }
+            }.toMap()
+
+        // Every local and remote tip can affect commit badges, even on other branches.
+        val key = HistoryKey(
+            gitDirectory = repo.directory.canonicalPath,
+            branch = branch,
+            head = repo.resolve(Constants.HEAD),
+            localRefs = refs(Constants.R_HEADS),
+            remoteRefs = refs(Constants.R_REMOTES),
+            shallowCommits = repo.objectDatabase.shallowCommits.toSet(),
+            limit = limit,
+            locale = locale,
+            timeZone = formatter.timeZone
+        )
+        cachedHistory?.takeIf { it.key == key }?.let { return it.commits }
+
         val page = RevWalk(repo).use { walk ->
             val tips = buildList {
-                repo.exactRef(Constants.R_HEADS + branch)?.let { add(it.objectId) }
-                repo.refDatabase.getRefsByPrefix(Constants.R_REMOTES)
-                    .filter { it.name.removePrefix(Constants.R_REMOTES).substringAfter('/') == branch }
-                    .forEach { add(it.objectId) }
-                if (isEmpty()) repo.resolve(Constants.HEAD)?.let { add(it) }
+                key.localRefs[Constants.R_HEADS + branch]?.let { add(it) }
+                key.remoteRefs
+                    .filterKeys { it.removePrefix(Constants.R_REMOTES).substringAfter('/') == branch }
+                    .values.forEach { add(it) }
+                if (isEmpty()) key.head?.let { add(it) }
             }
             tips.forEach { walk.markStart(walk.parseCommit(it)) }
             buildList {
@@ -575,9 +617,9 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
             val remote = walk.newFlag("remote")
             walk.carry(local)
             walk.carry(remote)
-            for ((prefix, flag) in listOf(Constants.R_HEADS to local, Constants.R_REMOTES to remote)) {
-                repo.refDatabase.getRefsByPrefix(prefix).forEach { ref ->
-                    val commit = walk.parseCommit(ref.objectId)
+            for ((tips, flag) in listOf(key.localRefs.values to local, key.remoteRefs.values to remote)) {
+                tips.forEach { id ->
+                    val commit = walk.parseCommit(id)
                     commit.add(flag)
                     walk.markStart(commit)
                 }
@@ -589,8 +631,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
                 if (commit.commitTime < oldest) break
             }
 
-            val formatter = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
-            return page.map { rev ->
+            val commits = page.map { rev ->
                 val flagged = walk.lookupCommit(rev)
                 val author = rev.authorIdent
                 CommitInfo(
@@ -607,6 +648,8 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
                     }
                 )
             }
+            context.ensureActive()
+            return Collections.unmodifiableList(commits).also { cachedHistory = CachedHistory(key, it) }
         }
     }
     //endregion

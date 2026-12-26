@@ -34,7 +34,7 @@ fun ObserveUiEvents(
                     )
                 }
 
-                is UiEvent.Success -> {
+                is UiEvent.Success, is UiEvent.Info -> {
                     snackbarHostState.showSnackbar(
                         message = event.message,
                         actionLabel = null,

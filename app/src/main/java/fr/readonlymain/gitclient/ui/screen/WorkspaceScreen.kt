@@ -39,6 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
 import fr.readonlymain.gitclient.ui.components.workspace.CompactCommitPanel
+import fr.readonlymain.gitclient.ui.components.workspace.DiscardChangesDialog
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceCommitLists
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceFileLists
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceToolbar
@@ -237,5 +238,13 @@ fun WorkspaceScreen(
                 )
             }
         }
+    }
+
+    state.discardRequest?.let { request ->
+        DiscardChangesDialog(
+            request = request,
+            onDismiss = viewModel::dismissDiscard,
+            onConfirm = viewModel::confirmDiscard
+        )
     }
 }

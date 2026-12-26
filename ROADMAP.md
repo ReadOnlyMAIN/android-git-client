@@ -114,6 +114,19 @@ Local follow-up validation: 76 JVM tests passed, lint completed without errors, 
 
 Hosted follow-up validation: [Android checks run #5](https://github.com/ReadOnlyMAIN/android-git-client/actions/runs/38569001536) passed all three jobs (`verify`, API 34, API 36) for commit `dbf718f`, including the Gradle 9.6.0 wrapper update. Local Gradle 9.6.0 checks also passed.
 
+#### Next step before Phase 2
+
+1. Reconcile workspace state after an interrupted Git operation or a failed branch preference write. **Implemented** with JVM regression coverage for a pull cancelled after repository changes and a successful checkout followed by a failed preference write. Physical-device validation is pending.
+2. Reuse commit history when the refs that determine it and its sync status are unchanged. **Implemented** with JVM regression coverage for worktree-only changes, new commits, and remote ref changes. Before/after measurements of elapsed time and CPU, storage, and network activity on a physical Android device with a representative Godot repository are pending.
+3. **Next implementation step — signed release smoke test.** Install a signed, minified release on a physical device. Clone a test repository, edit a project file in Godot, stage, commit, and push. Check the workspace state after a revoked token and an interrupted transfer.
+
+Local follow-up validation: All 81 local JVM tests passed, and all 22 instrumented tests passed on an Android 16 (API 36.1) emulator. A minified release signed with the local debug key installed and launched on that emulator. The 200-commit history diagnostic measured 3,694 ms for the first read and 22 ms for a repeated read on that emulator. Physical-device battery measurements are pending. The instrumented suite covers local staging and commits. The full Godot clone-to-push workflow, revoked credentials, and interrupted transfers still need end-to-end coverage.
+
+**Battery use is the optimization priority.** Compare idle, history refresh, and fetch scenarios on the same physical device and network. Measure CPU, storage, and network activity before and after reducing redundant work.
+
+* **Avatar downloads and caching:** GitHub and Gravatar requests now use the pixel size of the 40 dp avatar. On the emulator, an instrumented test measured one request with an empty Coil disk cache and zero additional requests after recreating the image loader, including with simulated network failure. The initials fallback remains in place. A two-run instrumentation check also verified that a cached avatar and the initial for an uncached author display after stopping and restarting the app process on an emulator without a default network. Authors without a picture are now remembered for the life of the process, and the download setting below is available. Evaluate bounded WebP storage only if measurements show significant disk use, and account for encoding cost.
+* **APK size:** Defer further size reductions, including narrowing the JGit keep rules. The signed, minified release smoke test remains part of validation.
+
 ### Phase 2 — Functional additions and UX/UI improvements
 
 Start this phase only after the internal reliability work has been validated. Features already present in development still need testing and may depend on Phase 1 corrections.
@@ -126,13 +139,18 @@ Start this phase only after the internal reliability work has been validated. Fe
 | Local branch creation, checkout, and deletion | 🟢 Implemented — validation pending |
 | Optional remote branch deletion | 🟢 Implemented — validation pending |
 | Fetch, pull, and push cancellation controls | 🟢 Implemented — validation pending |
+| Keep clone, fetch, pull, and push running in the background with a progress notification | 🟢 Implemented — validated on emulator |
 | Automatic creation of a repository subfolder when cloning | 🟢 Implemented — validation pending |
+
+#### Platform
+
+The app targets Android 17 (API 37). Servers on the local network require the `ACCESS_LOCAL_NETWORK` permission, requested only for such remotes.
 
 #### UX/UI and safety
 
 | Goal | Status |
 |---|---|
-| Explicit confirmation before discarding changes; clearly distinguish selection from all changes | 🔴 Planned |
+| Explicit confirmation before discarding changes; clearly distinguish selection from all changes | 🟢 Implemented — scope covered by JVM tests; physical-device validation pending |
 | Warn before cloning a repository whose remote is already registered locally | 🔴 Planned |
 | Show added, modified, deleted, and conflicted file statuses | 🔴 Planned |
 | Show file change details / diffs | 🔴 Planned |
@@ -141,7 +159,8 @@ Start this phase only after the internal reliability work has been validated. Fe
 | Add further commit actions after their scope and safety requirements are defined | 🔴 Planned |
 | Provide a dedicated commit description input | 🔴 Planned |
 | Complete in-place Git credential editing and host / repository association controls | 🔴 Planned |
-| Show clone progress even when cloning the first repository | 🔴 Planned |
+| Show clone progress even when cloning the first repository | 🟢 Implemented — validated on emulator |
+| Add a persistent **Download author pictures** switch in Settings, enabled by default. When off, make no avatar network requests, reuse saved pictures, and show initials otherwise. | 🟢 Implemented — physical-device validation pending |
 | Validate small screens, landscape, keyboard insets, large fonts, and accessibility | 🔴 Planned |
 | Externalize UI strings and replace generic accessibility descriptions | 🔴 Planned |
 

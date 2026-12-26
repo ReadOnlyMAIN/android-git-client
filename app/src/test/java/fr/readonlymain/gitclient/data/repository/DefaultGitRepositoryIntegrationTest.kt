@@ -66,6 +66,13 @@ class DefaultGitRepositoryIntegrationTest {
         val (remote) = fixture.remoteWithSeed()
         val first = fixture.clone(remote, "first")
         val second = fixture.clone(remote, "second")
+        Git.open(second).use { git ->
+            // This scenario expects a fast-forward regardless of the developer's Git config.
+            git.repository.config.apply {
+                setBoolean("merge", null, "ff", true)
+                save()
+            }
+        }
         Git.open(first).use { git ->
             File(first, "new.txt").writeText("new")
             fixture.commit(git, "new file")
@@ -76,6 +83,60 @@ class DefaultGitRepositoryIntegrationTest {
         repository.pull(second.path, emptyList()).getOrThrow()
         assertThat(File(second, "new.txt").readText()).isEqualTo("new")
         assertThat(repository.getTrackingStatus(second.path, "trunk").getOrThrow()).isEqualTo(0 to 0)
+    }
+
+    @Test fun `workspace reuses history while updating worktree status and reloads after a commit`() = runTest {
+        val fixture = GitTestFixture(temporary.root)
+        val worktree = fixture.repository()
+        val initial = repository.readWorkspace(worktree.path)
+
+        File(worktree, "change.txt").writeText("change")
+        val edited = repository.readWorkspace(worktree.path)
+        assertThat(edited.status.unstaged).containsExactly("change.txt")
+        assertThat(edited.commits).isSameInstanceAs(initial.commits)
+
+        Git.open(worktree).use { fixture.commit(it, "new commit") }
+        val committed = repository.readWorkspace(worktree.path)
+        assertThat(committed.commits).isNotSameInstanceAs(initial.commits)
+        assertThat(committed.commits.first().commitMessage).isEqualTo("new commit")
+    }
+
+    @Test fun `history updates commit status when another remote branch starts containing it`() = runTest {
+        val fixture = GitTestFixture(temporary.root)
+        val worktree = fixture.repository()
+        val initial = repository.readWorkspace(worktree.path)
+        assertThat(initial.commits.single().status.name).isEqualTo("LOCAL_ONLY")
+
+        Git.open(worktree).use { git ->
+            val trackingRef = git.repository.updateRef("refs/remotes/origin/other")
+            trackingRef.setNewObjectId(git.repository.resolve("HEAD"))
+            trackingRef.update()
+        }
+
+        val updated = repository.readWorkspace(worktree.path)
+        assertThat(updated.commits.single().commitHash).isEqualTo(initial.commits.single().commitHash)
+        assertThat(updated.commits.single().status.name).isEqualTo("SYNCED")
+        assertThat(updated.commits).isNotSameInstanceAs(initial.commits)
+    }
+
+    @Test fun `history reloads when detached HEAD moves without changing branch refs`() = runTest {
+        val fixture = GitTestFixture(temporary.root)
+        val worktree = fixture.repository()
+        val (first, second) = Git.open(worktree).use { git ->
+            val initial = git.repository.resolve("HEAD").name
+            File(worktree, "change.txt").writeText("change")
+            fixture.commit(git, "second commit")
+            val latest = git.repository.resolve("HEAD").name
+            git.checkout().setName(initial).call()
+            initial to latest
+        }
+        val original = repository.getCommits(worktree.path, null)
+        assertThat(original.single().commitHash).isEqualTo(first)
+
+        Git.open(worktree).use { git -> git.checkout().setName(second).call() }
+
+        assertThat(repository.getCommits(worktree.path, null).map { it.commitHash })
+            .containsExactly(second, first).inOrder()
     }
 
     @Test fun `history identifies local and remote commits`() = runTest {

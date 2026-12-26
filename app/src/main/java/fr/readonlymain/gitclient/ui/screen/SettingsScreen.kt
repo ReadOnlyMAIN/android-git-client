@@ -142,13 +142,14 @@ fun SettingsScreen(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 supportingContent = {
                     Text(
-                        "Loaded from GitHub and Gravatar, which receives a hash of each email address",
+                        "From GitHub and Gravatar, which receives a hash of each email address. " +
+                            "When off, only saved pictures are shown.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 },
                 trailingContent = { Switch(checked = showAvatars, onCheckedChange = null) }
             ) {
-                Text("Author pictures", style = MaterialTheme.typography.bodyLarge)
+                Text("Download author pictures", style = MaterialTheme.typography.bodyLarge)
             }
         }
 

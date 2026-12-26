@@ -112,6 +112,70 @@ class WorkspaceReliabilityTest {
         }
     }
 
+    @Test fun `cancelled pull refreshes state after repository changes`() = runTest {
+        val commit = CommitInfo("new", "Author", "", "Pulled commit", "", CommitStatus.SYNCED)
+        val repository = object : GitRepository by fake {
+            override suspend fun pull(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
+                fake.commitsToReturn = listOf(commit)
+                fake.statusToReturn = mapOf("unstaged" to setOf("conflict.txt"))
+                fake.trackingStatusToReturn = 0 to 0
+                awaitCancellation()
+            }
+        }
+        fake.trackingStatusToReturn = 0 to 1
+        val vm = viewModel(repository)
+        vm.onRepositorySelected("/repo")
+
+        vm.uiEvent.test {
+            assertThat(vm.needPull.value).isTrue()
+            vm.onPull()
+            assertThat(vm.isPulling.value).isTrue()
+            assertThat(vm.commitsByRepo.value).isEmpty()
+            vm.onPull()
+
+            assertThat(awaitItem().message).isEqualTo("Pull cancelled")
+            assertThat(vm.isPulling.value).isFalse()
+            assertThat(vm.needPull.value).isFalse()
+            assertThat(vm.commitsByRepo.value).containsExactly(commit)
+            assertThat(vm.unstagedFiles.value).containsExactly("conflict.txt")
+            expectNoEvents()
+        }
+    }
+
+    @Test fun `failed branch persistence refreshes the checked out workspace`() = runTest {
+        val commit = CommitInfo("feature", "Author", "", "Feature commit", "", CommitStatus.SYNCED)
+        val repository = object : GitRepository by fake {
+            override suspend fun checkoutBranch(repoPath: String, branch: Branch): Result<String> {
+                fake.commitsToReturn = listOf(commit)
+                fake.statusToReturn = mapOf("unstaged" to setOf("feature.txt"))
+                fake.trackingStatusToReturn = 1 to 0
+                return fake.checkoutBranch(repoPath, branch)
+            }
+        }
+        val failingPreferences = object : RepositoriesPreferences by preferences {
+            override suspend fun saveSelectedBranch(branchName: String) {
+                error("disk unavailable")
+            }
+        }
+        fake.statusToReturn = mapOf("unstaged" to setOf("main.txt"))
+        val vm = WorkspaceViewModel(repository, failingPreferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager())
+        vm.onRepositorySelected("/repo")
+        vm.toggleUnstagedFileSelection("main.txt")
+
+        vm.uiEvent.test {
+            vm.onBranchSelected(Branch("feature", true, false))
+
+            assertThat((awaitItem() as UiEvent.Error).message).contains("Cannot save selected branch")
+            assertThat(vm.branchName.value).isEqualTo("feature")
+            assertThat(vm.commitsByRepo.value).containsExactly(commit)
+            assertThat(vm.unstagedFiles.value).containsExactly("feature.txt")
+            assertThat(vm.selectedUnstagedFiles.value).isEmpty()
+            assertThat(vm.needPush.value).isTrue()
+            assertThat(preferences.selectedBranchFlow.first()).isNull()
+            expectNoEvents()
+        }
+    }
+
     @Test fun `queued mutations cannot run in a newly checked out branch`() = runTest {
         val gate = CompletableDeferred<Unit>()
         var staged = false

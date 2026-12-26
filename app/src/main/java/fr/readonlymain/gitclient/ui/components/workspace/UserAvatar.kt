@@ -14,17 +14,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import coil3.compose.AsyncImage
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
 import coil3.network.HttpException
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 
 private const val HTTP_NOT_FOUND = 404
 
 /** Provided at the root of the app, from the user's privacy setting. */
-val LocalShowAvatars = compositionLocalOf { false }
+val LocalDownloadAvatars = compositionLocalOf { false }
 
 @Composable
 fun UserAvatar(
@@ -32,7 +37,8 @@ fun UserAvatar(
     name: String,
     modifier: Modifier = Modifier
 ) {
-    val url = remember(email) { avatarUrl(email) }
+    val sizePx = with(LocalDensity.current) { 40.dp.roundToPx() }
+    val url = remember(email, sizePx) { avatarImageUrl(email, sizePx) }
 
     // Generate an avatar color based on username (unique but same for each commit).
     val backgroundColor = remember(name) {
@@ -61,9 +67,18 @@ fun UserAvatar(
             color = initialColor,
             textAlign = TextAlign.Center
         )
-        if (LocalShowAvatars.current && url !in MissingAvatars) {
+        if (url !in MissingAvatars) {
+            val context = LocalContext.current
+            val download = LocalDownloadAvatars.current
+            val request = remember(url, download) {
+                ImageRequest.Builder(context)
+                    .data(url)
+                    // Pictures already saved are still shown when downloads are off.
+                    .networkCachePolicy(if (download) CachePolicy.ENABLED else CachePolicy.DISABLED)
+                    .build()
+            }
             AsyncImage(
-                model = url,
+                model = request,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 onError = { error ->

@@ -27,7 +27,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import fr.readonlymain.gitclient.data.repository.AndroidLocalNetworkGate
 import fr.readonlymain.gitclient.transfer.TransferManager
 import fr.readonlymain.gitclient.ui.components.PermissionRequests
-import fr.readonlymain.gitclient.ui.components.workspace.LocalShowAvatars
+import fr.readonlymain.gitclient.ui.components.workspace.LocalDownloadAvatars
 import javax.inject.Inject
 import fr.readonlymain.gitclient.data.model.AppDestinations
 import fr.readonlymain.gitclient.ui.components.NavigationSuiteScaffoldCustom
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                     WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
                 )
 
-            CompositionLocalProvider(LocalShowAvatars provides (settings.showAvatars == true)) {
+            CompositionLocalProvider(LocalDownloadAvatars provides (settings.showAvatars == true)) {
                 GitClientTheme(themeMode = themeMode) {
 
                     val backStackEntry by navController.currentBackStackEntryAsState()
