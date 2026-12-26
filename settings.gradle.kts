@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "AndroidGitClient"
 include(":app")
+include(":baselineprofile")
  

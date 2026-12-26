@@ -81,7 +81,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew connectedDebugAndroidTest --stacktrace --console=plain
+          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace --console=plain
       - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v7

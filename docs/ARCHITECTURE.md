@@ -1,6 +1,6 @@
 # Architecture
 
-AGit Client uses a single Android module. Separate Gradle modules or a mandatory use-case layer are not needed at its current size.
+AGit Client keeps all application code in the `app` module. Separate feature modules or a mandatory use-case layer are not needed at its current size. The `baselineprofile` module only holds the profile generator and the startup benchmark, and ships nothing.
 
 ## Dependency direction
 
