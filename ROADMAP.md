@@ -140,6 +140,7 @@ Start this phase only after the internal reliability work has been validated. Fe
 | Optional remote branch deletion | 🟢 Implemented — validation pending |
 | Fetch, pull, and push cancellation controls | 🟢 Implemented — validation pending |
 | Keep clone, fetch, pull, and push running in the background with a progress notification | 🟢 Implemented — validated on emulator |
+| Precompile startup and history scrolling with a Baseline Profile | 🟢 Implemented — measured on emulator; physical-device measurement pending |
 | Automatic creation of a repository subfolder when cloning | 🟢 Implemented — validation pending |
 
 #### Platform
