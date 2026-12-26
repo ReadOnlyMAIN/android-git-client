@@ -97,6 +97,7 @@ Follow the phase ordering in [ROADMAP.md](ROADMAP.md): internal reliability work
 * Automatic creation of a repository subfolder when cloning
 * Clone, fetch, pull and push continue in the background, with a progress notification
 * Optional commit author pictures from GitHub and Gravatar (Settings > Privacy)
+* Confirmation before discarding changes or removing a repository
 
 These implementations still require reliability and device testing; their presence does not imply release readiness.
 

@@ -124,7 +124,7 @@ Local follow-up validation: All 81 local JVM tests passed, and all 22 instrument
 
 **Battery use is the optimization priority.** Compare idle, history refresh, and fetch scenarios on the same physical device and network. Measure CPU, storage, and network activity before and after reducing redundant work.
 
-* **Avatar downloads and caching:** GitHub and Gravatar requests now use the pixel size of the 40 dp avatar. On the emulator, an instrumented test measured one request with an empty Coil disk cache and zero additional requests after recreating the image loader, including with simulated network failure. The initials fallback remains in place. A two-run instrumentation check also verified that a cached avatar and the initial for an uncached author display after stopping and restarting the app process on an emulator without a default network. Finish this work in Phase 2 with the avatar download setting below. Evaluate bounded WebP storage only if measurements show significant disk use, and account for encoding cost.
+* **Avatar downloads and caching:** GitHub and Gravatar requests now use the pixel size of the 40 dp avatar. On the emulator, an instrumented test measured one request with an empty Coil disk cache and zero additional requests after recreating the image loader, including with simulated network failure. The initials fallback remains in place. A two-run instrumentation check also verified that a cached avatar and the initial for an uncached author display after stopping and restarting the app process on an emulator without a default network. Authors without a picture are now remembered for the life of the process, and the download setting below is available. Evaluate bounded WebP storage only if measurements show significant disk use, and account for encoding cost.
 * **APK size:** Defer further size reductions, including narrowing the JGit keep rules. The signed, minified release smoke test remains part of validation.
 
 ### Phase 2 — Functional additions and UX/UI improvements
@@ -139,7 +139,12 @@ Start this phase only after the internal reliability work has been validated. Fe
 | Local branch creation, checkout, and deletion | 🟢 Implemented — validation pending |
 | Optional remote branch deletion | 🟢 Implemented — validation pending |
 | Fetch, pull, and push cancellation controls | 🟢 Implemented — validation pending |
+| Keep clone, fetch, pull, and push running in the background with a progress notification | 🟢 Implemented — validated on emulator |
 | Automatic creation of a repository subfolder when cloning | 🟢 Implemented — validation pending |
+
+#### Platform
+
+The app targets Android 17 (API 37). Servers on the local network require the `ACCESS_LOCAL_NETWORK` permission, requested only for such remotes.
 
 #### UX/UI and safety
 
@@ -154,8 +159,8 @@ Start this phase only after the internal reliability work has been validated. Fe
 | Add further commit actions after their scope and safety requirements are defined | 🔴 Planned |
 | Provide a dedicated commit description input | 🔴 Planned |
 | Complete in-place Git credential editing and host / repository association controls | 🔴 Planned |
-| Show clone progress even when cloning the first repository | 🔴 Planned |
-| Add a persistent **Download avatars** switch in Settings as part of the avatar optimization. Enable downloads by default. When off, make no avatar network requests, reuse cached avatars, and show initials on cache misses. | 🔴 Planned |
+| Show clone progress even when cloning the first repository | 🟢 Implemented — validated on emulator |
+| Add a persistent **Download author pictures** switch in Settings, enabled by default. When off, make no avatar network requests, reuse saved pictures, and show initials otherwise. | 🟢 Implemented — physical-device validation pending |
 | Validate small screens, landscape, keyboard insets, large fonts, and accessibility | 🔴 Planned |
 | Externalize UI strings and replace generic accessibility descriptions | 🔴 Planned |
 
