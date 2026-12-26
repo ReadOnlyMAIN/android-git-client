@@ -81,17 +81,17 @@ class FakeGitRepository : GitRepository {
         return handleResult(trackingStatusToReturn)
     }
 
-    override suspend fun fetch(repoPath: String, credentials: List<GitCredential>): Result<Unit> {
+    override suspend fun fetch(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
         lastActionCalled = "fetch"
         return handleResult(Unit)
     }
 
-    override suspend fun pull(repoPath: String, credentials: List<GitCredential>): Result<Unit> {
+    override suspend fun pull(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
         lastActionCalled = "pull"
         return handleResult(Unit)
     }
 
-    override suspend fun push(repoPath: String, credentials: List<GitCredential>): Result<Unit> {
+    override suspend fun push(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
         lastActionCalled = "push"
         return handleResult(Unit)
     }

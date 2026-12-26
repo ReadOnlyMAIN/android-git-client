@@ -84,17 +84,29 @@ interface GitRepository {
     /**
      * Fetches updates from the remote repository.
      */
-    suspend fun fetch(repoPath: String, credentials: List<GitCredential>): Result<Unit>
+    suspend fun fetch(
+        repoPath: String,
+        credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit = { _, _ -> }
+    ): Result<Unit>
 
     /**
      * Pulls changes from the remote repository and merges them into the current branch.
      */
-    suspend fun pull(repoPath: String, credentials: List<GitCredential>): Result<Unit>
+    suspend fun pull(
+        repoPath: String,
+        credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit = { _, _ -> }
+    ): Result<Unit>
 
     /**
      * Pushes local commits to the remote repository.
      */
-    suspend fun push(repoPath: String, credentials: List<GitCredential>): Result<Unit>
+    suspend fun push(
+        repoPath: String,
+        credentials: List<GitCredential>,
+        onProgress: (String, Float) -> Unit = { _, _ -> }
+    ): Result<Unit>
 
     /**
      * Retrieves the list of commits from a specific branch or the current HEAD.

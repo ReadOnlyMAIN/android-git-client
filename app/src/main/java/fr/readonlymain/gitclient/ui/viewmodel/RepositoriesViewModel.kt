@@ -15,6 +15,9 @@ import fr.readonlymain.gitclient.data.model.UiEvent
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
 import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
 import fr.readonlymain.gitclient.data.repository.GitRepository
+import fr.readonlymain.gitclient.transfer.TransferKey
+import fr.readonlymain.gitclient.transfer.TransferKind
+import fr.readonlymain.gitclient.transfer.TransferManager
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +27,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import javax.inject.Inject
 
 /**
@@ -42,7 +44,8 @@ import javax.inject.Inject
 class RepositoriesViewModel @Inject constructor(
     private val gitRepository: GitRepository,
     private val repositoriesPreferences: RepositoriesPreferences,
-    private val credentialsPreferences: CredentialsPreferences
+    private val credentialsPreferences: CredentialsPreferences,
+    private val transfers: TransferManager
 ) : ViewModel() {
 
     val repositories: StateFlow<List<Repository>> =
@@ -64,30 +67,45 @@ class RepositoriesViewModel @Inject constructor(
     var progress by mutableFloatStateOf(0f)
         private set
 
-    private var cloneJob: Job? = null
-
     private val _uiEvent = Channel<UiEvent>(Channel.BUFFERED)
     val uiEvent = _uiEvent.receiveAsFlow()
 
+    init {
+        // Also picks up a clone started before this screen was recreated.
+        viewModelScope.launch {
+            transfers.transfers.collect { running ->
+                val clone = running.find { it.key.kind == TransferKind.CLONE }
+                if (clone != null) {
+                    progressTask = clone.task
+                    progress = clone.progress
+                }
+                isCloning = clone != null
+            }
+        }
+    }
+
     /**
      * Initiates the cloning process of a Git repository from a remote URL.
+     * The clone keeps running if this screen or the app goes to the background.
      */
     fun startClone(url: String, localPath: String) {
         if (isCloning) return
         isCloning = true
         progress = 0f
         progressTask = ""
-        cloneJob = launchOperation {
+        val key = TransferKey(TransferKind.CLONE, localPath)
+        val label = url.trimEnd('/').substringAfterLast('/').removeSuffix(".git")
+        val clone = transfers.start(key, label) { onProgress ->
+            val credentials = credentialsPreferences.credentialsFlow.first()
+            val result = gitRepository.cloneRepo(url, credentials, localPath, onProgress)
+                .getOrElse { return@start Result.failure(it) }
+            // Saved here so that the repository is listed even if the screen is gone.
+            saveRepoData(result.repoUrl, result.folderPath, result.username)
+        }
+        launchOperation {
             try {
-                val credentials = credentialsPreferences.credentialsFlow.first()
-                val result = gitRepository.cloneRepo(url, credentials, localPath) { task, p ->
-                    progressTask = task
-                    progress = p
-                }
-                result.onSuccess { cloneResult ->
-                    if (saveRepoData(cloneResult.repoUrl, cloneResult.folderPath, cloneResult.username)) {
-                        _uiEvent.send(UiEvent.Success("Successfully cloned repository."))
-                    }
+                clone.await().onSuccess {
+                    _uiEvent.send(UiEvent.Success("Successfully cloned repository."))
                 }.onFailure { error ->
                     _uiEvent.send(UiEvent.Error("Error: Can't clone repository (${error.localizedMessage})"))
                 }
@@ -99,7 +117,8 @@ class RepositoriesViewModel @Inject constructor(
 
     /** The partially cloned directory is removed by the repository layer. */
     fun cancelClone() {
-        cloneJob?.cancel()
+        transfers.transfers.value.filter { it.key.kind == TransferKind.CLONE }
+            .forEach { transfers.cancel(it.key) }
     }
 
     /**
@@ -114,34 +133,29 @@ class RepositoriesViewModel @Inject constructor(
         launchOperation {
             val result = gitRepository.importExistingRepo(localPath)
             result.onSuccess { cloneResult ->
-                if (saveRepoData(cloneResult.repoUrl, cloneResult.folderPath, cloneResult.username)) {
-                    _uiEvent.send(UiEvent.Success("Successfully imported repository."))
-                }
+                saveRepoData(cloneResult.repoUrl, cloneResult.folderPath, cloneResult.username)
+                    .onSuccess { _uiEvent.send(UiEvent.Success("Successfully imported repository.")) }
+                    .onFailure { _uiEvent.send(UiEvent.Error("Error: ${it.localizedMessage}")) }
             }.onFailure { error ->
                 _uiEvent.send(UiEvent.Error("Error: Can't import repository (${error.localizedMessage})"))
             }
         }
     }
 
-    private suspend fun saveRepoData(repoUrl: String, folderPath: String, username: String): Boolean {
-        val folderName = java.io.File(folderPath).name
-
-        return try {
-            repositoriesPreferences.addRepository(
-                Repository(
-                    name = folderName,
-                    remoteUrl = repoUrl,
-                    localPath = folderPath,
-                    username = username
-                )
+    private suspend fun saveRepoData(repoUrl: String, folderPath: String, username: String): Result<Unit> = try {
+        repositoriesPreferences.addRepository(
+            Repository(
+                name = java.io.File(folderPath).name,
+                remoteUrl = repoUrl,
+                localPath = folderPath,
+                username = username
             )
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            _uiEvent.send(UiEvent.Error("Error: Can't save repository (${e.localizedMessage})"))
-            false
-        }
+        )
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(Exception("Can't save repository (${e.localizedMessage})", e))
     }
 
     fun editRepository(updatedRepo: Repository) {
