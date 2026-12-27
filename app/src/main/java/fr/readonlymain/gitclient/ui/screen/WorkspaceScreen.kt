@@ -39,6 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
 import fr.readonlymain.gitclient.ui.components.workspace.CompactCommitPanel
+import fr.readonlymain.gitclient.ui.components.workspace.DiffDialog
 import fr.readonlymain.gitclient.ui.components.workspace.DiscardChangesDialog
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceCommitLists
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceFileLists
@@ -97,6 +98,7 @@ fun WorkspaceScreen(
                             onUnstageAll = viewModel::unstageAll,
                             onToggleUnstaged = viewModel::toggleUnstagedFileSelection,
                             onToggleStaged = viewModel::toggleStagedFileSelection,
+                            onShowDiff = viewModel::onShowDiff,
                             modifier = Modifier
                                 .padding(horizontal = 16.dp)
                                 .fillMaxSize()
@@ -142,6 +144,7 @@ fun WorkspaceScreen(
                     onUnstageAll = viewModel::unstageAll,
                     onToggleUnstaged = viewModel::toggleUnstagedFileSelection,
                     onToggleStaged = viewModel::toggleStagedFileSelection,
+                    onShowDiff = viewModel::onShowDiff,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -239,11 +242,14 @@ fun WorkspaceScreen(
                     commitMessageState = commitMessageState,
                     onManageFiles = {
                         showFileSheet = true
-                    }
+                    },
+                    onShowDiff = viewModel::onShowDiff
                 )
             }
         }
     }
+
+    state.diff?.let { DiffDialog(it, viewModel::onCloseDiff) }
 
     state.discardRequest?.let { request ->
         DiscardChangesDialog(

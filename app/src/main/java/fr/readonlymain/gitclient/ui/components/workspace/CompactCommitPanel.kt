@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
 
 @Composable
@@ -35,7 +36,8 @@ fun CompactCommitPanel(
     onCommit: (String, () -> Unit) -> Unit,
     onToggleStaged: (String) -> Unit,
     commitMessageState: TextFieldState,
-    onManageFiles: () -> Unit
+    onManageFiles: () -> Unit,
+    onShowDiff: (String, DiffSource) -> Unit = { _, _ -> }
 ) {
     Column(
         modifier = modifier,
@@ -89,7 +91,8 @@ fun CompactCommitPanel(
                                 val isSelected = filePath in state.selectedStaged
                                 FileSelectionRow(
                                     filePath, isSelected, onToggle = { onToggleStaged(filePath) },
-                                    change = state.status.stagedChanges[filePath]
+                                    change = state.status.stagedChanges[filePath],
+                                    onViewDiff = { onShowDiff(filePath, DiffSource.Staged) }
                                 )
                             }
                         }

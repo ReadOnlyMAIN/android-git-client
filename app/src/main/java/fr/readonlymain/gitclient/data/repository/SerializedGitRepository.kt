@@ -35,6 +35,8 @@ class SerializedGitRepository @Inject constructor(
     override suspend fun deleteRepositoryFiles(repoPath: String) =
         locked(repoPath) { delegate.deleteRepositoryFiles(repoPath) }
     override suspend fun abortOperation(repoPath: String) = locked(repoPath) { delegate.abortOperation(repoPath) }
+    override suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource) =
+        locked(repoPath) { delegate.getDiff(repoPath, filePath, source) }
     override suspend fun getRepoStatus(repoPath: String) = locked(repoPath) { delegate.getRepoStatus(repoPath) }
     override suspend fun resetRepository(repoPath: String) = locked(repoPath) { delegate.resetRepository(repoPath) }
     override suspend fun discardFiles(repoPath: String, filePatterns: List<String>) = locked(repoPath) { delegate.discardFiles(repoPath, filePatterns) }
