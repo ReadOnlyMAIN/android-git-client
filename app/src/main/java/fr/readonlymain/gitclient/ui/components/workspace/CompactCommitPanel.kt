@@ -1,5 +1,9 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.data.model.commitMessage
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
@@ -37,7 +41,8 @@ fun CompactCommitPanel(
     onToggleStaged: (String) -> Unit,
     commitMessageState: TextFieldState,
     onManageFiles: () -> Unit,
-    onShowDiff: (String, DiffSource) -> Unit = { _, _ -> }
+    onShowDiff: (String, DiffSource) -> Unit = { _, _ -> },
+    commitDescriptionState: TextFieldState = rememberTextFieldState()
 ) {
     Column(
         modifier = modifier,
@@ -106,12 +111,22 @@ fun CompactCommitPanel(
             state = commitMessageState,
             label = { Text("Commit message") },
         )
+        OutlinedTextField(
+            modifier = Modifier.fillMaxWidth(),
+            state = commitDescriptionState,
+            label = { Text(stringResource(R.string.commit_description)) },
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4)
+        )
         Button(
             modifier = Modifier
                 .fillMaxWidth(),
             onClick = {
-                onCommit(commitMessageState.text.toString()) {
+                val message = commitMessage(
+                    commitMessageState.text.toString(), commitDescriptionState.text.toString()
+                )
+                onCommit(message) {
                     commitMessageState.edit { delete(0, length) }
+                    commitDescriptionState.edit { delete(0, length) }
                 }
             }
         ) {

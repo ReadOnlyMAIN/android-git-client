@@ -38,6 +38,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
+import fr.readonlymain.gitclient.data.model.DiffSource
+import fr.readonlymain.gitclient.ui.components.workspace.CommitDetailsDialog
 import fr.readonlymain.gitclient.ui.components.workspace.CompactCommitPanel
 import fr.readonlymain.gitclient.ui.components.workspace.DiffDialog
 import fr.readonlymain.gitclient.ui.components.workspace.DiscardChangesDialog
@@ -57,6 +59,9 @@ fun WorkspaceScreen(
     val repositories by viewModel.repositories.collectAsStateWithLifecycle()
     // A draft belongs to one repository.
     val commitMessageState = rememberSaveable(state.repositoryPath, saver = TextFieldState.Saver) {
+        TextFieldState()
+    }
+    val commitDescriptionState = rememberSaveable(state.repositoryPath, saver = TextFieldState.Saver) {
         TextFieldState()
     }
 
@@ -162,7 +167,9 @@ fun WorkspaceScreen(
                 onManageFiles = { showFileSheet = true },
                 onNewCommit = { showCommitSheet = true },
                 onAbortOperation = viewModel::onAbortOperation,
-                onLoadMore = viewModel::onLoadMoreHistory
+                onLoadMore = viewModel::onLoadMoreHistory,
+                onShowCommit = viewModel::onShowCommit,
+                commitDescriptionState = commitDescriptionState
             )
         }
 
@@ -243,12 +250,22 @@ fun WorkspaceScreen(
                     onManageFiles = {
                         showFileSheet = true
                     },
-                    onShowDiff = viewModel::onShowDiff
+                    onShowDiff = viewModel::onShowDiff,
+                    commitDescriptionState = commitDescriptionState
                 )
             }
         }
     }
 
+    state.commitView?.let { view ->
+        CommitDetailsDialog(
+            view = view,
+            onShowDiff = { viewModel.onShowDiff(it, DiffSource.Commit(view.hash)) },
+            onDismiss = viewModel::onCloseCommit
+        )
+    }
+
+    // Declared after the commit details, to open above them.
     state.diff?.let { DiffDialog(it, viewModel::onCloseDiff) }
 
     state.discardRequest?.let { request ->

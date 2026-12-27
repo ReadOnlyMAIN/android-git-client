@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +40,8 @@ fun WorkspaceCommitLists(
     onNewCommit: () -> Unit,
     onAbortOperation: () -> Unit = {},
     onLoadMore: () -> Unit = {},
+    onShowCommit: (String) -> Unit = {},
+    commitDescriptionState: TextFieldState = rememberTextFieldState()
 ) {
     Card(
         modifier = modifier,
@@ -77,7 +80,8 @@ fun WorkspaceCommitLists(
                 commitMessageState,
                 isCompact = isCompact,
                 onManageFiles = onManageFiles,
-                onNewCommit = onNewCommit
+                onNewCommit = onNewCommit,
+                commitDescriptionState = commitDescriptionState
             )
 
             if (state.status.operationInProgress) {
@@ -93,7 +97,8 @@ fun WorkspaceCommitLists(
                 items(commits, key = { it.commitHash }) { commit ->
                     CommitItem(
                         commit = commit,
-                        isCompact = isCompact
+                        isCompact = isCompact,
+                        onClick = { onShowCommit(commit.commitHash) }
                     )
                 }
                 if (state.hasMoreHistory) {

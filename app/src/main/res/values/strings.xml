@@ -40,4 +40,11 @@
     <string name="diff_binary">Binary or very large file: no line-by-line comparison.</string>
     <string name="diff_empty">No textual changes.</string>
     <string name="diff_truncated">The rest of this comparison is not displayed.</string>
+    <string name="commit_title">Commit %1$s</string>
+    <string name="commit_author">Author: %1$s &lt;%2$s&gt;</string>
+    <string name="commit_committer">Committer: %1$s</string>
+    <string name="commit_parents">Parents: %1$s</string>
+    <string name="copy_hash">Copy full hash</string>
+    <string name="show_commit">Show commit details</string>
+    <string name="commit_description">Description (optional)</string>
 </resources>

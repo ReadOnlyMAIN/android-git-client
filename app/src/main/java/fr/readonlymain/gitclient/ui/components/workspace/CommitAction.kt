@@ -1,5 +1,10 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.data.model.commitMessage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -57,7 +62,8 @@ fun CommitAction(
     commitMessageState: TextFieldState,
     isCompact: Boolean,
     onManageFiles: () -> Unit = {},
-    onNewCommit: () -> Unit = {}
+    onNewCommit: () -> Unit = {},
+    commitDescriptionState: TextFieldState = rememberTextFieldState()
 ) {
     var checked by remember { mutableStateOf(false) }
     val size = SplitButtonDefaults.SmallContainerHeight
@@ -193,8 +199,12 @@ fun CommitAction(
             )
             Button(
                 onClick = {
-                    onCommit(commitMessageState.text.toString()) {
+                    val message = commitMessage(
+                        commitMessageState.text.toString(), commitDescriptionState.text.toString()
+                    )
+                    onCommit(message) {
                         commitMessageState.edit { delete(0, length) }
+                        commitDescriptionState.edit { delete(0, length) }
                     }
                 }
             ) {
@@ -204,5 +214,14 @@ fun CommitAction(
                 )
             }
         }
+    }
+
+    if (!isCompact) {
+        OutlinedTextField(
+            modifier = Modifier.fillMaxWidth(),
+            state = commitDescriptionState,
+            label = { Text(stringResource(R.string.commit_description)) },
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4)
+        )
     }
 }
