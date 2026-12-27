@@ -75,6 +75,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android.dep)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.jgit)
+    implementation(libs.jsch)
+    testImplementation(libs.sshd.core)
 
     // Hilt
     implementation(libs.hilt.android)

@@ -52,7 +52,8 @@ fun SettingsScreen(
     onDeleteCredential: (String) -> Unit,
     onSaveGitConfig: (String, String, () -> Unit) -> Unit,
     onShowAvatarsChange: (Boolean) -> Unit = {},
-    onSyncChange: (SyncSettings) -> Unit = {}
+    onSyncChange: (SyncSettings) -> Unit = {},
+    sshSection: @Composable () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val credentials = state.credentials
@@ -170,6 +171,10 @@ fun SettingsScreen(
         )
 
         SyncSettingsCard(state.sync, onSyncChange)
+
+        Spacer(Modifier.height(24.dp))
+
+        sshSection()
 
         Spacer(Modifier.height(24.dp))
 

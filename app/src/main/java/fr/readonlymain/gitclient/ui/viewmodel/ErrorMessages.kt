@@ -14,7 +14,9 @@ internal fun userMessage(error: Throwable): String {
     val causes = generateSequence(error) { it.cause }.take(10)
     val kind = (error as? GitOperationException)?.kind
     return when {
-        kind == GitFailureKind.AUTHENTICATION -> "Authentication failed. Check your Git credential."
+        causes.any { it.message.orEmpty().contains("no SSH key is saved") } ->
+            error.localizedMessage.orEmpty().substringAfter("auth fail: ")
+        kind == GitFailureKind.AUTHENTICATION -> "Authentication failed. Check your Git credential or SSH key."
         // Whatever wraps them: refused, reset and aborted connections are socket exceptions.
         causes.any {
             it is SocketException || it is SocketTimeoutException || it is UnknownHostException

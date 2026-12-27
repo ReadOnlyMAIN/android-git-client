@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient
 
+import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
+import fr.readonlymain.gitclient.ui.components.HostKeyDialog
 import fr.readonlymain.gitclient.sync.AutoFetch
 import fr.readonlymain.gitclient.ui.screen.LocalFetchedRepositories
 import fr.readonlymain.gitclient.ui.components.AppSnackbar
@@ -59,6 +61,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var transfers: TransferManager
     @Inject lateinit var localNetwork: AndroidLocalNetworkGate
     @Inject lateinit var autoFetch: AutoFetch
+    @Inject lateinit var ssh: SavedSshAccess
 
     override fun onStart() {
         super.onStart()
@@ -93,6 +96,8 @@ class MainActivity : ComponentActivity() {
 
                     val backStackEntry by navController.currentBackStackEntryAsState()
                     val currentRoute = backStackEntry?.destination?.route
+
+                    HostKeyDialog(ssh)
 
                     NavigationSuiteScaffoldCustom(
                         currentRoute = currentRoute,

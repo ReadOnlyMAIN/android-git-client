@@ -45,4 +45,13 @@
 # logic-only cleanup; narrowing them requires release-on-device Git smoke tests.
 # Do not trade runtime compatibility for APK size before that validation exists.
 -keep class org.eclipse.jgit.** { *; }
+
+# JSch instantiates its algorithms by class name. Its optional back ends are not shipped.
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn org.apache.logging.log4j.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.newsclub.net.unix.**
+-dontwarn com.sun.jna.**
+-dontwarn org.slf4j.**
+-dontwarn org.ietf.jgss.**
 -keep interface org.eclipse.jgit.** { *; }

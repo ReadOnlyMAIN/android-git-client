@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.parseSshRemote
 import fr.readonlymain.gitclient.data.model.GitCredential
 import java.net.URI
 import java.io.File
@@ -10,7 +11,7 @@ import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
 
 internal fun validateRemoteUrl(url: String) {
     require(url.isNotBlank() && url == url.trim()) { "Invalid remote URL" }
-    if (File(url).isAbsolute) return
+    if (File(url).isAbsolute || parseSshRemote(url) != null) return
     val uri = URI(url)
     require(uri.scheme?.lowercase() in setOf("https", "http", "file")) { "Unsupported remote protocol" }
     require(uri.rawUserInfo == null && uri.fragment == null && uri.query == null) {
@@ -38,6 +39,7 @@ internal fun scopedCredentials(credential: GitCredential): CredentialsProvider {
 /** An invalid or non-HTTP provider never authorizes sending a saved secret. */
 internal fun credentialAttempts(url: String, credentials: List<GitCredential>): List<GitCredential?> {
     validateRemoteUrl(url)
+    // SSH authenticates with keys: HTTP tokens are never involved.
     val remote = runCatching { URI(url) }.getOrNull()
     val matching = credentials.filter { credential ->
         val provider = runCatching { URI(credential.providerUrl) }.getOrNull()

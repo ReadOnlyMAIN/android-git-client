@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.di
 
+import fr.readonlymain.gitclient.data.ssh.DataStoreSshStore
+import fr.readonlymain.gitclient.data.ssh.SshStore
 import fr.readonlymain.gitclient.data.preferences.DataStoreSyncPreferences
 import fr.readonlymain.gitclient.data.preferences.SyncPreferences
 import dagger.Binds
@@ -39,4 +41,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindSyncPreferences(impl: DataStoreSyncPreferences): SyncPreferences
+
+    @Binds
+    @Singleton
+    abstract fun bindSshStore(impl: DataStoreSshStore): SshStore
 }

@@ -62,6 +62,7 @@ class AppNavHostTest {
         composeTestRule.setContent {
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
+                sshSection = {},
                 navController = rememberNavController(),
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = {},
@@ -83,6 +84,7 @@ class AppNavHostTest {
             navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
+                sshSection = {},
                 navController = navController,
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = {},
@@ -114,6 +116,7 @@ class AppNavHostTest {
             navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
+                sshSection = {},
                 navController = navController,
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = { },
@@ -139,6 +142,7 @@ class AppNavHostTest {
             navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
+                sshSection = {},
                 navController = navController,
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = {},
