@@ -16,7 +16,7 @@ The project focuses on simplicity, responsiveness, and modern Android UI/UX whil
 
 ⚠️ **Current UI status:**
 The v0.1 interface primarily targets **tablets and large screens**.
-Smartphone layouts are part of the v0.2 development code. They have been exercised on a Galaxy S22, but still require wider validation and refinement.
+Smartphone layouts are part of the v0.2 development code. They still require validation and refinement.
 
 # 📱 Tech Stack
 
@@ -33,8 +33,6 @@ Smartphone layouts are part of the v0.2 development code. They have been exercis
 AGit Client is currently in **pre-release** stage (`v0.1`).
 
 Development is focused on **v0.2**. Its first priority is to correct, optimize, and stabilize the existing application logic. Functional additions and UX/UI improvements belong to a second phase, after the internal reliability work has been validated, although some of them are already present in the development code.
-
-A minified v0.2 build signed with a debug key has passed a partial smoke test on a physical device: clone, branch checkout, fetch, pull, commit and push against a private GitHub repository, plus interrupted fetches and a revoked token. Editing the project in Godot, interrupted clones and pushes, battery measurements, and a release signed with a release key are still pending.
 
 The application is under active development and some features may be incomplete, unstable, or subject to major changes.
 
