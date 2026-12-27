@@ -36,7 +36,8 @@ import kotlinx.coroutines.launch
 fun CommitDetailsDialog(
     view: CommitViewState,
     onShowDiff: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onReset: () -> Unit
 ) {
     FullScreenDialog(
         title = stringResource(R.string.commit_title, view.hash.take(7)),
@@ -46,13 +47,18 @@ fun CommitDetailsDialog(
         if (details == null) {
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            Details(details, onShowDiff, modifier)
+            Details(details, onShowDiff, onReset, modifier)
         }
     }
 }
 
 @Composable
-private fun Details(details: CommitDetails, onShowDiff: (String) -> Unit, modifier: Modifier) {
+private fun Details(
+    details: CommitDetails,
+    onShowDiff: (String) -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier
+) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     LazyColumn(modifier.fillMaxSize()) {
@@ -89,6 +95,7 @@ private fun Details(details: CommitDetails, onShowDiff: (String) -> Unit, modifi
                             )
                         }
                     }) { Text(stringResource(R.string.copy_hash)) }
+                    TextButton(onClick = onReset) { Text(stringResource(R.string.reset_here)) }
                 }
             }
             HorizontalDivider()

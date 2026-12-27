@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.ResetMode
+import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -28,6 +30,18 @@ class FakeGitRepository : GitRepository {
         lastActionCalled = "getCommitDetails"
         check(!shouldFail) { lastError }
         return requireNotNull(detailsToReturn)
+    }
+
+    var previewToReturn: ResetPreview? = null
+    override suspend fun getResetPreview(repoPath: String, hash: String): ResetPreview {
+        lastActionCalled = "getResetPreview"
+        check(!shouldFail) { lastError }
+        return requireNotNull(previewToReturn)
+    }
+
+    override suspend fun reset(repoPath: String, preview: ResetPreview, mode: ResetMode): Result<Unit> {
+        lastActionCalled = "reset"
+        return handleResult(Unit)
     }
 
     var diffToReturn = FileDiff()

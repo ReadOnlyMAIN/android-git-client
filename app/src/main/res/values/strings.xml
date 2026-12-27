@@ -47,4 +47,27 @@
     <string name="copy_hash">Copy full hash</string>
     <string name="show_commit">Show commit details</string>
     <string name="commit_description">Description (optional)</string>
+    <string name="reset_here">Reset here…</string>
+    <string name="reset_title">Reset %1$s to %2$s?</string>
+    <string name="reset_soft">Soft</string>
+    <string name="reset_soft_explanation">Move the branch. Changes stay staged.</string>
+    <string name="reset_mixed">Mixed</string>
+    <string name="reset_mixed_explanation">Move the branch and unstage. Files are not modified.</string>
+    <string name="reset_hard">Hard</string>
+    <string name="reset_hard_explanation">Move the branch and overwrite tracked files.</string>
+    <plurals name="reset_removed_commits">
+        <item quantity="one">%1$d commit leaves the branch.</item>
+        <item quantity="other">%1$d commits leave the branch.</item>
+    </plurals>
+    <plurals name="reset_lost_commits">
+        <item quantity="one">%1$d commit is on no other branch or tag and will be hard to recover.</item>
+        <item quantity="other">%1$d commits are on no other branch or tag and will be hard to recover.</item>
+    </plurals>
+    <plurals name="reset_changed_files">
+        <item quantity="one">Uncommitted changes in %1$d file will be permanently lost.</item>
+        <item quantity="other">Uncommitted changes in %1$d files will be permanently lost.</item>
+    </plurals>
+    <string name="reset_blocked">These untracked files would be overwritten, move them first: %1$s</string>
+    <string name="reset_acknowledge">I understand what will be lost</string>
+    <string name="reset_confirm">Reset</string>
 </resources>

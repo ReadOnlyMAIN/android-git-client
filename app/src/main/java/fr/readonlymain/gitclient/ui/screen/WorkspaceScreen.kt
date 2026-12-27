@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.ui.components.workspace.ResetDialog
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.foundation.text.input.TextFieldState
@@ -261,12 +262,15 @@ fun WorkspaceScreen(
         CommitDetailsDialog(
             view = view,
             onShowDiff = { viewModel.onShowDiff(it, DiffSource.Commit(view.hash)) },
-            onDismiss = viewModel::onCloseCommit
+            onDismiss = viewModel::onCloseCommit,
+            onReset = { viewModel.onRequestReset(view.hash) }
         )
     }
 
     // Declared after the commit details, to open above them.
     state.diff?.let { DiffDialog(it, viewModel::onCloseDiff) }
+
+    state.resetRequest?.let { ResetDialog(it, viewModel::onDismissReset, viewModel::onConfirmReset) }
 
     state.discardRequest?.let { request ->
         DiscardChangesDialog(

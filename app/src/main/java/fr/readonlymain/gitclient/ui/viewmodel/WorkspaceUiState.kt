@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.CommitInfo
@@ -25,7 +26,8 @@ data class WorkspaceUiState(
     val hasMoreHistory: Boolean = false,
     val discardRequest: DiscardRequest? = null,
     val diff: DiffViewState? = null,
-    val commitView: CommitViewState? = null
+    val commitView: CommitViewState? = null,
+    val resetRequest: ResetPreview? = null
 )
 
 /** The file whose changes are displayed; [diff] is null while it is being read. */
