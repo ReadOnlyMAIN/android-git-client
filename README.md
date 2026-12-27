@@ -16,7 +16,7 @@ The project focuses on simplicity, responsiveness, and modern Android UI/UX whil
 
 ⚠️ **Current UI status:**
 The v0.1 interface primarily targets **tablets and large screens**.
-Responsive smartphone layouts are already being developed for v0.2, but still require validation and refinement.
+Smartphone layouts are part of the v0.2 development code. They have been exercised on a Galaxy S22, but still require wider validation and refinement.
 
 # 📱 Tech Stack
 
@@ -32,7 +32,9 @@ Responsive smartphone layouts are already being developed for v0.2, but still re
 
 AGit Client is currently in **pre-release** stage (`v0.1`).
 
-Development is focused on **v0.2**. Its first priority is to correct, optimize, and stabilize the existing application logic, without adding, removing, or modifying UI. Functional additions and UX/UI improvements belong to a second phase, after the internal reliability work has been validated.
+Development is focused on **v0.2**. Its first priority is to correct, optimize, and stabilize the existing application logic. Functional additions and UX/UI improvements belong to a second phase, after the internal reliability work has been validated, although some of them are already present in the development code.
+
+A minified v0.2 build signed with a debug key has passed a partial smoke test on a physical device: clone, branch checkout, fetch, pull, commit and push against a private GitHub repository, plus interrupted fetches and a revoked token. Editing the project in Godot, interrupted clones and pushes, battery measurements, and a release signed with a release key are still pending.
 
 The application is under active development and some features may be incomplete, unstable, or subject to major changes.
 
@@ -98,6 +100,10 @@ Follow the phase ordering in [ROADMAP.md](ROADMAP.md): internal reliability work
 * Clone, fetch, pull and push continue in the background, with a progress notification
 * Optional commit author pictures from GitHub and Gravatar (Settings > Privacy)
 * Confirmation before discarding changes or removing a repository
+* Banner for an interrupted merge, with the number of conflicted files and an abort action
+* Readable authentication and network errors, with the technical detail available through **Copy**
+* Cleanup of partial downloads left behind when Android kills the app during a transfer
+* A Baseline Profile to speed up startup and history scrolling
 
 These implementations still require reliability and device testing; their presence does not imply release readiness.
 
@@ -107,16 +113,40 @@ See [ROADMAP.md](ROADMAP.md) for version-specific goals, implementation status, 
 
 # 📦 Installation
 
+No packaged release is published yet: build the application from source.
+
+## Requirements
+
+* Android Studio, or JDK 21 and the command line
+* Android SDK platform 37.2 and build-tools 37.0.0
+* An emulator or device running Android 14 or later
+
 ## Clone the repository
 
 ```bash
 git clone https://github.com/ReadOnlyMAIN/android-git-client.git
+cd android-git-client
+git switch 0.2   # current development code
 ```
 
-## Open in Android Studio
+## Run from Android Studio
 
 1. Open Android Studio
 2. Select **Open**
 3. Choose the cloned project folder
 4. Sync Gradle dependencies
 5. Run the application on an emulator or Android device
+
+## Build from the command line
+
+```bash
+./gradlew assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/`. On Windows, use `gradlew.bat`.
+
+## Permissions
+
+* **All files access:** repositories live in ordinary folders, so that other applications such as Godot can edit them.
+* **Notifications:** progress of clone, fetch, pull and push.
+* **Local network:** requested on Android 17 only for Git servers on your local network.
