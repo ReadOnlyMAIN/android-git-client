@@ -1,5 +1,9 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Arrangement
@@ -42,10 +46,15 @@ fun BranchCreationConfirmDialog(
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.create_branch_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = branchName,
                     onValueChange = { branchName = it },

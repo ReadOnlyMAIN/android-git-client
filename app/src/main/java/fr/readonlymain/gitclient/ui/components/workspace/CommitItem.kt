@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
@@ -106,7 +107,7 @@ fun CommitItem(
     //TODO: maybe add commit.commitDate label ?
     Row(
         modifier = Modifier.clickable(onClickLabel = stringResource(R.string.show_commit), onClick = onClick)
-            .height(rowHeight),
+            .heightIn(min = rowHeight),
         horizontalArrangement = spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -127,7 +128,9 @@ fun CommitItem(
             commit.commitMessage,
             Modifier
                 .weight(1f),
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
         if (!isCompact) {
             UserAvatar(
