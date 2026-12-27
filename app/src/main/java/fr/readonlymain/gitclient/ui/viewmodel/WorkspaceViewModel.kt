@@ -82,6 +82,7 @@ class WorkspaceViewModel @Inject constructor(
     private var selectionJob: Job? = null
     private var resumeJob: Job? = null
     private var diffJob: Job? = null
+    private var commitViewJob: Job? = null
     private var historyLimit = DEFAULT_HISTORY_LIMIT
 
     init {
@@ -143,6 +144,32 @@ class WorkspaceViewModel @Inject constructor(
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success("Merge aborted"))
         }
+    }
+
+    fun onShowCommit(hash: String) {
+        val path = state.value.repositoryPath ?: return
+        val generation = version
+        commitViewJob?.cancel()
+        state.value = state.value.copy(commitView = CommitViewState(hash))
+        commitViewJob = viewModelScope.launch {
+            try {
+                val details = gitRepository.getCommitDetails(path, hash)
+                if (current(path, generation)) {
+                    state.value = state.value.copy(commitView = CommitViewState(hash, details))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!current(path, generation)) return@launch
+                state.value = state.value.copy(commitView = null)
+                events.send(UiEvent.Error("Error: ${userMessage(e)}", errorDetail(e)))
+            }
+        }
+    }
+
+    fun onCloseCommit() {
+        commitViewJob?.cancel()
+        state.value = state.value.copy(commitView = null)
     }
 
     fun onShowDiff(filePath: String, source: DiffSource) {

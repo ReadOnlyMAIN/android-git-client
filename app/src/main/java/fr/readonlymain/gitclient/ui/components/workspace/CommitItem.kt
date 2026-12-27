@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +36,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun CommitItem(
     commit: CommitInfo,
-    isCompact: Boolean = false
+    isCompact: Boolean = false,
+    onClick: () -> Unit = {}
 ) {
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
@@ -100,7 +104,8 @@ fun CommitItem(
 
     //TODO: maybe add commit.commitDate label ?
     Row(
-        modifier = Modifier.height(rowHeight),
+        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.show_commit), onClick = onClick)
+            .height(rowHeight),
         horizontalArrangement = spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

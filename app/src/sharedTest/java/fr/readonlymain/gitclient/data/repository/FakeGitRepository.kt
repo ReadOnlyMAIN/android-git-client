@@ -2,6 +2,7 @@ package fr.readonlymain.gitclient.data.repository
 
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
+import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileDiff
@@ -21,6 +22,13 @@ class FakeGitRepository : GitRepository {
     var lastError = "Fake Repository Error"
 
     var lastActionCalled: String? = null
+
+    var detailsToReturn: CommitDetails? = null
+    override suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails {
+        lastActionCalled = "getCommitDetails"
+        check(!shouldFail) { lastError }
+        return requireNotNull(detailsToReturn)
+    }
 
     var diffToReturn = FileDiff()
     override suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource): FileDiff {

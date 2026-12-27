@@ -2,6 +2,7 @@ package fr.readonlymain.gitclient.data.repository
 
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
+import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.CommitStatus
 import fr.readonlymain.gitclient.data.model.DiffSource
@@ -701,6 +702,11 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
     }
 
     /** Equivalent of merge/rebase --abort: unrelated local changes are kept. */
+    override suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails =
+        withContext(Dispatchers.IO) {
+            Git.open(File(repoPath)).use { git -> git.readCommitDetails(hash) }
+        }
+
     override suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource): FileDiff =
         withContext(Dispatchers.IO) {
             Git.open(File(repoPath)).use { git -> git.readDiff(filePath, source) }

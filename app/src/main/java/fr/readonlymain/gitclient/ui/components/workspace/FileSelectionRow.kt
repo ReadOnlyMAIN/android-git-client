@@ -58,12 +58,7 @@ internal fun FileSelectionRow(
                 modifier = Modifier.weight(1f)
             )
             if (change != null) {
-                // Named in text, so that colour is never the only cue.
-                Text(
-                    text = stringResource(change.label),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) textColor else change.color()
-                )
+                FileChangeLabel(change, if (selected) textColor else null)
             }
         }
         if (onViewDiff != null) {
@@ -75,6 +70,16 @@ internal fun FileSelectionRow(
             }
         }
     }
+}
+
+/** Named in text, so that colour is never the only cue. */
+@Composable
+internal fun FileChangeLabel(change: FileChange, color: Color? = null) {
+    Text(
+        text = stringResource(change.label),
+        style = MaterialTheme.typography.labelMedium,
+        color = color ?: change.color()
+    )
 }
 
 private val FileChange.label: Int
