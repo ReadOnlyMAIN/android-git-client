@@ -103,6 +103,24 @@ class WorkspaceWorkflowTest {
         compose.onNodeWithText("Review commit").assertDoesNotExist()
     }
 
+    @Test fun compact_commit_panel_closes_after_a_successful_commit() {
+        val vm = workspace()
+        compose.setContent {
+            GitClientTheme(ThemeMode.LIGHT) {
+                WorkspaceScreen(remember { SnackbarHostState() }, isCompact = true, viewModel = vm)
+            }
+        }
+        compose.waitUntil(10_000) { vm.unstagedFiles.value.contains("file.txt") }
+        compose.runOnUiThread { vm.stageAll() }
+        compose.waitUntil(10_000) { vm.stagedFiles.value.contains("file.txt") }
+        compose.onNodeWithText("New Commit").performClick()
+        compose.onNodeWithText("Commit message").performTextInput("Compact commit")
+        compose.onNodeWithText("Commit", useUnmergedTree = true).performClick()
+        compose.waitUntil(10_000) { vm.commitsByRepo.value.any { it.commitMessage == "Compact commit" } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Review commit").assertDoesNotExist()
+    }
+
     @Test fun compact_workspace_summarizes_discard_before_modifying_files() {
         val vm = workspace(withUntrackedFile = true)
         val tracked = File(directory!!, "file.txt")

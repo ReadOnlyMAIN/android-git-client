@@ -229,7 +229,12 @@ fun WorkspaceScreen(
                         .padding(horizontal = 16.dp)
                         .fillMaxSize(),
                     state = state,
-                    onCommit = viewModel::onCommit,
+                    onCommit = { message, onSuccess ->
+                        viewModel.onCommit(message) {
+                            onSuccess()
+                            showCommitSheet = false
+                        }
+                    },
                     onToggleStaged = viewModel::toggleStagedFileSelection,
                     commitMessageState = commitMessageState,
                     onManageFiles = {
