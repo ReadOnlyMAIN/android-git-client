@@ -26,7 +26,8 @@ Smartphone layouts are part of the v0.2 development code. They still require val
 * **Platform:** Android 14+ (API 34+)
 * **Git engine:** JGit
 * **Architecture:** ViewModels, coroutines, Flow, and Hilt dependency injection
-* **Storage:** Preferences DataStore; Git credentials encrypted with Android Keystore
+* **SSH:** JSch
+* **Storage:** Preferences DataStore; Git credentials and SSH private keys encrypted with Android Keystore
 
 # 🧪 Project Status
 
@@ -102,6 +103,12 @@ Follow the phase ordering in [ROADMAP.md](ROADMAP.md): internal reliability work
 * Readable authentication and network errors, with the technical detail available through **Copy**
 * Cleanup of partial downloads left behind when Android kills the app during a transfer
 * A Baseline Profile to speed up startup and history scrolling
+* SSH connections, with keys generated in the app or imported (RSA or ECDSA, not Ed25519) and server fingerprints confirmed on first use
+* File statuses, diffs and commit details
+* Commit description, and a confirmed **Reset here** action
+* Editing of saved credentials
+* Default clone folder, and a warning before cloning an already registered remote
+* Optional fetch on reopening the app and periodically in the background (Settings)
 
 These implementations still require reliability and device testing; their presence does not imply release readiness.
 
@@ -148,3 +155,4 @@ The APK is written to `app/build/outputs/apk/debug/`. On Windows, use `gradlew.b
 * **All files access:** repositories live in ordinary folders, so that other applications such as Godot can edit them.
 * **Notifications:** progress of clone, fetch, pull and push.
 * **Local network:** requested on Android 17 only for Git servers on your local network.
+* **Run at startup:** keeps the periodic background fetch, off by default, scheduled after a restart.

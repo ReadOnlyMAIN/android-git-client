@@ -130,13 +130,13 @@ Local follow-up validation: All 81 local JVM tests passed, and all 22 instrument
 
 ### Phase 2 — Functional additions and UX/UI improvements
 
-Start this phase only after the internal reliability work has been validated. Features already present in development still need testing and may depend on Phase 1 corrections.
+These features were developed while part of the Phase 1 device validation was still open. They still need testing and may depend on Phase 1 corrections.
 
 #### Existing implementations to validate and finish
 
 | Goal | Status |
 |---|---|
-| Responsive smartphone layouts, including workspace, branch selector, and repository selector | 🟡 In progress |
+| Responsive smartphone layouts, including workspace, branch selector, and repository selector | 🟢 Implemented — checked on an emulator |
 | Local branch creation, checkout, and deletion | 🟢 Implemented — validation pending |
 | Optional remote branch deletion | 🟢 Implemented — validation pending |
 | Fetch, pull, and push cancellation controls | 🟢 Implemented — validation pending |
@@ -153,27 +153,27 @@ The app targets Android 17 (API 37). Servers on the local network require the `A
 | Goal | Status |
 |---|---|
 | Explicit confirmation before discarding changes; clearly distinguish selection from all changes | 🟢 Implemented — scope covered by JVM tests; physical-device validation pending |
-| Warn before cloning a repository whose remote is already registered locally | 🔴 Planned |
-| Show added, modified, deleted, and conflicted file statuses | 🔴 Planned |
-| Show file change details / diffs | 🔴 Planned |
-| Show a commit details panel | 🔴 Planned |
-| Provide a safe “Reset here” action with explicit scope, reset mode, and confirmation | 🔴 Planned |
+| Warn before cloning a repository whose remote is already registered locally | 🟢 Implemented — validation pending |
+| Show added, modified, deleted, and conflicted file statuses | 🟢 Implemented — validation pending |
+| Show file change details / diffs | 🟢 Implemented — validation pending |
+| Show a commit details panel | 🟢 Implemented — validation pending |
+| Provide a safe “Reset here” action with explicit scope, reset mode, and confirmation | 🟢 Implemented — validation pending |
 | Add further commit actions after their scope and safety requirements are defined | 🔴 Planned |
-| Provide a dedicated commit description input | 🔴 Planned |
-| Complete in-place Git credential editing and host / repository association controls | 🔴 Planned |
+| Provide a dedicated commit description input | 🟢 Implemented — validation pending |
+| Complete in-place Git credential editing and host / repository association controls | 🟢 Implemented — validation pending |
 | Show clone progress even when cloning the first repository | 🟢 Implemented — validated on emulator |
 | Add a persistent **Download author pictures** switch in Settings, enabled by default. When off, make no avatar network requests, reuse saved pictures, and show initials otherwise. | 🟢 Implemented — physical-device validation pending |
-| Validate small screens, landscape, keyboard insets, large fonts, and accessibility | 🔴 Planned |
-| Externalize UI strings and replace generic accessibility descriptions | 🔴 Planned |
+| Validate small screens, landscape, keyboard insets, large fonts, and accessibility | 🟡 Main screens checked on an emulator at 360 × 640 dp, in landscape and with a doubled font size; TalkBack and physical devices pending |
+| Externalize UI strings and replace generic accessibility descriptions | 🟢 Implemented — validation pending; English only |
 
 #### Functional improvements
 
 | Goal | Status |
 |---|---|
-| Save and reuse a default clone directory | 🔴 Planned |
-| Add SSH Git connections, including key management and host-key verification | 🔴 Planned |
-| Add automatic fetch on app reopen | 🔴 Planned |
-| Add configurable periodic background fetch with appropriate network and battery constraints | 🔴 Planned |
+| Save and reuse a default clone directory | 🟢 Implemented — validation pending |
+| Add SSH Git connections, including key management and host-key verification | 🟢 Implemented — tested against a loopback server; a clone and push with a key registered at a hosting provider are pending. RSA and ECDSA keys only |
+| Add automatic fetch on app reopen | 🟢 Implemented — validation pending |
+| Add configurable periodic background fetch with appropriate network and battery constraints | 🟢 Implemented — validation pending |
 
 Automatic synchronization means fetching remote information, not silently pulling, merging, or pushing user changes.
 
