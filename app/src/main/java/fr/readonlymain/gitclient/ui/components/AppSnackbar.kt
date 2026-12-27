@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +18,7 @@ import androidx.compose.ui.unit.dp
 /** Errors, which carry a "Copy" action, use the error container roles. */
 @Composable
 fun AppSnackbar(data: SnackbarData) {
-    val isError = data.visuals.actionLabel == "Copy"
+    val isError = data.visuals.actionLabel == stringResource(R.string.copy)
     val scheme = MaterialTheme.colorScheme
 
     Snackbar(

@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
@@ -28,13 +30,10 @@ fun BranchDeletionConfirmDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                "Delete ${
-                    if (branch.isLocal) {
-                        "local"
-                    } else {
-                        "remote"
-                    }
-                } branch (" + branch.name + ")"
+                stringResource(
+                    if (branch.isLocal) R.string.delete_local_branch_title else R.string.delete_remote_branch_title,
+                    branch.name
+                )
             )
         },
         text = {
@@ -48,7 +47,7 @@ fun BranchDeletionConfirmDialog(
                             onCheckedChange = { forceDelete = it }
                         )
                         Text(
-                            text = "Force delete (--force)",
+                            text = stringResource(R.string.force_delete),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -61,7 +60,7 @@ fun BranchDeletionConfirmDialog(
                             onCheckedChange = { deleteRemote = it }
                         )
                         Text(
-                            text = "Also delete remote branch",
+                            text = stringResource(R.string.delete_remote_too),
                             color = if (branch.isRemote) {
                                 MaterialTheme.colorScheme.onSurface
                             } else {
@@ -76,12 +75,12 @@ fun BranchDeletionConfirmDialog(
             TextButton(
                 onClick = { onConfirm(deleteRemote, forceDelete) }
             ) {
-                Text("Delete")
+                Text(stringResource(R.string.delete))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

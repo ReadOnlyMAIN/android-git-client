@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -57,7 +58,7 @@ fun BranchSelectorDialog(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Switch branch",
+                    text = stringResource(R.string.switch_branch),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
@@ -79,11 +80,11 @@ fun BranchSelectorDialog(
                             ) {
                                 Icon(
                                     painterResource(id = R.drawable.ic_filled_add),
-                                    contentDescription = "create new branch"
+                                    contentDescription = null
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    text = "Create new branch",
+                                    text = stringResource(R.string.create_new_branch),
                                     style = MaterialTheme.typography.bodyLarge
                                 )
                             }
@@ -127,7 +128,7 @@ fun BranchSelectorDialog(
                                         ) {
                                             Icon(
                                                 painterResource(id = R.drawable.ic_outlined_computer),
-                                                contentDescription = if (branch.isLocal) "local branch" else null,
+                                                contentDescription = if (branch.isLocal) stringResource(R.string.local_branch) else null,
                                                 tint = if (branch.isLocal) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
@@ -136,7 +137,7 @@ fun BranchSelectorDialog(
                                             )
                                             Icon(
                                                 painterResource(id = R.drawable.ic_outlined_cloud),
-                                                contentDescription = if (branch.isRemote) "remote branch" else null,
+                                                contentDescription = if (branch.isRemote) stringResource(R.string.remote_branch) else null,
                                                 tint = if (branch.isRemote) {
                                                     MaterialTheme.colorScheme.primary
                                                 } else {
@@ -157,7 +158,7 @@ fun BranchSelectorDialog(
                                     Spacer(Modifier.width(8.dp))
                                     Icon(
                                         painterResource(id = R.drawable.ic_outlined_computer),
-                                        contentDescription = if (branch.isLocal) "local branch" else null,
+                                        contentDescription = if (branch.isLocal) stringResource(R.string.local_branch) else null,
                                         tint = if (branch.isLocal) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
@@ -167,7 +168,7 @@ fun BranchSelectorDialog(
                                     Spacer(Modifier.width(8.dp))
                                     Icon(
                                         painterResource(id = R.drawable.ic_outlined_cloud),
-                                        contentDescription = if (branch.isRemote) "remote branch" else null,
+                                        contentDescription = if (branch.isRemote) stringResource(R.string.remote_branch) else null,
                                         tint = if (branch.isRemote) {
                                             MaterialTheme.colorScheme.primary
                                         } else {
@@ -188,7 +189,7 @@ fun BranchSelectorDialog(
                                 ) {
                                     Icon(
                                         painterResource(id = R.drawable.ic_outlined_delete),
-                                        contentDescription = "delete branch",
+                                        contentDescription = stringResource(R.string.delete_branch_named, branch.name),
                                         tint = if (isSelected) {
                                             MaterialTheme.colorScheme.surfaceVariant
                                         } else {
@@ -201,7 +202,7 @@ fun BranchSelectorDialog(
                     }
                 }
                 if (branches.isEmpty()) {
-                    Text("No branch found.", modifier = Modifier.padding(16.dp))
+                    Text(stringResource(R.string.no_branch), modifier = Modifier.padding(16.dp))
                 }
             }
         }

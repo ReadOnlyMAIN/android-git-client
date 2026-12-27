@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.ui.components.repositories.DeleteRepositoryDialog
 import androidx.compose.material3.TextButton
 import android.content.Intent
@@ -163,14 +164,14 @@ fun RepositoriesScreen(
                         )
                     }
                     TextButton(onClick = viewModel::cancelClone) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.cancel))
                     }
                 }
             }
         } else if (repositories.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Text(
-                    text = "Repositories list (empty)",
+                    text = stringResource(R.string.repositories_empty),
                     modifier = Modifier
                         .align(Alignment.Center),
                     style = MaterialTheme.typography.bodyLarge
@@ -200,6 +201,9 @@ fun RepositoriesScreen(
             }
         }
 
+        val expandedState = stringResource(R.string.state_expanded)
+        val collapsedState = stringResource(R.string.state_collapsed)
+        val addMenuLabel = stringResource(R.string.add_repository_menu)
         FloatingActionButtonMenu(
             modifier = Modifier
                 .align(Alignment.BottomEnd),
@@ -211,8 +215,8 @@ fun RepositoriesScreen(
                             .semantics {
                                 traversalIndex = -1f
                                 stateDescription =
-                                    if (fabMenuExpanded) "Expanded" else "Collapsed"
-                                contentDescription = "Add menu"
+                                    if (fabMenuExpanded) expandedState else collapsedState
+                                contentDescription = addMenuLabel
                             }
                             .animateFloatingActionButton(
                                 visible = !viewModel.isCloning && hasManageStoragePermission || fabMenuExpanded,
@@ -243,7 +247,7 @@ fun RepositoriesScreen(
                         contentDescription = null
                     )
                 },
-                text = { Text("Import") }
+                text = { Text(stringResource(R.string.action_import)) }
             )
 
             FloatingActionButtonMenuItem(
@@ -257,7 +261,7 @@ fun RepositoriesScreen(
                         contentDescription = null
                     )
                 },
-                text = { Text("Clone") }
+                text = { Text(stringResource(R.string.action_clone)) }
             )
         }
     }

@@ -72,7 +72,7 @@ fun SettingsScreen(
             .fillMaxSize()
     ) {
         Text(
-            text = "Theme",
+            text = stringResource(R.string.settings_theme),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
@@ -106,9 +106,9 @@ fun SettingsScreen(
                     ) {
                             Text(
                                 text = when (mode) {
-                                    ThemeMode.LIGHT -> "Light"
-                                    ThemeMode.DARK -> "Dark"
-                                    ThemeMode.SYSTEM -> "System"
+                                    ThemeMode.LIGHT -> stringResource(R.string.theme_light)
+                                    ThemeMode.DARK -> stringResource(R.string.theme_dark)
+                                    ThemeMode.SYSTEM -> stringResource(R.string.theme_system)
                                 },
                                 style = MaterialTheme.typography.bodyLarge
                             )
@@ -127,7 +127,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
 
         Text(
-            text = "Privacy",
+            text = stringResource(R.string.settings_privacy),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
@@ -150,14 +150,13 @@ fun SettingsScreen(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 supportingContent = {
                     Text(
-                        "From GitHub and Gravatar, which receives a hash of each email address. " +
-                            "When off, only saved pictures are shown.",
+                        stringResource(R.string.avatars_explanation),
                         style = MaterialTheme.typography.bodySmall
                     )
                 },
                 trailingContent = { Switch(checked = showAvatars, onCheckedChange = null) }
             ) {
-                Text("Download author pictures", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.avatars_download), style = MaterialTheme.typography.bodyLarge)
             }
         }
 
@@ -179,7 +178,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
 
         Text(
-            text = "Git configuration",
+            text = stringResource(R.string.settings_git_configuration),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
@@ -210,7 +209,7 @@ fun SettingsScreen(
                         Text(
                             when {
                                 gitConfig.name.isNotBlank() -> gitConfig.name
-                                else -> "No configuration"
+                                else -> stringResource(R.string.settings_no_configuration)
                             }
                         )
                     }
@@ -220,7 +219,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
 
         Text(
-            text = "Git credentials (HTTP)",
+            text = stringResource(R.string.settings_credentials),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
@@ -267,7 +266,7 @@ fun SettingsScreen(
                     }
                 ) {
                         Text(
-                            "Add Git credential",
+                            stringResource(R.string.settings_add_credential),
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.bodyLarge
                         )

@@ -40,6 +40,7 @@ fun CommitItem(
     onClick: () -> Unit = {}
 ) {
     val clipboard = LocalClipboard.current
+    val hashCopied = stringResource(R.string.hash_copied)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -156,7 +157,7 @@ fun CommitItem(
                     }
                     android.widget.Toast.makeText(
                         context,
-                        "Full hash copied to clipboard.",
+                        hashCopied,
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                 },

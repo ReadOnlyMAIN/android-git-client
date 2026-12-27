@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -30,30 +32,30 @@ class SshViewModel @Inject constructor(private val store: SshStore) : ViewModel(
 
     val keys = kotlinx.coroutines.flow.flow {
         store.keysFlow.collect { saved -> emit(saved.map { SshKeySummary(it.id, it.name, it.host, it.publicKey) }) }
-    }.catch { report("Cannot read saved SSH keys") }
+    }.catch { report(R.string.error_read_ssh_keys) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val hosts = store.hostsFlow.catch { report("Cannot read trusted SSH servers") }
+    val hosts = store.hostsFlow.catch { report(R.string.error_read_ssh_hosts) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun generate(name: String, host: String, onSuccess: () -> Unit) =
-        save("Cannot generate the SSH key", onSuccess) { generateSshKey(name.trim(), host.trim()) }
+        save(R.string.error_generate_ssh_key, onSuccess) { generateSshKey(name.trim(), host.trim()) }
 
     fun import(name: String, host: String, privateKey: String, passphrase: String, onSuccess: () -> Unit) =
-        save("Cannot import the SSH key. Use an RSA or ECDSA private key and its passphrase.", onSuccess) {
+        save(R.string.error_import_ssh_key, onSuccess) {
             importSshKey(name.trim(), host.trim(), privateKey, passphrase)
         }
 
-    fun delete(id: String) = write("Cannot delete the SSH key") { store.deleteKey(id) }
+    fun delete(id: String) = write(R.string.error_delete_ssh_key) { store.deleteKey(id) }
 
-    fun forget(host: HostKey) = write("Cannot forget the SSH server") { store.forgetHost(host) }
+    fun forget(host: HostKey) = write(R.string.error_forget_ssh_host) { store.forgetHost(host) }
 
-    private fun save(failure: String, onSuccess: () -> Unit, create: () -> SshKey) = write(failure) {
+    private fun save(failure: Int, onSuccess: () -> Unit, create: () -> SshKey) = write(failure) {
         store.addKey(withContext(Dispatchers.Default) { create() })
         onSuccess()
     }
 
-    private fun write(failure: String, action: suspend () -> Unit) = viewModelScope.launch {
+    private fun write(failure: Int, action: suspend () -> Unit) = viewModelScope.launch {
         try {
             action()
         } catch (e: CancellationException) {
@@ -64,5 +66,5 @@ class SshViewModel @Inject constructor(private val store: SshStore) : ViewModel(
         }
     }
 
-    private suspend fun report(message: String) = events.send(UiEvent.Error(message))
+    private suspend fun report(message: Int) = events.send(UiEvent.Error(UiText.Res(message)))
 }

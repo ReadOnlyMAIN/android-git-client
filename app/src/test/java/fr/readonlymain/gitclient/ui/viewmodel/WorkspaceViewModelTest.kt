@@ -138,7 +138,7 @@ class WorkspaceViewModelTest {
             // Then
             val event = awaitItem()
             assertThat(event).isInstanceOf(UiEvent.Error::class.java)
-            assertThat((event as UiEvent.Error).message).contains("Network error")
+            assertThat((event as UiEvent.Error).message.toString()).contains("Network error")
         }
     }
 

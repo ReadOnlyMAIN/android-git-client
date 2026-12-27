@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.data.repository.GitFailureKind
 import fr.readonlymain.gitclient.data.repository.GitOperationException
 import java.net.SocketException
@@ -10,18 +12,19 @@ import java.net.UnknownHostException
 private val URL_PREFIX = Regex("""^[a-z]+://\S+: """)
 
 /** What went wrong, in words short enough for a snackbar. */
-internal fun userMessage(error: Throwable): String {
+internal fun userMessage(error: Throwable): UiText {
     val causes = generateSequence(error) { it.cause }.take(10)
     val kind = (error as? GitOperationException)?.kind
     return when {
         causes.any { it.message.orEmpty().contains("no SSH key is saved") } ->
-            error.localizedMessage.orEmpty().substringAfter("auth fail: ")
-        kind == GitFailureKind.AUTHENTICATION -> "Authentication failed. Check your Git credential or SSH key."
+            UiText.Raw(error.localizedMessage.orEmpty().substringAfter("auth fail: "))
+        kind == GitFailureKind.AUTHENTICATION -> UiText.Res(R.string.error_authentication)
         // Whatever wraps them: refused, reset and aborted connections are socket exceptions.
         causes.any {
             it is SocketException || it is SocketTimeoutException || it is UnknownHostException
-        } -> "Network connection failed. Check your connection and try again."
-        else -> error.localizedMessage?.replaceFirst(URL_PREFIX, "") ?: "Unknown error"
+        } -> UiText.Res(R.string.error_network)
+        else -> error.localizedMessage?.let { UiText.Raw(it.replaceFirst(URL_PREFIX, "")) }
+            ?: UiText.Res(R.string.error_unknown)
     }
 }
 

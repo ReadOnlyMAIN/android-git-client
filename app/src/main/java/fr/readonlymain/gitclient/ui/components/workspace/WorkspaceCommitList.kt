@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +63,7 @@ fun WorkspaceCommitLists(
             if (repoName.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Text(
-                        text = "Select a repository to see the history",
+                        text = stringResource(R.string.history_no_repository),
                         modifier = Modifier
                             .align(Alignment.Center),
                         style = MaterialTheme.typography.bodyLarge
@@ -70,7 +73,7 @@ fun WorkspaceCommitLists(
             }
 
             Text(
-                "$repoName ($branchName)",
+                stringResource(R.string.history_title, repoName, branchName),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
@@ -104,7 +107,7 @@ fun WorkspaceCommitLists(
                 if (state.hasMoreHistory) {
                     item(key = "load-more") {
                         TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
-                            Text("Load more commits")
+                            Text(stringResource(R.string.load_more))
                         }
                     }
                 }
@@ -131,27 +134,28 @@ private fun MergeInProgressBanner(conflictCount: Int, onAbort: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = if (conflictCount > 0) "Merge in progress: $conflictCount conflicted file(s)"
-            else "Merge in progress: commit to finish",
+            text = if (conflictCount > 0) {
+                pluralStringResource(R.plurals.merge_conflicts, conflictCount, conflictCount)
+            } else stringResource(R.string.merge_commit_to_finish),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f)
         )
-        TextButton(onClick = { confirming = true }) { Text("Abort") }
+        TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.abort)) }
     }
 
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Abort merge?") },
-            text = { Text("Conflict resolutions and merged changes will be discarded.") },
+            title = { Text(stringResource(R.string.abort_merge_title)) },
+            text = { Text(stringResource(R.string.abort_merge_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false
                     onAbort()
-                }) { Text("Abort merge") }
+                }) { Text(stringResource(R.string.abort_merge)) }
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
 }

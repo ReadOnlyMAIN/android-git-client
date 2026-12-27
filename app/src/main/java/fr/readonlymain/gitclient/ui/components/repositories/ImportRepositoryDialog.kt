@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,7 +30,7 @@ import fr.readonlymain.gitclient.R
  * A dialog component that allows the user to select a local directory to import as a Git repository.
  *
  * It utilizes the system's directory picker to let the user navigate and choose a folder.
- * The "Import" button remains disabled until a valid directory is selected.
+ * The stringResource(R.string.action_import) button remains disabled until a valid directory is selected.
  *
  * @param onConfirm Callback invoked when the user confirms the selection, providing the [Uri] of the chosen directory.
  */
@@ -47,7 +48,7 @@ fun ImportRepositoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Import local repository") },
+        title = { Text(stringResource(R.string.import_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
@@ -59,12 +60,12 @@ fun ImportRepositoryDialog(
                         contentDescription = null
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Directory")
+                    Text(stringResource(R.string.directory))
                 }
 
                 selectedUri?.let {
                     Text(
-                        text = "Selected: ${it.path?.split(":")?.lastOrNull()}",
+                        text = stringResource(R.string.clone_selected_folder, it.path?.split(":")?.lastOrNull().orEmpty()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -76,12 +77,12 @@ fun ImportRepositoryDialog(
                 enabled = (selectedUri != null),
                 onClick = { onConfirm(selectedUri) }
             ) {
-                Text("Import")
+                Text(stringResource(R.string.action_import))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

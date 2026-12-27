@@ -54,7 +54,7 @@ fun GitCredentialDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (edited == null) "Add Git credentials" else stringResource(R.string.credential_edit_title))
+            Text(if (edited == null) stringResource(R.string.credential_add_title) else stringResource(R.string.credential_edit_title))
         },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         text = {
@@ -65,13 +65,13 @@ fun GitCredentialDialog(
                 OutlinedTextField(
                     value = accountName,
                     onValueChange = { accountName = it },
-                    label = { Text("Account name") },
+                    label = { Text(stringResource(R.string.credential_account)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username / Email") },
+                    label = { Text(stringResource(R.string.credential_username)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -86,7 +86,7 @@ fun GitCredentialDialog(
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it },
-                    label = { Text("Personal Access Token (PAT)") },
+                    label = { Text(stringResource(R.string.credential_token)) },
                     supportingText = if (keepsToken) {
                         { Text(stringResource(R.string.credential_keep_token)) }
                     } else null,
@@ -102,10 +102,10 @@ fun GitCredentialDialog(
                 },
                 enabled = accountName.isNotBlank() && username.isNotBlank() && validUrl &&
                     (keepsToken || token.isNotBlank())
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }

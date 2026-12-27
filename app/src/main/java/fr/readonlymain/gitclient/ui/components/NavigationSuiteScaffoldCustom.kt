@@ -2,6 +2,7 @@
 
 package fr.readonlymain.gitclient.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -102,6 +103,8 @@ fun NavigationSuiteScaffoldCustom(
                 text = { Text("Add new") },
             )
         }*/
+    val expandedState = stringResource(R.string.state_expanded)
+    val collapsedState = stringResource(R.string.state_collapsed)
     val menuButton =
         @Composable {
             IconButton(
@@ -109,14 +112,14 @@ fun NavigationSuiteScaffoldCustom(
                     Modifier
                         .padding(start = 24.dp, bottom = 8.dp)
                         .semantics {
-                            stateDescription = if (railExpanded) "Expanded" else "Collapsed"
+                            stateDescription = if (railExpanded) expandedState else collapsedState
                         },
                 onClick = { scope.launch { railState.toggle() } },
             ) {
                 if (railExpanded) {
-                    Icon(painterResource(id = R.drawable.ic_filled_menu_open), "Collapse rail")
+                    Icon(painterResource(id = R.drawable.ic_filled_menu_open), stringResource(R.string.collapse_rail))
                 } else {
-                    Icon(painterResource(id = R.drawable.ic_filled_menu), "Expand rail")
+                    Icon(painterResource(id = R.drawable.ic_filled_menu), stringResource(R.string.expand_rail))
                 }
             }
         }
@@ -147,10 +150,10 @@ fun NavigationSuiteScaffoldCustom(
                                     icon = {
                                         Icon(
                                             painter = painterResource(if (currentRoute == destination.label) destination.selectedIcon else destination.unselectedIcon),
-                                            contentDescription = destination.label
+                                            contentDescription = null
                                         )
                                     },
-                                    label = { Text(destination.label) },
+                                    label = { Text(stringResource(destination.title)) },
                                     selected = currentRoute == destination.label,
                                     onClick = {
                                         onChangeRoute(destination.label)
@@ -170,10 +173,10 @@ fun NavigationSuiteScaffoldCustom(
                                 icon = {
                                     Icon(
                                         painter = painterResource(if (currentRoute == destination.label) destination.selectedIcon else destination.unselectedIcon),
-                                        contentDescription = destination.label
+                                        contentDescription = null
                                     )
                                 },
-                                label = { Text(destination.label) },
+                                label = { Text(stringResource(destination.title)) },
                                 selected = currentRoute == destination.label,
                                 onClick = {
                                     onChangeRoute(destination.label)

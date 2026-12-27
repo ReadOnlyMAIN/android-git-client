@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.data.model.SyncSettings
 import fr.readonlymain.gitclient.data.preferences.SyncPreferences
 import fr.readonlymain.gitclient.data.model.DEFAULT_PROVIDER_URL
@@ -77,28 +79,28 @@ class SettingsViewModel @Inject constructor(
         observers.forEach { it.cancel() }
         observers.clear()
         state.update { it.copy(credentialsReadable = false) }
-        observe(credentialsPreferences.credentialsFlow, "Cannot read saved credentials", {
+        observe(credentialsPreferences.credentialsFlow, R.string.error_read_saved_credentials, {
             state.update { it.copy(credentialsReadable = false) }
         }) { credentials ->
             state.update { it.copy(credentialsReadable = true, credentials = credentials.map { item ->
                 CredentialSummary(item.id, item.accountName, item.username, item.providerUrl)
             }) }
         }
-        observe(gitConfigPreferences.gitConfigurationFlow, "Cannot read Git configuration") { config ->
+        observe(gitConfigPreferences.gitConfigurationFlow, R.string.error_read_git_configuration) { config ->
             state.update { it.copy(gitConfig = config) }
         }
-        observe(syncPreferences.syncSettingsFlow, "Cannot read synchronization settings") { sync ->
+        observe(syncPreferences.syncSettingsFlow, R.string.error_read_synchronization_settings) { sync ->
             state.update { it.copy(sync = sync) }
         }
-        observe(themePreferences.getTheme(), "Cannot read theme preferences") { theme ->
+        observe(themePreferences.getTheme(), R.string.error_read_theme_preferences) { theme ->
             state.update { it.copy(theme = theme) }
         }
-        observe(themePreferences.getShowAvatars(), "Cannot read avatar preference") { show ->
+        observe(themePreferences.getShowAvatars(), R.string.error_read_avatar_preference) { show ->
             state.update { it.copy(showAvatars = show) }
         }
     }
 
-    private fun <T> observe(flow: Flow<T>, failure: String, onFailure: () -> Unit = {}, accept: (T) -> Unit) {
+    private fun <T> observe(flow: Flow<T>, failure: Int, onFailure: () -> Unit = {}, accept: (T) -> Unit) {
         observers += viewModelScope.launch {
             try {
                 flow.collect { accept(it) }
@@ -107,19 +109,19 @@ class SettingsViewModel @Inject constructor(
             } catch (_: Exception) {
                 onFailure()
                 // Exception payloads can contain sensitive data; never expose them here.
-                events.send(UiEvent.Error(failure))
+                events.send(UiEvent.Error(UiText.Res(failure)))
             }
         }
     }
 
     fun setSyncSettings(settings: SyncSettings) =
-        write("Cannot save synchronization settings") { syncPreferences.setSyncSettings(settings) }
+        write(R.string.error_save_synchronization_settings) { syncPreferences.setSyncSettings(settings) }
 
     fun addCredential(name: String, username: String, token: String, onSuccess: () -> Unit = {}) =
         saveCredential(CredentialDraft(null, name, username, token, DEFAULT_PROVIDER_URL), onSuccess)
 
     fun saveCredential(draft: CredentialDraft, onSuccess: () -> Unit = {}) =
-        write("Cannot save Git credential", onSuccess) {
+        write(R.string.error_save_git_credential, onSuccess) {
             check(state.value.credentialsReadable)
             val provider = draft.providerUrl.trim()
             require(draft.accountName.isNotBlank() && draft.username.isNotBlank() && isValidProviderUrl(provider))
@@ -144,23 +146,23 @@ class SettingsViewModel @Inject constructor(
             }
         }
 
-    fun deleteCredential(id: String) = write("Cannot delete Git credential") {
+    fun deleteCredential(id: String) = write(R.string.error_delete_git_credential) {
         check(state.value.credentialsReadable)
         credentialsPreferences.deleteCredential(id)
     }
 
     fun setGitConfig(name: String, email: String, onSuccess: () -> Unit = {}) =
-        write("Cannot save Git configuration", onSuccess) {
+        write(R.string.error_save_git_configuration, onSuccess) {
             require(name.isNotBlank() && email.isNotBlank())
             gitConfigPreferences.setGitConfig(state.value.gitConfig.copy(name = name, email = email))
         }
 
-    fun setTheme(theme: ThemeMode) = write("Cannot save theme preference") { themePreferences.setTheme(theme) }
+    fun setTheme(theme: ThemeMode) = write(R.string.error_save_theme_preference) { themePreferences.setTheme(theme) }
 
     fun setShowAvatars(show: Boolean) =
-        write("Cannot save avatar preference") { themePreferences.setShowAvatars(show) }
+        write(R.string.error_save_avatar_preference) { themePreferences.setShowAvatars(show) }
 
-    private fun write(failure: String, onSuccess: () -> Unit = {}, action: suspend () -> Unit): Job =
+    private fun write(failure: Int, onSuccess: () -> Unit = {}, action: suspend () -> Unit): Job =
         viewModelScope.launch {
             writes.withLock {
                 state.update { it.copy(isSaving = true) }
@@ -170,7 +172,7 @@ class SettingsViewModel @Inject constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    events.send(UiEvent.Error(failure))
+                    events.send(UiEvent.Error(UiText.Res(failure)))
                 } finally {
                     state.update { it.copy(isSaving = false) }
                 }

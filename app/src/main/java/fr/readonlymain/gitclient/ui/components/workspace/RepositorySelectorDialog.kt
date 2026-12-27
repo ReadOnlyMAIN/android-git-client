@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.res.stringResource
 import android.os.Environment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.basicMarquee
@@ -49,7 +50,7 @@ fun RepositorySelectorDialog(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Switch repository",
+                    text = stringResource(R.string.switch_repository),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
@@ -101,7 +102,7 @@ fun RepositorySelectorDialog(
                     }
                 }
                 if (repositories.isEmpty()) {
-                    Text("No repositories found.", modifier = Modifier.padding(16.dp))
+                    Text(stringResource(R.string.no_repository), modifier = Modifier.padding(16.dp))
                 }
             }
         }
