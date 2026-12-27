@@ -63,6 +63,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
     private companion object {
         const val NO_REMOTE_URL = "Unknown distant URL."
         const val CLOCK_SKEW_SECONDS = 86_400
+        val ABANDONED_PACK = Regex("incoming_.*\\.(pack|idx)")
     }
 
     override suspend fun getCurrentBranch(repoPath: String): Result<String> =
@@ -510,6 +511,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Git.open(File(repoPath)).use { git ->
+                removeAbandonedPacks(git.repository)
                 val remote = remoteName(git.repository, push)
                 val url = remoteUrl(git.repository, remote, push)
                 network.awaitAccess(url)
@@ -522,6 +524,16 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
             e.preserveCancellation()
             Result.failure(classifyGitFailure(e))
         }
+    }
+
+    /**
+     * JGit deletes its incoming pack when a transfer fails, but not when the process is killed.
+     * The caller holds the repository lock, so no transfer of this app is writing one.
+     */
+    private fun removeAbandonedPacks(repo: Repository) {
+        File(repo.directory, "objects")
+            .listFiles { file -> file.isFile && ABANDONED_PACK.matches(file.name) }
+            ?.forEach { it.delete() }
     }
     //endregion
 
