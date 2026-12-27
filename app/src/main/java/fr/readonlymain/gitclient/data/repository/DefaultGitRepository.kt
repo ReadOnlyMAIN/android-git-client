@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.ResetMode
+import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -705,6 +707,22 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
     override suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails =
         withContext(Dispatchers.IO) {
             Git.open(File(repoPath)).use { git -> git.readCommitDetails(hash) }
+        }
+
+    override suspend fun getResetPreview(repoPath: String, hash: String): ResetPreview =
+        withContext(Dispatchers.IO) {
+            Git.open(File(repoPath)).use { git -> git.readResetPreview(hash) }
+        }
+
+    override suspend fun reset(repoPath: String, preview: ResetPreview, mode: ResetMode): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                Git.open(File(repoPath)).use { git -> git.applyReset(preview, mode) }
+                Result.success(Unit)
+            } catch (e: Exception) {
+                e.preserveCancellation()
+                Result.failure(e)
+            }
         }
 
     override suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource): FileDiff =

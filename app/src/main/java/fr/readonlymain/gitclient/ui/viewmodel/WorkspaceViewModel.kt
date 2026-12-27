@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.ResetMode
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -170,6 +171,28 @@ class WorkspaceViewModel @Inject constructor(
     fun onCloseCommit() {
         commitViewJob?.cancel()
         state.value = state.value.copy(commitView = null)
+    }
+
+    fun onRequestReset(hash: String) {
+        action { path, generation ->
+            val preview = gitRepository.getResetPreview(path, hash)
+            if (current(path, generation)) state.value = state.value.copy(resetRequest = preview)
+        }
+    }
+
+    fun onDismissReset() {
+        state.value = state.value.copy(resetRequest = null)
+    }
+
+    fun onConfirmReset(mode: ResetMode) {
+        val preview = state.value.resetRequest ?: return
+        onDismissReset()
+        onCloseCommit()
+        action { path, generation ->
+            val result = gitRepository.reset(path, preview, mode)
+            refreshAfterOperation(result) { refresh(path, generation) }
+            events.send(UiEvent.Success("Branch ${preview.branch} reset to ${preview.targetHash.take(7)}"))
+        }
     }
 
     fun onShowDiff(filePath: String, source: DiffSource) {

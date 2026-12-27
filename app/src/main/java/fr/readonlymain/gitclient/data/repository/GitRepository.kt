@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.ResetMode
+import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileDiff
@@ -126,6 +128,11 @@ interface GitRepository {
     suspend fun getRepoStatus(repoPath: String): RepositoryStatus
 
     suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails
+
+    suspend fun getResetPreview(repoPath: String, hash: String): ResetPreview
+
+    /** Fails if the repository no longer matches [preview]. */
+    suspend fun reset(repoPath: String, preview: ResetPreview, mode: ResetMode): Result<Unit>
 
     suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource): FileDiff
 
