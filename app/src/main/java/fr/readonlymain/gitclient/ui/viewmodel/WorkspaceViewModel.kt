@@ -390,7 +390,7 @@ class WorkspaceViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            events.send(UiEvent.Error("Error: ${e.localizedMessage ?: "Unknown error"}"))
+            events.send(UiEvent.Error("Error: ${userMessage(e)}", errorDetail(e)))
         }
     }
 

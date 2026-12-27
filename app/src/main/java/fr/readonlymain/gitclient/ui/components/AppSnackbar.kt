@@ -36,6 +36,6 @@ fun AppSnackbar(data: SnackbarData) {
             }
         }
     ) {
-        Text(text = data.visuals.message, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text = data.visuals.message, maxLines = 6, overflow = TextOverflow.Ellipsis)
     }
 }

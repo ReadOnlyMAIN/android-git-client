@@ -25,6 +25,21 @@ class DefaultGitRepositoryIntegrationTest {
         assertThat(destination.listFiles()).isEmpty()
     }
 
+    @Test fun `next transfer removes the packs abandoned by a killed process`() = runTest {
+        val fixture = GitTestFixture(temporary.root)
+        val (remote) = fixture.remoteWithSeed()
+        val clone = fixture.clone(remote, "killed")
+        val objects = File(clone, ".git/objects")
+        val abandoned = listOf("incoming_123.pack", "incoming_123.idx").map { File(objects, it) }
+        abandoned.forEach { it.writeText("partial") }
+        val unrelated = File(objects, "pack/incoming.keep").apply { writeText("kept") }
+
+        repository.fetch(clone.path, emptyList()).getOrThrow()
+
+        assertThat(abandoned.filter { it.exists() }).isEmpty()
+        assertThat(unrelated.exists()).isTrue()
+    }
+
     @Test fun `history distinguishes an empty repository from an unavailable repository`() = runTest {
         val empty = temporary.newFolder("empty")
         Git.init().setDirectory(empty).call().close()

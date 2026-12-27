@@ -107,7 +107,7 @@ class RepositoriesViewModel @Inject constructor(
                 clone.await().onSuccess {
                     _uiEvent.send(UiEvent.Success("Successfully cloned repository."))
                 }.onFailure { error ->
-                    _uiEvent.send(UiEvent.Error("Error: Can't clone repository (${error.localizedMessage})"))
+                    _uiEvent.send(UiEvent.Error("Error: Can't clone repository. ${userMessage(error)}", errorDetail(error)))
                 }
             } finally {
                 isCloning = false

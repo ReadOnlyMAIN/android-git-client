@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass
@@ -37,6 +38,9 @@ import fr.readonlymain.gitclient.ui.theme.ThemeMode
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.readonlymain.gitclient.ui.viewmodel.SettingsViewModel
+
+/** Height of the floating toolbar and its margin. */
+private val ToolbarClearance = 80.dp
 
 /**
  * The main entry point of the GitClient application.
@@ -91,10 +95,17 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     ) {
+                        // The compact workspace toolbar floats where snackbars appear by default.
+                        val snackbarOffset =
+                            if (isCompact && currentRoute == AppDestinations.WORKSPACE.label) ToolbarClearance
+                            else 0.dp
                         Scaffold(
                             containerColor = Color.Transparent,
                             snackbarHost = {
-                                SnackbarHost(hostState = snackbarHostState) { data -> AppSnackbar(data) }
+                                SnackbarHost(
+                                    hostState = snackbarHostState,
+                                    modifier = Modifier.padding(bottom = snackbarOffset)
+                                ) { data -> AppSnackbar(data) }
                             }
                         ) { padding ->
                             val screenPadding =

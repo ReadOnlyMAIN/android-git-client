@@ -45,7 +45,7 @@ fun ObserveUiEvents(
 
             if (result == SnackbarResult.ActionPerformed && event is UiEvent.Error) {
                 clipboard.setClipEntry(
-                    ClipEntry(ClipData.newPlainText("error_log", event.message))
+                    ClipEntry(ClipData.newPlainText("error_log", event.detail))
                 )
             }
         }
