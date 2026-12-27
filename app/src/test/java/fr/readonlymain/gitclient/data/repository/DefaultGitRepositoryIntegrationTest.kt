@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
 import com.google.common.truth.Truth.assertThat
+import fr.readonlymain.gitclient.data.model.FileChange
 import kotlinx.coroutines.test.runTest
 import org.eclipse.jgit.api.Git
 import org.junit.Rule
@@ -38,6 +39,22 @@ class DefaultGitRepositoryIntegrationTest {
 
         assertThat(abandoned.filter { it.exists() }).isEmpty()
         assertThat(unrelated.exists()).isTrue()
+    }
+
+    @Test fun `status names what happened to each file on both sides of the index`() = runTest {
+        val directory = GitTestFixture(temporary.root).repository()
+        File(directory, "kept.txt").writeText("kept")
+        Git.open(directory).use { git -> git.add().addFilepattern("kept.txt").call() }
+        File(directory, "kept.txt").writeText("edited after staging")
+        File(directory, "file.txt").delete()
+        File(directory, "new.txt").writeText("new")
+
+        val status = repository.getRepoStatus(directory.path)
+
+        assertThat(status.stagedChanges).containsExactly("kept.txt", FileChange.ADDED)
+        assertThat(status.unstagedChanges).containsExactly(
+            "kept.txt", FileChange.MODIFIED, "file.txt", FileChange.DELETED, "new.txt", FileChange.ADDED
+        )
     }
 
     @Test fun `history distinguishes an empty repository from an unavailable repository`() = runTest {

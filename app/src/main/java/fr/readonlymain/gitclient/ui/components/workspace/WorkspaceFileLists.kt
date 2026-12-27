@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.FileChange
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
 
 @Composable
@@ -124,11 +125,11 @@ fun WorkspaceFileLists(
                                 val isConflict = filePath in conflicts
 
                                 FileSelectionRow(
-                                    label = if (isConflict) "Conflict: $filePath" else filePath,
+                                    label = filePath,
                                     selected = isSelected,
                                     onToggle = { onToggleUnstaged(filePath) },
-                                    textColor = if (isConflict) MaterialTheme.colorScheme.error
-                                    else MaterialTheme.colorScheme.onSurface
+                                    change = if (isConflict) FileChange.CONFLICTED
+                                    else state.status.unstagedChanges[filePath]
                                 )
                             }
                         }
@@ -194,7 +195,10 @@ fun WorkspaceFileLists(
                             items(staged, key = { it }) { filePath ->
                                 val isSelected = selectedFiles.contains(filePath)
 
-                                FileSelectionRow(filePath, isSelected, onToggle = { onToggleStaged(filePath) })
+                                FileSelectionRow(
+                                    filePath, isSelected, onToggle = { onToggleStaged(filePath) },
+                                    change = state.status.stagedChanges[filePath]
+                                )
                             }
                         }
                     }

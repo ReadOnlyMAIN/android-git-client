@@ -14,8 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.FileChange
 
 /** A selectable file: the whole row is one checkbox with a 48 dp minimum touch target. */
 @Composable
@@ -23,7 +26,7 @@ internal fun FileSelectionRow(
     label: String,
     selected: Boolean,
     onToggle: () -> Unit,
-    textColor: Color = MaterialTheme.colorScheme.onSurface
+    change: FileChange? = null
 ) {
     Row(
         modifier = Modifier
@@ -36,10 +39,36 @@ internal fun FileSelectionRow(
         horizontalArrangement = spacedBy(12.dp)
     ) {
         Checkbox(checked = selected, onCheckedChange = null)
+        val textColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurface
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else textColor
+            color = textColor,
+            modifier = Modifier.weight(1f)
         )
+        if (change != null) {
+            // Named in text, so that colour is never the only cue.
+            Text(
+                text = stringResource(change.label),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) textColor else change.color()
+            )
+        }
     }
+}
+
+private val FileChange.label: Int
+    get() = when (this) {
+        FileChange.ADDED -> R.string.file_added
+        FileChange.MODIFIED -> R.string.file_modified
+        FileChange.DELETED -> R.string.file_deleted
+        FileChange.CONFLICTED -> R.string.file_conflicted
+    }
+
+@Composable
+private fun FileChange.color(): Color = when (this) {
+    FileChange.ADDED -> MaterialTheme.colorScheme.primary
+    FileChange.MODIFIED -> MaterialTheme.colorScheme.tertiary
+    FileChange.DELETED, FileChange.CONFLICTED -> MaterialTheme.colorScheme.error
 }
