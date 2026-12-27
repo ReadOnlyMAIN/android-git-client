@@ -31,4 +31,8 @@
         <item quantity="one">Discard unstaged changes in %d selected file.</item>
         <item quantity="other">Discard unstaged changes in %d selected files.</item>
     </plurals>
+    <string name="file_added">Added</string>
+    <string name="file_modified">Modified</string>
+    <string name="file_deleted">Deleted</string>
+    <string name="file_conflicted">Conflicted</string>
 </resources>

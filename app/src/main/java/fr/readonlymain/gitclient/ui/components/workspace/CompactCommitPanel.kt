@@ -87,7 +87,10 @@ fun CompactCommitPanel(
                         LazyColumn {
                             items(staged, key = { it }) { filePath ->
                                 val isSelected = filePath in state.selectedStaged
-                                FileSelectionRow(filePath, isSelected, onToggle = { onToggleStaged(filePath) })
+                                FileSelectionRow(
+                                    filePath, isSelected, onToggle = { onToggleStaged(filePath) },
+                                    change = state.status.stagedChanges[filePath]
+                                )
                             }
                         }
                     }

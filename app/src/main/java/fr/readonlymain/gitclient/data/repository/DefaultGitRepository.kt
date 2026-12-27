@@ -4,6 +4,7 @@ import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.CommitStatus
+import fr.readonlymain.gitclient.data.model.FileChange
 import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.GitCredential
 import fr.readonlymain.gitclient.data.model.Repository as SavedRepository
@@ -672,6 +673,18 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
             Git.open(File(repoPath)).use { git -> statusOf(git) }
         }
 
+    private fun changes(
+        added: Set<String>,
+        modified: Set<String>,
+        deleted: Set<String>,
+        conflicts: Set<String>
+    ): Map<String, FileChange> = buildMap {
+        added.forEach { put(it, FileChange.ADDED) }
+        modified.forEach { put(it, FileChange.MODIFIED) }
+        deleted.forEach { put(it, FileChange.DELETED) }
+        conflicts.forEach { remove(it) }
+    }
+
     private fun statusOf(git: Git): RepositoryStatus {
         val status = git.status().call()
         val conflicts = status.conflicting
@@ -679,7 +692,9 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
             unstaged = status.modified + status.untracked + status.missing - conflicts,
             staged = status.added + status.changed + status.removed - conflicts,
             conflicts = conflicts,
-            operationInProgress = git.repository.repositoryState != RepositoryState.SAFE
+            operationInProgress = git.repository.repositoryState != RepositoryState.SAFE,
+            unstagedChanges = changes(status.untracked, status.modified, status.missing, conflicts),
+            stagedChanges = changes(status.added, status.changed, status.removed, conflicts)
         )
     }
 
