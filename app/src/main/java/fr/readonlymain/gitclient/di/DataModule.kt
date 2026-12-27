@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.di
 
+import fr.readonlymain.gitclient.data.preferences.DataStoreSyncPreferences
+import fr.readonlymain.gitclient.data.preferences.SyncPreferences
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -33,4 +35,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindThemePreferences(impl: DataStoreThemePreferences): ThemePreferences
+
+    @Binds
+    @Singleton
+    abstract fun bindSyncPreferences(impl: DataStoreSyncPreferences): SyncPreferences
 }

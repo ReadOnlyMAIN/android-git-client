@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.navigation
 
+import fr.readonlymain.gitclient.data.preferences.FakeSyncPreferences
 import fr.readonlymain.gitclient.transfer.TransferManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
@@ -46,7 +47,7 @@ class AppNavHostTest {
         repositoriesViewModel = RepositoriesViewModel(
             fakeRepo, fakePrefs, fakeCredentials, TransferManager()
         )
-        settingsViewModel = SettingsViewModel(fakeCredentials, fakeConfig, FakeThemePreferences())
+        settingsViewModel = SettingsViewModel(fakeCredentials, fakeConfig, FakeThemePreferences(), FakeSyncPreferences())
     }
 
     @Test

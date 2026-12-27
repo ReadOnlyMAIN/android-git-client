@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient
 
+import fr.readonlymain.gitclient.sync.AutoFetch
+import fr.readonlymain.gitclient.ui.screen.LocalFetchedRepositories
 import fr.readonlymain.gitclient.ui.components.AppSnackbar
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import android.os.Bundle
@@ -56,6 +58,12 @@ private val ToolbarClearance = 80.dp
 class MainActivity : ComponentActivity() {
     @Inject lateinit var transfers: TransferManager
     @Inject lateinit var localNetwork: AndroidLocalNetworkGate
+    @Inject lateinit var autoFetch: AutoFetch
+
+    override fun onStart() {
+        super.onStart()
+        autoFetch.onAppOpened()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,7 +85,10 @@ class MainActivity : ComponentActivity() {
                     WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND
                 )
 
-            CompositionLocalProvider(LocalDownloadAvatars provides (settings.showAvatars == true)) {
+            CompositionLocalProvider(
+                LocalDownloadAvatars provides (settings.showAvatars == true),
+                LocalFetchedRepositories provides autoFetch.fetchedRepositories
+            ) {
                 GitClientTheme(themeMode = themeMode) {
 
                     val backStackEntry by navController.currentBackStackEntryAsState()

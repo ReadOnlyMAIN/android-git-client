@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.data.preferences.FakeSyncPreferences
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -28,7 +29,7 @@ class SettingsScreenTest {
     private fun content(preferences: CredentialsPreferences = FakeCredentialsPreferences()): SettingsViewModel {
         lateinit var viewModel: SettingsViewModel
         compose.runOnUiThread {
-            viewModel = SettingsViewModel(preferences, FakeGitConfigPreferences(), FakeThemePreferences())
+            viewModel = SettingsViewModel(preferences, FakeGitConfigPreferences(), FakeThemePreferences(), FakeSyncPreferences())
         }
         compose.setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
