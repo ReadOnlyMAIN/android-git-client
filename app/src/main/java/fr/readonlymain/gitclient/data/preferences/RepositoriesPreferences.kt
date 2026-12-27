@@ -7,6 +7,8 @@ interface RepositoriesPreferences {
     val repositoriesFlow: Flow<List<Repository>>
     val selectedRepoFlow: Flow<String?>
     val selectedBranchFlow: Flow<String?>
+    /** Parent folder proposed for new clones. */
+    val cloneDirectoryFlow: Flow<String?>
 
     suspend fun addRepository(repository: Repository)
     suspend fun updateRepository(repository: Repository)
@@ -15,4 +17,5 @@ interface RepositoriesPreferences {
     suspend fun saveSelectedBranch(branchName: String)
     suspend fun resetSelectedRepo()
     suspend fun resetSelectedBranch()
+    suspend fun saveCloneDirectory(path: String?)
 }

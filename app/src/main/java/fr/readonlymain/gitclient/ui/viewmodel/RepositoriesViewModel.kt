@@ -58,6 +58,12 @@ class RepositoriesViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val cloneDirectory: StateFlow<String?> =
+        repositoriesPreferences.cloneDirectoryFlow.catch { error ->
+            if (error is CancellationException) throw error
+            _uiEvent.send(UiEvent.Error("Cannot read the default clone folder"))
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     var isCloning by mutableStateOf(false)
         private set
 
@@ -88,8 +94,13 @@ class RepositoriesViewModel @Inject constructor(
      * Initiates the cloning process of a Git repository from a remote URL.
      * The clone keeps running if this screen or the app goes to the background.
      */
-    fun startClone(url: String, localPath: String) {
+    fun startClone(url: String, localPath: String, useAsDefault: Boolean = false) {
         if (isCloning) return
+        launchOperation {
+            if (useAsDefault) repositoriesPreferences.saveCloneDirectory(localPath)
+            // Unticking the box on the default folder forgets it.
+            else if (localPath == cloneDirectory.value) repositoriesPreferences.saveCloneDirectory(null)
+        }
         isCloning = true
         progress = 0f
         progressTask = ""

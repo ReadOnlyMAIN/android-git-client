@@ -17,6 +17,13 @@ class FakeRepositoriesPreferences : RepositoriesPreferences {
     private val _selectedBranch = MutableStateFlow<String?>(null)
     override val selectedBranchFlow: Flow<String?> = _selectedBranch.asStateFlow()
 
+    private val _cloneDirectory = MutableStateFlow<String?>(null)
+    override val cloneDirectoryFlow: Flow<String?> = _cloneDirectory.asStateFlow()
+
+    override suspend fun saveCloneDirectory(path: String?) {
+        _cloneDirectory.value = path
+    }
+
     override suspend fun addRepository(repository: Repository) {
         _repositories.update {
             requireUniqueRepository(it, repository)

@@ -262,19 +262,20 @@ fun RepositoriesScreen(
         }
     }
 
+    val defaultDirectory by viewModel.cloneDirectory.collectAsStateWithLifecycle()
     when (activeDialog) {
         is RepositoryDialogState.Clone -> {
             CloneRepositoryDialog(
                 onDismiss = { activeDialog = RepositoryDialogState.None },
-                onConfirm = { typedUrl, selectedUri ->
+                repositories = viewModel.repositories.collectAsStateWithLifecycle().value,
+                defaultDirectory = defaultDirectory,
+                onConfirm = { typedUrl, selectedUri, useAsDefault ->
                     activeDialog = RepositoryDialogState.None
-                    if (selectedUri != null) {
-                        val path = resolveUriToPath(selectedUri)
-                        if (path != null) {
-                            viewModel.startClone(typedUrl, path)
-                        } else {
-                            viewModel.unsupportedDirectory()
-                        }
+                    val path = if (selectedUri != null) resolveUriToPath(selectedUri) else defaultDirectory
+                    if (path != null) {
+                        viewModel.startClone(typedUrl, path, useAsDefault)
+                    } else {
+                        viewModel.unsupportedDirectory()
                     }
                 }
             )
