@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -30,19 +32,19 @@ fun ManageStoragePermissionWarning(
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                "Permission is required",
+                stringResource(R.string.permission_required),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onErrorContainer
             )
             Text(
-                "The app needs access to all files in order to clone repositories anywhere you need on your device.",
+                stringResource(R.string.permission_explanation),
                 style = MaterialTheme.typography.bodyMedium
             )
             Button(
                 onClick = { onAskPermission() },
                 modifier = Modifier.padding(top = 8.dp)
             ) {
-                Text("Allow permission")
+                Text(stringResource(R.string.permission_allow))
             }
         }
     }

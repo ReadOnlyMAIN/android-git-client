@@ -91,12 +91,14 @@ fun CommitAction(
                             contentDescription = null,
                         )
                         Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(size)))
-                        Text("New Commit", style = ButtonDefaults.textStyleFor(size))
+                        Text(stringResource(R.string.new_commit), style = ButtonDefaults.textStyleFor(size))
                     }
                 },
                 trailingButton = {
                     Box {
-                        val description = "More commit options"
+                        val expandedState = stringResource(R.string.state_expanded)
+                        val collapsedState = stringResource(R.string.state_collapsed)
+                        val description = stringResource(R.string.more_commit_options)
                         // Icon-only trailing button should have a tooltip for a11y.
                         TooltipBox(
                             positionProvider =
@@ -126,7 +128,7 @@ fun CommitAction(
                                         .heightIn(size)
                                         .semantics {
                                             stateDescription =
-                                                if (checked) "Expanded" else "Collapsed"
+                                                if (checked) expandedState else collapsedState
                                             contentDescription = description
                                         },
                                 shapes = SplitButtonDefaults.trailingButtonShapesFor(size),
@@ -161,7 +163,7 @@ fun CommitAction(
                                 shapes = MenuDefaults.groupShape(0, 1),
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Changes") },
+                                    text = { Text(stringResource(R.string.changes)) },
                                     onClick = {
                                         onManageFiles()
                                         checked = false
@@ -195,7 +197,7 @@ fun CommitAction(
                 modifier = Modifier
                     .weight(1f),
                 state = commitMessageState,
-                label = { Text("Commit message") },
+                label = { Text(stringResource(R.string.commit_message)) },
             )
             Button(
                 onClick = {
@@ -209,7 +211,7 @@ fun CommitAction(
                 }
             ) {
                 Text(
-                    "Commit",
+                    stringResource(R.string.commit),
                     style = MaterialTheme.typography.titleMedium
                 )
             }

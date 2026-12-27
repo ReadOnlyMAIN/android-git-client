@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.transfer.TransferManager
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -52,7 +54,7 @@ class RepositoriesViewModelTest {
             // Then
             val event = awaitItem()
             assertThat(event).isInstanceOf(UiEvent.Success::class.java)
-            assertThat((event as UiEvent.Success).message).contains("Successfully cloned")
+            assertThat((event as UiEvent.Success).message).isEqualTo(UiText.Res(R.string.cloned))
             
             fakeRepoPrefs.repositoriesFlow.test {
                 val repos = awaitItem()
@@ -78,7 +80,7 @@ class RepositoriesViewModelTest {
             // Then
             val event = awaitItem()
             assertThat(event).isInstanceOf(UiEvent.Error::class.java)
-            assertThat((event as UiEvent.Error).message).contains("Clone failed")
+            assertThat((event as UiEvent.Error).message.toString()).contains("Clone failed")
         }
     }
 
@@ -95,7 +97,7 @@ class RepositoriesViewModelTest {
             // Then
             val event = awaitItem()
             assertThat(event).isInstanceOf(UiEvent.Success::class.java)
-            assertThat((event as UiEvent.Success).message).contains("Successfully imported")
+            assertThat((event as UiEvent.Success).message).isEqualTo(UiText.Res(R.string.imported))
 
             fakeRepoPrefs.repositoriesFlow.test {
                 val repos = awaitItem()

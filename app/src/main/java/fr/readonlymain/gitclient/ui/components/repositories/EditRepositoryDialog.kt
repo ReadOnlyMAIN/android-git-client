@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
@@ -32,20 +34,20 @@ fun EditRepositoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Repository") },
+        title = { Text(stringResource(R.string.edit_repository)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = repoName,
                     onValueChange = { repoName = it },
-                    label = { Text("Repository Name") },
+                    label = { Text(stringResource(R.string.repository_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = repoUrl,
                     onValueChange = { repoUrl = it },
-                    label = { Text("Remote URL") },
+                    label = { Text(stringResource(R.string.remote_url)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -57,12 +59,12 @@ fun EditRepositoryDialog(
                     onConfirm(repository.copy(remoteUrl = repoUrl, name = repoName))
                 }
             ) {
-                Text("Save")
+                Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,13 +43,13 @@ fun BranchCreationConfirmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create local branch") },
+        title = { Text(stringResource(R.string.create_branch_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = branchName,
                     onValueChange = { branchName = it },
-                    label = { Text("Branch name") },
+                    label = { Text(stringResource(R.string.branch_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -61,7 +63,7 @@ fun BranchCreationConfirmDialog(
                             value = currentSource.name,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Source branch") },
+                            label = { Text(stringResource(R.string.source_branch)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                             modifier = Modifier
@@ -95,7 +97,7 @@ fun BranchCreationConfirmDialog(
                         onCheckedChange = { overwriteExisting = it }
                     )
                     Text(
-                        text = "Overwrite existing branch (-f)",
+                        text = stringResource(R.string.overwrite_branch),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -108,12 +110,12 @@ fun BranchCreationConfirmDialog(
                 },
                 enabled = branchName.isNotBlank() && sourceBranch != null
             ) {
-                Text("Create")
+                Text(stringResource(R.string.create))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

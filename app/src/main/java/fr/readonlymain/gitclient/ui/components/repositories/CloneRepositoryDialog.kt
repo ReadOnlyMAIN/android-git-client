@@ -64,7 +64,7 @@ fun CloneRepositoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Clone new repository") },
+        title = { Text(stringResource(R.string.clone_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -84,7 +84,7 @@ fun CloneRepositoryDialog(
                         contentDescription = null
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Directory")
+                    Text(stringResource(R.string.directory))
                 }
 
                 val folder = selectedUri?.path?.split(":")?.lastOrNull() ?: defaultDirectory
@@ -121,12 +121,12 @@ fun CloneRepositoryDialog(
                 enabled = repoUrl.isNotBlank() && (selectedUri != null || defaultDirectory != null),
                 onClick = { onConfirm(repoUrl, selectedUri, useAsDefault) }
             ) {
-                Text(if (existing == null) "Clone" else stringResource(R.string.clone_anyway))
+                Text(if (existing == null) stringResource(R.string.action_clone) else stringResource(R.string.clone_anyway))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

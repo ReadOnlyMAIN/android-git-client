@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,20 +32,20 @@ fun GitConfigDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set Git configuration") },
+        title = { Text(stringResource(R.string.config_title)) },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Name") },
+                    label = { Text(stringResource(R.string.config_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Email") },
+                    label = { Text(stringResource(R.string.config_email)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -52,10 +54,10 @@ fun GitConfigDialog(
             Button(
                 onClick = { onConfirm(name, email) },
                 enabled = name.isNotBlank() && email.isNotBlank()
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }

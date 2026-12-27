@@ -2,7 +2,6 @@ package fr.readonlymain.gitclient.ui
 
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import fr.readonlymain.gitclient.MainActivity
@@ -14,7 +13,7 @@ class ApplicationLifecycleTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun settings_destination_and_persisted_theme_survive_activity_recreation() {
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithText("Dark").performClick()
         compose.onNodeWithText("Dark").assertIsSelected()
         compose.activityRule.scenario.recreate()

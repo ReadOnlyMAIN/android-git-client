@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.transfer.TransferManager
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -85,7 +87,7 @@ class WorkspaceReliabilityTest {
             assertThat(awaitItem()).isInstanceOf(UiEvent.Success::class.java)
             vm.startImport("/repo/.")
             val error = awaitItem() as UiEvent.Error
-            assertThat(error.message).contains("already imported")
+            assertThat(error.message.toString()).contains("already imported")
             assertThat(preferences.repositoriesFlow.first()).hasSize(1)
         }
     }
@@ -133,7 +135,7 @@ class WorkspaceReliabilityTest {
             assertThat(vm.commitsByRepo.value).isEmpty()
             vm.onPull()
 
-            assertThat(awaitItem().message).isEqualTo("Pull cancelled")
+            assertThat(awaitItem().message).isEqualTo(UiText.Res(R.string.pull_cancelled))
             assertThat(vm.isPulling.value).isFalse()
             assertThat(vm.needPull.value).isFalse()
             assertThat(vm.commitsByRepo.value).containsExactly(commit)
@@ -165,7 +167,7 @@ class WorkspaceReliabilityTest {
         vm.uiEvent.test {
             vm.onBranchSelected(Branch("feature", true, false))
 
-            assertThat((awaitItem() as UiEvent.Error).message).contains("Cannot save selected branch")
+            assertThat((awaitItem() as UiEvent.Error).message.let { (it as UiText.Res).id }).isEqualTo(R.string.error_save_branch)
             assertThat(vm.branchName.value).isEqualTo("feature")
             assertThat(vm.commitsByRepo.value).containsExactly(commit)
             assertThat(vm.unstagedFiles.value).containsExactly("feature.txt")
@@ -216,7 +218,7 @@ class WorkspaceReliabilityTest {
         var saved = false
         vm.uiEvent.test {
             vm.onCommit("commit") { saved = true }
-            assertThat((awaitItem() as UiEvent.Error).message).contains("Operation completed")
+            assertThat((awaitItem() as UiEvent.Error).message).isEqualTo(UiText.Res(R.string.error_refresh_completed))
             assertThat(awaitItem()).isInstanceOf(UiEvent.Success::class.java)
             assertThat(saved).isTrue()
         }
@@ -237,7 +239,7 @@ class WorkspaceReliabilityTest {
         failRefresh = true
         vm.uiEvent.test {
             vm.onPush()
-            assertThat((awaitItem() as UiEvent.Error).message).contains("original push rejection")
+            assertThat((awaitItem() as UiEvent.Error).message.toString()).contains("original push rejection")
             assertThat(rejection.suppressed).hasLength(1)
             assertThat(vm.isPushing.value).isFalse()
         }
@@ -254,7 +256,7 @@ class WorkspaceReliabilityTest {
         vm.onRepositorySelected("/good")
         vm.uiEvent.test {
             vm.onRepositorySelected("/bad")
-            assertThat((awaitItem() as UiEvent.Error).message).isEqualTo("Cannot save selected repository")
+            assertThat((awaitItem() as UiEvent.Error).message).isEqualTo(UiText.Res(R.string.error_save_selection))
             assertThat(vm.uiState.value.repositoryPath).isEqualTo(canonicalRepositoryPath("/good"))
         }
     }

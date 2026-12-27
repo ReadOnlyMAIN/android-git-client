@@ -65,7 +65,7 @@ fun CompactCommitPanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Staged",
+                        stringResource(R.string.staged),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -75,7 +75,7 @@ fun CompactCommitPanel(
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_outlined_edit),
-                            contentDescription = "Edit"
+                            contentDescription = stringResource(R.string.edit_staged)
                         )
                     }
                 }
@@ -89,7 +89,7 @@ fun CompactCommitPanel(
                     val staged = remember(state.status.staged) { state.status.staged.toList() }
 
                     if (staged.isEmpty()) {
-                        Text("No changes staged", modifier = Modifier.padding(16.dp))
+                        Text(stringResource(R.string.no_changes_staged), modifier = Modifier.padding(16.dp))
                     } else {
                         LazyColumn {
                             items(staged, key = { it }) { filePath ->
@@ -109,7 +109,7 @@ fun CompactCommitPanel(
             modifier = Modifier
                 .fillMaxWidth(),
             state = commitMessageState,
-            label = { Text("Commit message") },
+            label = { Text(stringResource(R.string.commit_message)) },
         )
         OutlinedTextField(
             modifier = Modifier.fillMaxWidth(),
@@ -131,7 +131,7 @@ fun CompactCommitPanel(
             }
         ) {
             Text(
-                "Commit",
+                stringResource(R.string.commit),
                 style = MaterialTheme.typography.titleMedium
             )
         }

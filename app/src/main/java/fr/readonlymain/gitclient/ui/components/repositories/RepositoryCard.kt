@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -65,7 +66,7 @@ fun RepositoryCard(
                         contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
-                    Text("Delete")
+                    Text(stringResource(R.string.delete))
                 }
             }
         ) { Text(repositoryData.name) }

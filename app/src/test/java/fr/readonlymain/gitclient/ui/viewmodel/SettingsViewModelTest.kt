@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.data.preferences.FakeSyncPreferences
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -48,8 +50,8 @@ class SettingsViewModelTest {
         val vm = SettingsViewModel(failing, config, theme, FakeSyncPreferences())
         assertThat(vm.uiState.value.credentialsReadable).isFalse()
         val error = vm.uiEvent.first() as UiEvent.Error
-        assertThat(error.message).isEqualTo("Cannot read saved credentials")
-        assertThat(error.message).doesNotContain("sensitive-payload")
+        assertThat(error.message).isEqualTo(UiText.Res(R.string.error_read_saved_credentials))
+        assertThat(error.message.toString()).doesNotContain("sensitive-payload")
         vm.setTheme(ThemeMode.DARK).join()
         assertThat(vm.uiState.value.theme).isEqualTo(ThemeMode.DARK)
     }
@@ -64,8 +66,8 @@ class SettingsViewModelTest {
         assertThat(callback).isFalse()
         assertThat(vm.uiState.value.isSaving).isFalse()
         val error = vm.uiEvent.first() as UiEvent.Error
-        assertThat(error.message).isEqualTo("Cannot save Git credential")
-        assertThat(error.message).doesNotContain("token-secret")
+        assertThat(error.message).isEqualTo(UiText.Res(R.string.error_save_git_credential))
+        assertThat(error.message.toString()).doesNotContain("token-secret")
         assertThat(credentials.credentialsFlow.first()).isEmpty()
     }
 

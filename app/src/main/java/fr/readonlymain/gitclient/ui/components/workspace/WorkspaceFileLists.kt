@@ -68,7 +68,7 @@ fun WorkspaceFileLists(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Unstaged",
+                        stringResource(R.string.unstaged),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -92,7 +92,7 @@ fun WorkspaceFileLists(
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_filled_keyboard_arrow_down),
-                            contentDescription = "Stage selected files"
+                            contentDescription = stringResource(R.string.stage_selected)
                         )
                     }
                     IconButton(
@@ -101,7 +101,7 @@ fun WorkspaceFileLists(
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_filled_keyboard_double_arrow_down),
-                            contentDescription = "Stage all files"
+                            contentDescription = stringResource(R.string.stage_all)
                         )
                     }
                 }
@@ -117,7 +117,7 @@ fun WorkspaceFileLists(
                     val unstaged = remember(state.status) { (conflicts + state.status.unstaged).toList() }
 
                     if (unstaged.isEmpty()) {
-                        EmptyFileListPlaceholder(message = "No changes detected")
+                        EmptyFileListPlaceholder(message = stringResource(R.string.no_changes))
                     } else {
                         val selectedFiles = state.selectedUnstaged
 
@@ -157,7 +157,7 @@ fun WorkspaceFileLists(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "Staged",
+                        stringResource(R.string.staged),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -167,7 +167,7 @@ fun WorkspaceFileLists(
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_filled_keyboard_arrow_up),
-                            contentDescription = "Unstage selected files"
+                            contentDescription = stringResource(R.string.unstage_selected)
                         )
                     }
                     IconButton(
@@ -176,7 +176,7 @@ fun WorkspaceFileLists(
                     ) {
                         Icon(
                             painterResource(id = R.drawable.ic_filled_keyboard_double_arrow_up),
-                            contentDescription = "Unstage all files"
+                            contentDescription = stringResource(R.string.unstage_all)
                         )
                     }
                 }
@@ -190,7 +190,7 @@ fun WorkspaceFileLists(
                     val staged = remember(state.status.staged) { state.status.staged.toList() }
 
                     if (staged.isEmpty()) {
-                        EmptyFileListPlaceholder(message = "No changes staged")
+                        EmptyFileListPlaceholder(message = stringResource(R.string.no_changes_staged))
                     } else {
                         val selectedFiles = state.selectedStaged
 

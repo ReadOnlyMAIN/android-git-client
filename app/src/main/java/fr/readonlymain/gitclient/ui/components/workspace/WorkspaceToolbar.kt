@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,7 +79,7 @@ fun WorkspaceToolbar(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_outlined_inventory_2),
-                contentDescription = "Select repository"
+                contentDescription = stringResource(R.string.select_repository)
             )
         }
         IconButton(
@@ -89,7 +90,7 @@ fun WorkspaceToolbar(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_outlined_graph_8),
-                contentDescription = "Select branch"
+                contentDescription = stringResource(R.string.select_branch)
             )
         }
     }
@@ -103,14 +104,14 @@ fun WorkspaceToolbar(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     Icon(
                         painter = painterResource(id = R.drawable.ic_filled_close_small),
-                        contentDescription = "Cancel",
+                        contentDescription = stringResource(R.string.cancel),
                         modifier = Modifier.size(24.dp)
                     )
                 }
             } else {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_outlined_sync),
-                    contentDescription = "Synchronize"
+                    contentDescription = stringResource(R.string.synchronize)
                 )
             }
         }
@@ -124,7 +125,7 @@ fun WorkspaceToolbar(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     Icon(
                         painter = painterResource(id = R.drawable.ic_filled_close_small),
-                        contentDescription = "Cancel",
+                        contentDescription = stringResource(R.string.cancel),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -138,7 +139,7 @@ fun WorkspaceToolbar(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_outlined_download),
-                        contentDescription = "Pull"
+                        contentDescription = stringResource(R.string.pull)
                     )
                 }
             }
@@ -152,7 +153,7 @@ fun WorkspaceToolbar(
                     CircularProgressIndicator(modifier = Modifier.size(24.dp))
                     Icon(
                         painter = painterResource(id = R.drawable.ic_filled_close_small),
-                        contentDescription = "Cancel",
+                        contentDescription = stringResource(R.string.cancel),
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -166,7 +167,7 @@ fun WorkspaceToolbar(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_outlined_upload),
-                        contentDescription = "Push"
+                        contentDescription = stringResource(R.string.push)
                     )
                 }
             }

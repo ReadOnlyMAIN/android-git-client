@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +53,7 @@ class RepositoriesViewModel @Inject constructor(
     val repositories: StateFlow<List<Repository>> =
         repositoriesPreferences.repositoriesFlow.catch { error ->
             if (error is CancellationException) throw error
-            _uiEvent.send(UiEvent.Error("Cannot read saved repositories"))
+            _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_read_repositories)))
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.Lazily,
@@ -61,7 +63,7 @@ class RepositoriesViewModel @Inject constructor(
     val cloneDirectory: StateFlow<String?> =
         repositoriesPreferences.cloneDirectoryFlow.catch { error ->
             if (error is CancellationException) throw error
-            _uiEvent.send(UiEvent.Error("Cannot read the default clone folder"))
+            _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_read_clone_folder)))
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     var isCloning by mutableStateOf(false)
@@ -116,9 +118,9 @@ class RepositoriesViewModel @Inject constructor(
         launchOperation {
             try {
                 clone.await().onSuccess {
-                    _uiEvent.send(UiEvent.Success("Successfully cloned repository."))
+                    _uiEvent.send(UiEvent.Success(UiText.Res(R.string.cloned)))
                 }.onFailure { error ->
-                    _uiEvent.send(UiEvent.Error("Error: Can't clone repository. ${userMessage(error)}", errorDetail(error)))
+                    _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_clone, userMessage(error)), errorDetail(error)))
                 }
             } finally {
                 isCloning = false
@@ -145,10 +147,10 @@ class RepositoriesViewModel @Inject constructor(
             val result = gitRepository.importExistingRepo(localPath)
             result.onSuccess { cloneResult ->
                 saveRepoData(cloneResult.repoUrl, cloneResult.folderPath, cloneResult.username)
-                    .onSuccess { _uiEvent.send(UiEvent.Success("Successfully imported repository.")) }
-                    .onFailure { _uiEvent.send(UiEvent.Error("Error: ${it.localizedMessage}")) }
+                    .onSuccess { _uiEvent.send(UiEvent.Success(UiText.Res(R.string.imported))) }
+                    .onFailure { _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(it)))) }
             }.onFailure { error ->
-                _uiEvent.send(UiEvent.Error("Error: Can't import repository (${error.localizedMessage})"))
+                _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_import, userMessage(error))))
             }
         }
     }
@@ -166,7 +168,7 @@ class RepositoriesViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Result.failure(Exception("Can't save repository (${e.localizedMessage})", e))
+        Result.failure(e)
     }
 
     fun editRepository(updatedRepo: Repository) {
@@ -175,7 +177,7 @@ class RepositoriesViewModel @Inject constructor(
             result.onSuccess {
                 repositoriesPreferences.updateRepository(updatedRepo)
             }.onFailure { error ->
-                _uiEvent.send(UiEvent.Error("Error: Can't update repository ${updatedRepo.name} (${error.localizedMessage})"))
+                _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_update, updatedRepo.name, userMessage(error))))
             }
         }
     }
@@ -204,13 +206,13 @@ class RepositoriesViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                _uiEvent.send(UiEvent.Error("Error: Can't delete repository ${repo.name} (${e.localizedMessage})"))
+                _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_delete, repo.name, userMessage(e))))
             }
         }
     }
 
     fun unsupportedDirectory() {
-        launchOperation { _uiEvent.send(UiEvent.Error("Select a supported local storage directory, not a cloud or document provider")) }
+        launchOperation { _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_unsupported_directory))) }
     }
 
     private fun launchOperation(operation: suspend () -> Unit) = viewModelScope.launch {
@@ -219,7 +221,7 @@ class RepositoriesViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _uiEvent.send(UiEvent.Error("Error: ${e.localizedMessage ?: "Unknown error"}"))
+            _uiEvent.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
         }
     }
 }

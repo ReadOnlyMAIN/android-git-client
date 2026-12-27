@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
@@ -231,7 +232,7 @@ fun WorkspaceScreen(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 topBar = {
                     TopAppBar(
-                        title = { Text("Review commit") },
+                        title = { Text(stringResource(R.string.review_commit)) },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
                         ),
@@ -239,7 +240,7 @@ fun WorkspaceScreen(
                             IconButton(onClick = { showCommitSheet = false }) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_filled_arrow_back),
-                                    contentDescription = "Back"
+                                    contentDescription = stringResource(R.string.back)
                                 )
                             }
                         }

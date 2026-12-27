@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import fr.readonlymain.gitclient.R
 import android.content.ClipData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -20,6 +22,7 @@ fun ObserveUiEvents(
     snackbarHostState: SnackbarHostState
 ) {
     val clipboard = LocalClipboard.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(flow, lifecycleOwner) {
@@ -28,15 +31,15 @@ fun ObserveUiEvents(
             val result = when (event) {
                 is UiEvent.Error -> {
                     snackbarHostState.showSnackbar(
-                        message = event.message,
-                        actionLabel = "Copy",
+                        message = event.message.resolve(resources),
+                        actionLabel = resources.getString(R.string.copy),
                         duration = SnackbarDuration.Long
                     )
                 }
 
                 is UiEvent.Success, is UiEvent.Info -> {
                     snackbarHostState.showSnackbar(
-                        message = event.message,
+                        message = event.message.resolve(resources),
                         actionLabel = null,
                         duration = SnackbarDuration.Short
                     )
@@ -45,7 +48,7 @@ fun ObserveUiEvents(
 
             if (result == SnackbarResult.ActionPerformed && event is UiEvent.Error) {
                 clipboard.setClipEntry(
-                    ClipEntry(ClipData.newPlainText("error_log", event.detail))
+                    ClipEntry(ClipData.newPlainText("error_log", event.detail.ifEmpty { event.message.resolve(resources) }))
                 )
             }
         }

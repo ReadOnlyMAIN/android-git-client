@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.data.model.ResetMode
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -71,7 +73,7 @@ class WorkspaceViewModel @Inject constructor(
     val uiEvent = events.receiveAsFlow()
     val repositories: StateFlow<List<Repository>> = repositoriesPreferences.repositoriesFlow.catch { error ->
         if (error is CancellationException) throw error
-        events.send(UiEvent.Error("Cannot read saved repositories"))
+        events.send(UiEvent.Error(UiText.Res(R.string.error_read_repositories)))
     }.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()
     )
@@ -90,7 +92,7 @@ class WorkspaceViewModel @Inject constructor(
         viewModelScope.launch {
             repositoriesPreferences.selectedRepoFlow.catch { error ->
                 if (error is CancellationException) throw error
-                events.send(UiEvent.Error("Cannot read selected repository"))
+                events.send(UiEvent.Error(UiText.Res(R.string.error_read_selection)))
             }.distinctUntilChanged().collectLatest { path ->
                 val generation = ++version
                 historyLimit = DEFAULT_HISTORY_LIMIT
@@ -143,7 +145,7 @@ class WorkspaceViewModel @Inject constructor(
         action { path, generation ->
             val result = gitRepository.abortOperation(path)
             refreshAfterOperation(result) { refresh(path, generation) }
-            events.send(UiEvent.Success("Merge aborted"))
+            events.send(UiEvent.Success(UiText.Res(R.string.merge_aborted)))
         }
     }
 
@@ -163,7 +165,7 @@ class WorkspaceViewModel @Inject constructor(
             } catch (e: Exception) {
                 if (!current(path, generation)) return@launch
                 state.value = state.value.copy(commitView = null)
-                events.send(UiEvent.Error("Error: ${userMessage(e)}", errorDetail(e)))
+                events.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
             }
         }
     }
@@ -191,7 +193,7 @@ class WorkspaceViewModel @Inject constructor(
         action { path, generation ->
             val result = gitRepository.reset(path, preview, mode)
             refreshAfterOperation(result) { refresh(path, generation) }
-            events.send(UiEvent.Success("Branch ${preview.branch} reset to ${preview.targetHash.take(7)}"))
+            events.send(UiEvent.Success(UiText.Res(R.string.branch_reset, preview.branch, preview.targetHash.take(7))))
         }
     }
 
@@ -210,7 +212,7 @@ class WorkspaceViewModel @Inject constructor(
             } catch (e: Exception) {
                 if (!current(path, generation)) return@launch
                 state.value = state.value.copy(diff = null)
-                events.send(UiEvent.Error("Error: ${userMessage(e)}", errorDetail(e)))
+                events.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
             }
         }
     }
@@ -242,7 +244,7 @@ class WorkspaceViewModel @Inject constructor(
                     version++
                     state.value = previous
                 }
-                events.send(UiEvent.Error("Cannot save selected repository"))
+                events.send(UiEvent.Error(UiText.Res(R.string.error_save_selection)))
             }
         }
     }
@@ -275,8 +277,7 @@ class WorkspaceViewModel @Inject constructor(
             }
             refreshAfterOperation(Result.success(Unit)) { refresh(path, nextGeneration) }
             if (preferenceError != null && current(path, nextGeneration)) {
-                val detail = preferenceError.localizedMessage ?: "Unknown error"
-                events.send(UiEvent.Error("Cannot save selected branch: $detail"))
+                events.send(UiEvent.Error(UiText.Res(R.string.error_save_branch, userMessage(preferenceError))))
             }
         }
     }
@@ -285,7 +286,7 @@ class WorkspaceViewModel @Inject constructor(
         action { path, generation ->
             val result = gitRepository.createBranch(path, branchName, sourceBranch, overwriteExisting)
             refreshAfterOperation(result) { refresh(path, generation) }
-            events.send(UiEvent.Success("Branch $branchName created based on branch ${sourceBranch.name}"))
+            events.send(UiEvent.Success(UiText.Res(R.string.branch_created, branchName, sourceBranch.name)))
         }
     }
 
@@ -293,7 +294,7 @@ class WorkspaceViewModel @Inject constructor(
         action { path, generation ->
             val result = gitRepository.deleteBranch(path, branch, credentialsPreferences.credentialsFlow.first(), deleteRemote, forceDelete)
             refreshAfterOperation(result) { refresh(path, generation) }
-            events.send(UiEvent.Success("Branch ${branch.name} deleted"))
+            events.send(UiEvent.Success(UiText.Res(R.string.branch_deleted, branch.name)))
         }
     }
 
@@ -352,9 +353,9 @@ class WorkspaceViewModel @Inject constructor(
                 false
             }
             if (!viewModelScope.isActive || !current(path, generation)) return@withContext
-            if (kind == TransferKind.PULL) events.trySend(UiEvent.Info("Pull cancelled"))
+            if (kind == TransferKind.PULL) events.trySend(UiEvent.Info(UiText.Res(R.string.pull_cancelled)))
             if (!refreshed) {
-                events.trySend(UiEvent.Error("Repository information could not be refreshed after cancellation"))
+                events.trySend(UiEvent.Error(UiText.Res(R.string.error_refresh_cancelled)))
             }
         }
     }
@@ -386,21 +387,21 @@ class WorkspaceViewModel @Inject constructor(
     fun stageSelection() {
         val files = selectedUnstagedFiles.value.toList()
         if (files.isEmpty()) return
-        mutate("${files.size} files staged") { gitRepository.stageFiles(it, files) }
+        mutate(UiText.Plural(R.plurals.files_staged, files.size)) { gitRepository.stageFiles(it, files) }
     }
 
     fun stageAll() {
         if (unstagedFiles.value.isEmpty()) return
-        mutate("All changes staged") { gitRepository.stageAll(it) }
+        mutate(UiText.Res(R.string.all_staged)) { gitRepository.stageAll(it) }
     }
 
     fun unstageSelection() {
         val files = selectedStagedFiles.value.toList()
         if (files.isEmpty()) return
-        mutate("${files.size} files unstaged") { gitRepository.unstageFiles(it, files) }
+        mutate(UiText.Plural(R.plurals.files_unstaged, files.size)) { gitRepository.unstageFiles(it, files) }
     }
 
-    fun unstageAll() = mutate("All files unstaged") { gitRepository.unstageFiles(it, null) }
+    fun unstageAll() = mutate(UiText.Res(R.string.all_unstaged)) { gitRepository.unstageFiles(it, null) }
 
     fun discardSelection() {
         val workspace = state.value
@@ -419,12 +420,12 @@ class WorkspaceViewModel @Inject constructor(
     fun confirmDiscard() {
         val request = state.value.discardRequest ?: return
         dismissDiscard()
-        mutate("Unstaged changes discarded") {
+        mutate(UiText.Res(R.string.changes_discarded)) {
             gitRepository.discardFiles(it, request.files)
         }
     }
 
-    private fun mutate(message: String, mutation: suspend (String) -> Result<Unit>) {
+    private fun mutate(message: UiText, mutation: suspend (String) -> Result<Unit>) {
         action { path, generation ->
             val result = mutation(path)
             refreshAfterOperation(result) { refreshStatus(path, generation) }
@@ -442,7 +443,7 @@ class WorkspaceViewModel @Inject constructor(
         action { path, generation ->
             gitRepository.commit(path, gitConfigPreferences.gitConfigurationFlow.first(), message).getOrThrow()
             refreshAfterOperation(Result.success(Unit)) { refresh(path, generation) }
-            events.send(UiEvent.Success("Successfully commited"))
+            events.send(UiEvent.Success(UiText.Res(R.string.committed)))
             if (current(path, generation)) onCommitSuccess()
         }
     }
@@ -467,7 +468,7 @@ class WorkspaceViewModel @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            events.send(UiEvent.Error("Error: ${userMessage(e)}", errorDetail(e)))
+            events.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
         }
     }
 
@@ -515,7 +516,7 @@ class WorkspaceViewModel @Inject constructor(
         } catch (e: Exception) {
             val original = result.exceptionOrNull()
             if (original != null) original.addSuppressed(e)
-            else events.send(UiEvent.Error("Operation completed, but repository information could not be refreshed"))
+            else events.send(UiEvent.Error(UiText.Res(R.string.error_refresh_completed)))
         }
         result.getOrThrow()
     }

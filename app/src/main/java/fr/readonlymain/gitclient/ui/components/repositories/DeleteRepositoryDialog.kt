@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,13 +37,13 @@ fun DeleteRepositoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete ${repository.name}?") },
+        title = { Text(stringResource(R.string.delete_repository_title, repository.name)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = spacedBy(12.dp)
             ) {
-                Text("The repository will be removed from the list.")
+                Text(stringResource(R.string.delete_repository_summary))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -51,12 +53,11 @@ fun DeleteRepositoryDialog(
                     horizontalArrangement = spacedBy(12.dp)
                 ) {
                     Checkbox(checked = deleteFiles, onCheckedChange = null)
-                    Text("Also delete the repository files")
+                    Text(stringResource(R.string.delete_repository_files))
                 }
                 if (deleteFiles) {
                     Text(
-                        "The folder ${repository.localPath} and everything in it, including " +
-                            "uncommitted and unpushed work, will be permanently deleted.",
+                        stringResource(R.string.delete_repository_files_warning, repository.localPath),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -65,9 +66,9 @@ fun DeleteRepositoryDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(deleteFiles) }) {
-                Text("Delete", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
