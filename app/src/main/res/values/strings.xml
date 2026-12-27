@@ -35,4 +35,9 @@
     <string name="file_modified">Modified</string>
     <string name="file_deleted">Deleted</string>
     <string name="file_conflicted">Conflicted</string>
+    <string name="back">Back</string>
+    <string name="view_changes_of">View changes of %1$s</string>
+    <string name="diff_binary">Binary or very large file: no line-by-line comparison.</string>
+    <string name="diff_empty">No textual changes.</string>
+    <string name="diff_truncated">The rest of this comparison is not displayed.</string>
 </resources>

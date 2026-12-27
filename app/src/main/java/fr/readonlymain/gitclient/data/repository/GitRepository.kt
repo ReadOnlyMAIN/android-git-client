@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.DiffSource
+import fr.readonlymain.gitclient.data.model.FileDiff
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitInfo
@@ -121,6 +123,8 @@ interface GitRepository {
      * Gets the status of the working directory (staged vs unstaged files).
      */
     suspend fun getRepoStatus(repoPath: String): RepositoryStatus
+
+    suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource): FileDiff
 
     /**
      * Performs a hard reset and cleans the working directory.

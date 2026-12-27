@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.readonlymain.gitclient.data.model.Branch
+import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.UiEvent
 import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
@@ -80,6 +81,7 @@ class WorkspaceViewModel @Inject constructor(
     private val remoteJobs = mutableMapOf<TransferKey, Job>()
     private var selectionJob: Job? = null
     private var resumeJob: Job? = null
+    private var diffJob: Job? = null
     private var historyLimit = DEFAULT_HISTORY_LIMIT
 
     init {
@@ -141,6 +143,31 @@ class WorkspaceViewModel @Inject constructor(
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success("Merge aborted"))
         }
+    }
+
+    fun onShowDiff(filePath: String, source: DiffSource) {
+        val path = state.value.repositoryPath ?: return
+        val generation = version
+        diffJob?.cancel()
+        val request = DiffViewState(filePath, source)
+        state.value = state.value.copy(diff = request)
+        diffJob = viewModelScope.launch {
+            try {
+                val diff = gitRepository.getDiff(path, filePath, source)
+                if (current(path, generation)) state.value = state.value.copy(diff = request.copy(diff = diff))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!current(path, generation)) return@launch
+                state.value = state.value.copy(diff = null)
+                events.send(UiEvent.Error("Error: ${userMessage(e)}", errorDetail(e)))
+            }
+        }
+    }
+
+    fun onCloseDiff() {
+        diffJob?.cancel()
+        state.value = state.value.copy(diff = null)
     }
 
     fun onRepositorySelected(repoPath: String) {
