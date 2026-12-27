@@ -59,7 +59,7 @@ fun AppNavHost(
                 themeMode = themeMode,
                 onThemeChange = onThemeChange,
                 state = settings,
-                onAddCredential = { name, username, token, success -> settingsViewModel.addCredential(name, username, token, success) },
+                onSaveCredential = { draft, success -> settingsViewModel.saveCredential(draft, success) },
                 onDeleteCredential = { settingsViewModel.deleteCredential(it) },
                 onSaveGitConfig = { name, email, success -> settingsViewModel.setGitConfig(name, email, success) },
                 onShowAvatarsChange = { settingsViewModel.setShowAvatars(it) }

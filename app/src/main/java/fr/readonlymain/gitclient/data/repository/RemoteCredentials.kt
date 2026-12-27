@@ -47,7 +47,8 @@ internal fun credentialAttempts(url: String, credentials: List<GitCredential>): 
             (provider.path.isNullOrEmpty() || provider.path == "/" ||
                 remote.path.removeSuffix(".git") == provider.path.trimEnd('/').removeSuffix(".git"))
     }
-    return listOf(null) + matching
+    // A credential bound to this repository is tried before one for the whole server.
+    return listOf(null) + matching.sortedByDescending { URI(it.providerUrl).path.trim('/').length }
 }
 
 private fun effectivePort(uri: URI): Int = if (uri.port == -1) 443 else uri.port

@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.ui.viewmodel.CredentialSummary
+import fr.readonlymain.gitclient.ui.viewmodel.CredentialDraft
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +45,7 @@ fun SettingsScreen(
     themeMode: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit,
     state: SettingsUiState,
-    onAddCredential: (String, String, String, () -> Unit) -> Unit,
+    onSaveCredential: (CredentialDraft, () -> Unit) -> Unit,
     onDeleteCredential: (String) -> Unit,
     onSaveGitConfig: (String, String, () -> Unit) -> Unit,
     onShowAvatarsChange: (Boolean) -> Unit = {}
@@ -55,6 +57,7 @@ fun SettingsScreen(
     val cardsContainerColor = MaterialTheme.colorScheme.surfaceBright
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var editedCredential by remember { mutableStateOf<CredentialSummary?>(null) }
     var showGitConfigDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -215,7 +218,8 @@ fun SettingsScreen(
                     CredentialListItem(
                         username = credential.username,
                         accountName = credential.accountName,
-                        onEdit = { /* TODO: implement editing */ },
+                        providerUrl = credential.providerUrl,
+                        onEdit = { editedCredential = credential },
                         onDelete = {
                             onDeleteCredential(credential.id)
                         }
@@ -255,9 +259,15 @@ fun SettingsScreen(
     if (showAddDialog) {
         GitCredentialDialog(
             onDismiss = { showAddDialog = false },
-            onConfirm = { name, user, tok ->
-                onAddCredential(name, user, tok) { showAddDialog = false }
-            }
+            onConfirm = { draft -> onSaveCredential(draft) { showAddDialog = false } }
+        )
+    }
+
+    editedCredential?.let { credential ->
+        GitCredentialDialog(
+            edited = credential,
+            onDismiss = { editedCredential = null },
+            onConfirm = { draft -> onSaveCredential(draft) { editedCredential = null } }
         )
     }
 

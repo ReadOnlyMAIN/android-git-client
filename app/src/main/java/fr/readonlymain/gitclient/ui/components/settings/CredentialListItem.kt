@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -27,6 +30,7 @@ import fr.readonlymain.gitclient.R
 fun CredentialListItem(
     accountName: String,
     username: String,
+    providerUrl: String,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -34,7 +38,9 @@ fun CredentialListItem(
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent
         ),
-        supportingContent = { Text(username, style = MaterialTheme.typography.bodySmall) },
+        supportingContent = {
+            Text("$username\n${providerUrl.removePrefix("https://")}", style = MaterialTheme.typography.bodySmall)
+        },
         leadingContent = {
             Icon(
                 painterResource(id = R.drawable.ic_filled_account_circle),
@@ -42,13 +48,21 @@ fun CredentialListItem(
             )
         },
         trailingContent = {
-            TextButton(
-                onClick = onDelete,
-                colors = ButtonDefaults.textButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                )
-            ) {
-                Text("Delete")
+            Row {
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        painterResource(id = R.drawable.ic_outlined_edit),
+                        contentDescription = stringResource(R.string.credential_edit, accountName)
+                    )
+                }
+                TextButton(
+                    onClick = onDelete,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Delete")
+                }
             }
         }
     ) { Text(accountName) }

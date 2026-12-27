@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.DEFAULT_PROVIDER_URL
+import fr.readonlymain.gitclient.data.model.isValidProviderUrl
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +27,22 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /** Only public metadata is exposed to Compose, never saved credential tokens. */
-data class CredentialSummary(val id: String, val accountName: String, val username: String)
+data class CredentialSummary(
+    val id: String,
+    val accountName: String,
+    val username: String,
+    val providerUrl: String = DEFAULT_PROVIDER_URL
+)
+
+/** What the credential form returns; a null [id] is a new credential. */
+data class CredentialDraft(
+    val id: String?,
+    val accountName: String,
+    val username: String,
+    /** Blank when editing keeps the saved token. */
+    val token: String,
+    val providerUrl: String
+)
 
 data class SettingsUiState(
     val theme: ThemeMode = ThemeMode.SYSTEM,
@@ -59,7 +77,7 @@ class SettingsViewModel @Inject constructor(
             state.update { it.copy(credentialsReadable = false) }
         }) { credentials ->
             state.update { it.copy(credentialsReadable = true, credentials = credentials.map { item ->
-                CredentialSummary(item.id, item.accountName, item.username)
+                CredentialSummary(item.id, item.accountName, item.username, item.providerUrl)
             }) }
         }
         observe(gitConfigPreferences.gitConfigurationFlow, "Cannot read Git configuration") { config ->
@@ -88,10 +106,32 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun addCredential(name: String, username: String, token: String, onSuccess: () -> Unit = {}) =
+        saveCredential(CredentialDraft(null, name, username, token, DEFAULT_PROVIDER_URL), onSuccess)
+
+    fun saveCredential(draft: CredentialDraft, onSuccess: () -> Unit = {}) =
         write("Cannot save Git credential", onSuccess) {
             check(state.value.credentialsReadable)
-            require(name.isNotBlank() && username.isNotBlank() && token.isNotBlank())
-            credentialsPreferences.addCredential(GitCredential(accountName = name, username = username, token = token))
+            val provider = draft.providerUrl.trim()
+            require(draft.accountName.isNotBlank() && draft.username.isNotBlank() && isValidProviderUrl(provider))
+            if (draft.id == null) {
+                require(draft.token.isNotBlank())
+                credentialsPreferences.addCredential(
+                    GitCredential(
+                        accountName = draft.accountName, username = draft.username,
+                        token = draft.token, providerUrl = provider
+                    )
+                )
+            } else {
+                val saved = credentialsPreferences.credentialsFlow.first().first { it.id == draft.id }
+                // A saved token is never redirected to another address without being typed again.
+                require(draft.token.isNotBlank() || provider == saved.providerUrl)
+                credentialsPreferences.updateCredential(
+                    saved.copy(
+                        accountName = draft.accountName, username = draft.username,
+                        token = draft.token.ifBlank { saved.token }, providerUrl = provider
+                    )
+                )
+            }
         }
 
     fun deleteCredential(id: String) = write("Cannot delete Git credential") {

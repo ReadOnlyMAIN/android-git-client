@@ -38,7 +38,7 @@ class SettingsScreenTest {
                 Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
                     Box(Modifier.padding(padding)) {
                     SettingsScreen(state.theme, { viewModel.setTheme(it) }, state,
-                        { name, user, token, success -> viewModel.addCredential(name, user, token, success) },
+                        { draft, success -> viewModel.saveCredential(draft, success) },
                         { viewModel.deleteCredential(it) },
                         { name, email, success -> viewModel.setGitConfig(name, email, success) })
                     }

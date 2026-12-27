@@ -74,4 +74,9 @@
     <string name="clone_use_as_default">Use this folder by default</string>
     <string name="clone_duplicate">This remote is already cloned as %1$s, in %2$s.</string>
     <string name="clone_anyway">Clone anyway</string>
+    <string name="credential_edit">Edit %1$s</string>
+    <string name="credential_edit_title">Edit Git credentials</string>
+    <string name="credential_url">Server or repository URL</string>
+    <string name="credential_url_help">HTTPS. The token is only sent to this address.</string>
+    <string name="credential_keep_token">Leave empty to keep the saved token</string>
 </resources>
