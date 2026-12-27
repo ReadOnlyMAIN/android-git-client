@@ -2,6 +2,7 @@ package fr.readonlymain.gitclient.ui.viewmodel
 
 import com.google.common.truth.Truth.assertThat
 import fr.readonlymain.gitclient.data.repository.classifyGitFailure
+import org.eclipse.jgit.api.errors.JGitInternalException
 import org.eclipse.jgit.api.errors.TransportException
 import org.junit.Test
 import java.net.SocketException
@@ -21,6 +22,11 @@ class ErrorMessagesTest {
         )
         assertThat(userMessage(error)).isEqualTo("Network connection failed. Check your connection and try again.")
         assertThat(errorDetail(error)).contains("Software caused connection abort")
+    }
+
+    @Test fun `a socket failure wrapped outside the transport layer is still a network failure`() {
+        val error = classifyGitFailure(JGitInternalException("Fetch failed", SocketException("Connection reset")))
+        assertThat(userMessage(error)).isEqualTo("Network connection failed. Check your connection and try again.")
     }
 
     @Test fun `other transport failures show their cause without the URL`() {

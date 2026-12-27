@@ -15,8 +15,8 @@ internal fun userMessage(error: Throwable): String {
     val kind = (error as? GitOperationException)?.kind
     return when {
         kind == GitFailureKind.AUTHENTICATION -> "Authentication failed. Check your Git credential."
-        // Covers refused and reset connections, which are socket exceptions.
-        kind == GitFailureKind.TRANSPORT && causes.any {
+        // Whatever wraps them: refused, reset and aborted connections are socket exceptions.
+        causes.any {
             it is SocketException || it is SocketTimeoutException || it is UnknownHostException
         } -> "Network connection failed. Check your connection and try again."
         else -> error.localizedMessage?.replaceFirst(URL_PREFIX, "") ?: "Unknown error"
