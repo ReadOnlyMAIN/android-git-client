@@ -12,7 +12,7 @@ class ErrorMessagesTest {
 
     @Test fun `authentication failures name the credential and keep the URL in the detail`() {
         val error = classifyGitFailure(TransportException("$url: not authorized"))
-        assertThat(userMessage(error)).isEqualTo("Authentication failed. Check your Git credential.")
+        assertThat(userMessage(error)).isEqualTo("Authentication failed. Check your Git credential or SSH key.")
         assertThat(errorDetail(error)).contains("$url: not authorized")
     }
 

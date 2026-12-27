@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.parseSshRemote
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -27,7 +28,8 @@ internal fun isLocalNetworkUrl(
     url: String,
     resolve: (String) -> Array<InetAddress> = InetAddress::getAllByName
 ): Boolean {
-    val host = runCatching { URI(url).host }.getOrNull()?.trim('[', ']') ?: return false
+    val host = parseSshRemote(url)?.host
+        ?: runCatching { URI(url).host }.getOrNull()?.trim('[', ']') ?: return false
     // Multicast DNS names cannot even be resolved without the permission.
     if (host.endsWith(".local", ignoreCase = true)) return true
     val addresses = try {

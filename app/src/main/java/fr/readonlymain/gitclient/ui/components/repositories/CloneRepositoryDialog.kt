@@ -70,7 +70,7 @@ fun CloneRepositoryDialog(
                 OutlinedTextField(
                     value = repoUrl,
                     onValueChange = { repoUrl = it },
-                    label = { Text("Repository HTTPS URL") },
+                    label = { Text(stringResource(R.string.clone_url)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )

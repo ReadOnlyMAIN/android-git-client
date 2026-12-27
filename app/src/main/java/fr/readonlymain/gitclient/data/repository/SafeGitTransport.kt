@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
+import org.eclipse.jgit.transport.SshSessionFactory
+import org.eclipse.jgit.transport.SshTransport
 import org.eclipse.jgit.api.TransportConfigCallback
 import org.eclipse.jgit.transport.TransportHttp
 import org.eclipse.jgit.transport.http.HttpConnection
@@ -9,9 +11,10 @@ import java.net.Proxy
 import java.net.URL
 
 /** Validate rewritten URLs too, and never forward an authenticated HTTP request across origins. */
-internal val safeGitTransport = TransportConfigCallback { transport ->
+internal fun safeGitTransport(ssh: SshSessionFactory) = TransportConfigCallback { transport ->
     validateRemoteUrl(transport.uri.toPrivateString())
     transport.timeout = 60
+    if (transport is SshTransport) transport.sshSessionFactory = ssh
     if (transport is TransportHttp) {
         val origin = URL(transport.uri.toString())
         val delegate = transport.httpConnectionFactory

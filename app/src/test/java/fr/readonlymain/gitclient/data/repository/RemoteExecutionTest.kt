@@ -41,7 +41,7 @@ class RemoteExecutionTest {
 
     @Test fun `remote URLs reject embedded secrets and unsupported schemes`() {
         listOf("https://user:secret@github.com/repo", "https://github.com/repo?token=secret",
-            "ssh://git@github.com/repo", "https:///missing-host", " https://github.com/repo")
+            "ssh://git:secret@github.com/repo", "git://github.com/repo", "https:///missing-host", " https://github.com/repo")
             .forEach { assertThat(runCatching { validateRemoteUrl(it) }.isFailure).isTrue() }
     }
 

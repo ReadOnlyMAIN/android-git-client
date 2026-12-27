@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.ssh.SshAccess
+import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
+import org.eclipse.jgit.api.TransportConfigCallback
 import fr.readonlymain.gitclient.data.model.ResetMode
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.Branch
@@ -59,9 +62,12 @@ import javax.inject.Singleton
  *
  */
 @Singleton
-class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepository {
+class DefaultGitRepository(
+    private val network: LocalNetworkGate,
+    private val ssh: SshAccess = SshAccess.None
+) : GitRepository {
     @Inject
-    constructor(gate: AndroidLocalNetworkGate) : this(gate as LocalNetworkGate)
+    constructor(gate: AndroidLocalNetworkGate, sshAccess: SavedSshAccess) : this(gate as LocalNetworkGate, sshAccess)
 
     /** Without any consent to ask for, as on the JVM. */
     constructor() : this(LocalNetworkGate.Open)
@@ -125,7 +131,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
             e.preserveCancellation()
             return@withContext Result.failure(e)
         }
-        val folderName = url.trimEnd('/').substringAfterLast("/").removeSuffix(".git")
+        val folderName = url.trimEnd('/').substringAfterLast('/').substringAfterLast(':').removeSuffix(".git")
         if (!folderName.matches(Regex("[A-Za-z0-9._-]+")) || folderName in setOf(".", "..", ".git")) {
             return@withContext Result.failure(IllegalArgumentException("Invalid repository folder name"))
         }
@@ -138,6 +144,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
 
         try {
             network.awaitAccess(url)
+            val transport = safeGitTransport(ssh.sessionFactory())
             var lastFailure: Exception? = null
             for ((index, cred) in attempts.withIndex()) {
                 coroutineContext.ensureActive()
@@ -154,7 +161,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
                     val cloneCommand = Git.cloneRepository()
                         .setURI(url)
                         .setDirectory(localFolder)
-                        .setTransportConfigCallback(safeGitTransport)
+                        .setTransportConfigCallback(transport)
 
                     if (cred != null) {
                         cloneCommand.setCredentialsProvider(scopedCredentials(cred))
@@ -375,9 +382,10 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
                     val remote = branch.remoteRef?.removePrefix("refs/remotes/")?.substringBefore("/") ?: "origin"
                     val url = remoteUrl(git.repository, remote, true)
                     network.awaitAccess(url)
+                    val sessions = ssh.sessionFactory()
                     withRemoteCredentials(url, credentials) { provider, monitor ->
                         validatePushResults(git.push().setRemote(remote)
-                            .setTransportConfigCallback(safeGitTransport)
+                            .setTransportConfigCallback(safeGitTransport(sessions))
                             .setRefSpecs(RefSpec(":refs/heads/${branch.remoteRef?.removePrefix("refs/remotes/")?.substringAfter('/') ?: branch.name}"))
                             .setCredentialsProvider(provider).setProgressMonitor(monitor).call())
                     }
@@ -452,8 +460,8 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
         credentials: List<GitCredential>,
         onProgress: (String, Float) -> Unit
     ): Result<Unit> =
-        remoteOperation(repoPath, credentials, onProgress) { git, remote, provider, monitor ->
-            git.fetch().setRemote(remote).setRemoveDeletedRefs(true).setTransportConfigCallback(safeGitTransport)
+        remoteOperation(repoPath, credentials, onProgress) { git, remote, transport, provider, monitor ->
+            git.fetch().setRemote(remote).setRemoveDeletedRefs(true).setTransportConfigCallback(transport)
                 .setCredentialsProvider(provider).setProgressMonitor(monitor).call()
         }
 
@@ -462,11 +470,11 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
         credentials: List<GitCredential>,
         onProgress: (String, Float) -> Unit
     ): Result<Unit> =
-        remoteOperation(repoPath, credentials, onProgress) { git, remote, provider, monitor ->
+        remoteOperation(repoPath, credentials, onProgress) { git, remote, transport, provider, monitor ->
             check(git.repository.repositoryState == RepositoryState.SAFE) {
                 "Finish or abort the current merge before pulling"
             }
-            val result = git.pull().setRemote(remote).setTransportConfigCallback(safeGitTransport)
+            val result = git.pull().setRemote(remote).setTransportConfigCallback(transport)
                 .setCredentialsProvider(provider).setProgressMonitor(monitor).call()
             if (!result.isSuccessful) throw pullFailure(result)
         }
@@ -489,7 +497,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
         credentials: List<GitCredential>,
         onProgress: (String, Float) -> Unit
     ): Result<Unit> =
-        remoteOperation(repoPath, credentials, onProgress, push = true) { git, remote, provider, monitor ->
+        remoteOperation(repoPath, credentials, onProgress, push = true) { git, remote, transport, provider, monitor ->
             val repo = git.repository
             val fullBranch = repo.fullBranch
             check(fullBranch != null && fullBranch.startsWith(Constants.R_HEADS)) {
@@ -497,7 +505,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
             }
             val branch = repo.branch
             val publish = repo.config.getString("branch", branch, "merge") == null
-            val command = git.push().setRemote(remote).setTransportConfigCallback(safeGitTransport)
+            val command = git.push().setRemote(remote).setTransportConfigCallback(transport)
                 .setCredentialsProvider(provider).setProgressMonitor(monitor)
             if (publish) command.setRefSpecs(RefSpec("$fullBranch:$fullBranch"))
             validatePushResults(command.call())
@@ -513,7 +521,7 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
         credentials: List<GitCredential>,
         onProgress: (String, Float) -> Unit,
         push: Boolean = false,
-        operation: (Git, String, org.eclipse.jgit.transport.CredentialsProvider?, ProgressMonitor) -> Unit
+        operation: (Git, String, TransportConfigCallback, org.eclipse.jgit.transport.CredentialsProvider?, ProgressMonitor) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             Git.open(File(repoPath)).use { git ->
@@ -521,8 +529,9 @@ class DefaultGitRepository(private val network: LocalNetworkGate) : GitRepositor
                 val remote = remoteName(git.repository, push)
                 val url = remoteUrl(git.repository, remote, push)
                 network.awaitAccess(url)
+                val transport = safeGitTransport(ssh.sessionFactory())
                 withRemoteCredentials(url, credentials, onProgress) { provider, monitor ->
-                    operation(git, remote, provider, monitor)
+                    operation(git, remote, transport, provider, monitor)
                 }
             }
             Result.success(Unit)

@@ -89,4 +89,22 @@
     <string name="sync_daily">Once a day</string>
     <string name="sync_unmetered">Unmetered networks only</string>
     <string name="sync_battery">Background fetch also waits while the battery is low.</string>
+    <string name="clone_url">Repository URL (HTTPS or SSH)</string>
+    <string name="ssh_keys">SSH keys</string>
+    <string name="ssh_add_key">Add SSH key</string>
+    <string name="ssh_copy_public_key">Copy public key</string>
+    <string name="ssh_delete">Delete</string>
+    <string name="ssh_hosts">Trusted SSH servers</string>
+    <string name="ssh_forget">Forget</string>
+    <string name="ssh_key_name">Key name</string>
+    <string name="ssh_key_host">Server</string>
+    <string name="ssh_key_host_help">The key is only offered to this server.</string>
+    <string name="ssh_private_key">Private key (optional)</string>
+    <string name="ssh_private_key_help">Leave empty to generate one, or paste an RSA or ECDSA key.</string>
+    <string name="ssh_passphrase">Passphrase</string>
+    <string name="ssh_generate">Generate</string>
+    <string name="ssh_import">Import</string>
+    <string name="ssh_trust_title">Trust %1$s?</string>
+    <string name="ssh_trust_text">This server is unknown. Compare this fingerprint with the one published by its owner.\n\n%1$s\n%2$s\n\nThen run the operation again.</string>
+    <string name="ssh_trust">Trust</string>
 </resources>

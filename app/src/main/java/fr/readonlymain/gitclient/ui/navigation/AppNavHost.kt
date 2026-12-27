@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.navigation
 
+import fr.readonlymain.gitclient.ui.components.settings.SshSettingsSection
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,7 +29,8 @@ fun AppNavHost(
     isCompact: Boolean = false,
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     repositoriesViewModel: RepositoriesViewModel = hiltViewModel(),
-    settingsViewModel: SettingsViewModel = hiltViewModel()
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
+    sshSection: @Composable () -> Unit = { SshSettingsSection(snackbarHostState) }
 ) {
     val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
     ObserveUiEvents(settingsViewModel.uiEvent, snackbarHostState)
@@ -61,6 +63,7 @@ fun AppNavHost(
                 state = settings,
                 onSaveCredential = { draft, success -> settingsViewModel.saveCredential(draft, success) },
                 onSyncChange = { settingsViewModel.setSyncSettings(it) },
+                sshSection = sshSection,
                 onDeleteCredential = { settingsViewModel.deleteCredential(it) },
                 onSaveGitConfig = { name, email, success -> settingsViewModel.setGitConfig(name, email, success) },
                 onShowAvatarsChange = { settingsViewModel.setShowAvatars(it) }

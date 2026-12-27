@@ -1,0 +1,30 @@
+package fr.readonlymain.gitclient.ui.components
+
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
+import kotlinx.coroutines.launch
+
+/** Asks once whether an unknown SSH server is the expected one. */
+@Composable
+fun HostKeyDialog(ssh: SavedSshAccess) {
+    val pending by ssh.unknownHost.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val host = pending ?: return
+    AlertDialog(
+        onDismissRequest = ssh::reject,
+        title = { Text(stringResource(R.string.ssh_trust_title, host.host)) },
+        text = { Text(stringResource(R.string.ssh_trust_text, host.type, host.fingerprint)) },
+        confirmButton = {
+            TextButton(onClick = { scope.launch { ssh.trust(host) } }) { Text(stringResource(R.string.ssh_trust)) }
+        },
+        dismissButton = { TextButton(onClick = ssh::reject) { Text(stringResource(android.R.string.cancel)) } }
+    )
+}
