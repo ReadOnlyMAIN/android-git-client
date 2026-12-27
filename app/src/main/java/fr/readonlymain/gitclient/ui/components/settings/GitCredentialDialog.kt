@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.stringResource
@@ -52,11 +53,12 @@ fun GitCredentialDialog(
     val keepsToken = edited != null && providerUrl.trim() == edited.providerUrl
 
     AlertDialog(
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
         title = {
             Text(if (edited == null) stringResource(R.string.credential_add_title) else stringResource(R.string.credential_edit_title))
         },
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, decorFitsSystemWindows = false),
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),

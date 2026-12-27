@@ -1,5 +1,9 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
@@ -63,10 +67,15 @@ fun CloneRepositoryDialog(
     val existing = findRepositoryByRemote(repositories, repoUrl)
 
     AlertDialog(
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.clone_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = repoUrl,
                     onValueChange = { repoUrl = it },

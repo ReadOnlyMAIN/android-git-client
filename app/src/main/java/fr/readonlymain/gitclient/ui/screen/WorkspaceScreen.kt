@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -250,6 +252,8 @@ fun WorkspaceScreen(
                 CompactCommitPanel(
                     modifier = Modifier
                         .padding(innerPadding)
+                        .consumeWindowInsets(innerPadding)
+                        .imePadding()
                         .padding(horizontal = 16.dp)
                         .fillMaxSize(),
                     state = state,

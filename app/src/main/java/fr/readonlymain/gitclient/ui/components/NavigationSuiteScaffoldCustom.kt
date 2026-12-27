@@ -2,6 +2,9 @@
 
 package fr.readonlymain.gitclient.ui.components
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -153,7 +156,7 @@ fun NavigationSuiteScaffoldCustom(
                                             contentDescription = null
                                         )
                                     },
-                                    label = { Text(stringResource(destination.title)) },
+                                    label = { NavigationLabel(destination.title) },
                                     selected = currentRoute == destination.label,
                                     onClick = {
                                         onChangeRoute(destination.label)
@@ -176,7 +179,7 @@ fun NavigationSuiteScaffoldCustom(
                                         contentDescription = null
                                     )
                                 },
-                                label = { Text(stringResource(destination.title)) },
+                                label = { NavigationLabel(destination.title) },
                                 selected = currentRoute == destination.label,
                                 onClick = {
                                     onChangeRoute(destination.label)
@@ -190,4 +193,14 @@ fun NavigationSuiteScaffoldCustom(
             content()
         }
     }
+}
+
+/** Shrinks to one line rather than breaking a destination name in the middle, with large fonts. */
+@Composable
+private fun NavigationLabel(@StringRes title: Int) {
+    Text(
+        stringResource(title),
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp)
+    )
 }

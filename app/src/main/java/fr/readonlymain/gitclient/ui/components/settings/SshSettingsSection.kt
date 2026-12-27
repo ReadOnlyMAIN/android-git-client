@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.foundation.layout.imePadding
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
@@ -129,8 +130,9 @@ private fun SshKeyDialog(
     var passphrase by remember { mutableStateOf("") }
 
     AlertDialog(
+        modifier = Modifier.imePadding(),
         onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, decorFitsSystemWindows = false),
         title = { Text(stringResource(R.string.ssh_add_key)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(12.dp)) {

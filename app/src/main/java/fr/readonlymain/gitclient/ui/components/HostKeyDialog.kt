@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,7 +24,12 @@ fun HostKeyDialog(ssh: SavedSshAccess) {
     AlertDialog(
         onDismissRequest = ssh::reject,
         title = { Text(stringResource(R.string.ssh_trust_title, host.host)) },
-        text = { Text(stringResource(R.string.ssh_trust_text, host.type, host.fingerprint)) },
+        text = {
+            Text(
+                stringResource(R.string.ssh_trust_text, host.type, host.fingerprint),
+                Modifier.verticalScroll(rememberScrollState())
+            )
+        },
         confirmButton = {
             TextButton(onClick = { scope.launch { ssh.trust(host) } }) { Text(stringResource(R.string.ssh_trust)) }
         },

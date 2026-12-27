@@ -1,5 +1,9 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Column
@@ -33,10 +37,12 @@ fun EditRepositoryDialog(
     var repoName by remember { mutableStateOf(repository.name) }
 
     AlertDialog(
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_repository)) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = repoName,
                     onValueChange = { repoName = it },

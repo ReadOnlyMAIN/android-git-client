@@ -1,5 +1,9 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.res.stringResource
@@ -44,96 +48,100 @@ fun CompactCommitPanel(
     onShowDiff: (String, DiffSource) -> Unit = { _, _ -> },
     commitDescriptionState: TextFieldState = rememberTextFieldState()
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = spacedBy(16.dp)
-    ) {
-        Card(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceBright
-            )
+    BoxWithConstraints(modifier) {
+        // The files keep the space the fields leave; with the keyboard open, everything scrolls.
+        val cardHeight = (maxHeight - 260.dp).coerceAtLeast(140.dp)
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = spacedBy(16.dp)
         ) {
-            Column(
-                Modifier.padding(16.dp),
-                verticalArrangement = spacedBy(16.dp)
+            Card(
+                modifier = Modifier
+                    .height(cardHeight)
+                    .fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceBright
+                )
             ) {
-                Row(
-                    horizontalArrangement = spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = spacedBy(16.dp)
                 ) {
-                    Text(
-                        stringResource(R.string.staged),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    IconButton(
-                        onClick = { onManageFiles() },
-                        modifier = Modifier.size(48.dp)
+                    Row(
+                        horizontalArrangement = spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            painterResource(id = R.drawable.ic_outlined_edit),
-                            contentDescription = stringResource(R.string.edit_staged)
+                        Text(
+                            stringResource(R.string.staged),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleLarge
                         )
+                        IconButton(
+                            onClick = { onManageFiles() },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                painterResource(id = R.drawable.ic_outlined_edit),
+                                contentDescription = stringResource(R.string.edit_staged)
+                            )
+                        }
                     }
-                }
-                Card(
-                    modifier = Modifier
-                        .fillMaxSize(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    )
-                ) {
-                    val staged = remember(state.status.staged) { state.status.staged.toList() }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        )
+                    ) {
+                        val staged = remember(state.status.staged) { state.status.staged.toList() }
 
-                    if (staged.isEmpty()) {
-                        Text(stringResource(R.string.no_changes_staged), modifier = Modifier.padding(16.dp))
-                    } else {
-                        LazyColumn {
-                            items(staged, key = { it }) { filePath ->
-                                val isSelected = filePath in state.selectedStaged
-                                FileSelectionRow(
-                                    filePath, isSelected, onToggle = { onToggleStaged(filePath) },
-                                    change = state.status.stagedChanges[filePath],
-                                    onViewDiff = { onShowDiff(filePath, DiffSource.Staged) }
-                                )
+                        if (staged.isEmpty()) {
+                            Text(stringResource(R.string.no_changes_staged), modifier = Modifier.padding(16.dp))
+                        } else {
+                            LazyColumn {
+                                items(staged, key = { it }) { filePath ->
+                                    val isSelected = filePath in state.selectedStaged
+                                    FileSelectionRow(
+                                        filePath, isSelected, onToggle = { onToggleStaged(filePath) },
+                                        change = state.status.stagedChanges[filePath],
+                                        onViewDiff = { onShowDiff(filePath, DiffSource.Staged) }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-        OutlinedTextField(
-            modifier = Modifier
-                .fillMaxWidth(),
-            state = commitMessageState,
-            label = { Text(stringResource(R.string.commit_message)) },
-        )
-        OutlinedTextField(
-            modifier = Modifier.fillMaxWidth(),
-            state = commitDescriptionState,
-            label = { Text(stringResource(R.string.commit_description)) },
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4)
-        )
-        Button(
-            modifier = Modifier
-                .fillMaxWidth(),
-            onClick = {
-                val message = commitMessage(
-                    commitMessageState.text.toString(), commitDescriptionState.text.toString()
-                )
-                onCommit(message) {
-                    commitMessageState.edit { delete(0, length) }
-                    commitDescriptionState.edit { delete(0, length) }
-                }
-            }
-        ) {
-            Text(
-                stringResource(R.string.commit),
-                style = MaterialTheme.typography.titleMedium
+            OutlinedTextField(
+                modifier = Modifier
+                    .fillMaxWidth(),
+                state = commitMessageState,
+                label = { Text(stringResource(R.string.commit_message)) },
             )
+            OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                state = commitDescriptionState,
+                label = { Text(stringResource(R.string.commit_description)) },
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4)
+            )
+            Button(
+                modifier = Modifier
+                    .fillMaxWidth(),
+                onClick = {
+                    val message = commitMessage(
+                        commitMessageState.text.toString(), commitDescriptionState.text.toString()
+                    )
+                    onCommit(message) {
+                        commitMessageState.edit { delete(0, length) }
+                        commitDescriptionState.edit { delete(0, length) }
+                    }
+                }
+            ) {
+                Text(
+                    stringResource(R.string.commit),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
         }
     }
 }
