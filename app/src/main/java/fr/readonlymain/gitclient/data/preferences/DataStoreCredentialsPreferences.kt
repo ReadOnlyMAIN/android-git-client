@@ -24,6 +24,10 @@ class DataStoreCredentialsPreferences @Inject constructor(
         persistence.update { it + credential }
     }
 
+    override suspend fun updateCredential(credential: GitCredential) = withContext(Dispatchers.IO) {
+        persistence.update { list -> list.map { if (it.id == credential.id) credential else it } }
+    }
+
     override suspend fun deleteCredential(id: String) = withContext(Dispatchers.IO) {
         persistence.update { list -> list.filter { it.id != id } }
     }

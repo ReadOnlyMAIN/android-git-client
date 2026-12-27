@@ -121,4 +121,19 @@ class SettingsViewModelTest {
         assertThat(credentials.credentialsFlow.first()).isEmpty()
         assertThat(vm.uiEvent.first()).isInstanceOf(UiEvent.Error::class.java)
     }
+
+    @Test fun `editing keeps the token only while the address is unchanged`() = runTest {
+        val credentials = FakeCredentialsPreferences()
+        credentials.addCredential(GitCredential(id = "1", accountName = "a", username = "u", token = "secret"))
+        val vm = SettingsViewModel(credentials, FakeGitConfigPreferences(), FakeThemePreferences())
+        vm.uiState.first { it.credentialsReadable }
+
+        vm.saveCredential(CredentialDraft("1", "renamed", "u", "", "https://github.com")).join()
+        assertThat(credentials.credentialsFlow.first().single().token).isEqualTo("secret")
+        assertThat(credentials.credentialsFlow.first().single().accountName).isEqualTo("renamed")
+
+        vm.saveCredential(CredentialDraft("1", "renamed", "u", "", "https://example.com")).join()
+        assertThat(credentials.credentialsFlow.first().single().providerUrl).isEqualTo("https://github.com")
+        assertThat(vm.uiEvent.first()).isInstanceOf(UiEvent.Error::class.java)
+    }
 }

@@ -14,6 +14,10 @@ class FakeCredentialsPreferences : CredentialsPreferences {
         _credentials.update { it + credential }
     }
 
+    override suspend fun updateCredential(credential: GitCredential) {
+        _credentials.update { list -> list.map { if (it.id == credential.id) credential else it } }
+    }
+
     override suspend fun deleteCredential(id: String) {
         _credentials.update { list -> list.filter { it.id != id } }
     }

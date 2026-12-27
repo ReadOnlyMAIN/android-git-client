@@ -1,5 +1,13 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.DEFAULT_PROVIDER_URL
+import fr.readonlymain.gitclient.data.model.isValidProviderUrl
+import fr.readonlymain.gitclient.ui.viewmodel.CredentialDraft
+import fr.readonlymain.gitclient.ui.viewmodel.CredentialSummary
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,18 +41,27 @@ import androidx.compose.ui.window.SecureFlagPolicy
 @Composable
 fun GitCredentialDialog(
     onDismiss: () -> Unit,
-    onConfirm: (String, String, String) -> Unit
+    onConfirm: (CredentialDraft) -> Unit,
+    edited: CredentialSummary? = null
 ) {
-    var username by remember { mutableStateOf("") }
-    var accountName by remember { mutableStateOf("") }
+    var username by remember { mutableStateOf(edited?.username.orEmpty()) }
+    var accountName by remember { mutableStateOf(edited?.accountName.orEmpty()) }
+    var providerUrl by remember { mutableStateOf(edited?.providerUrl ?: DEFAULT_PROVIDER_URL) }
     var token by remember { mutableStateOf("") }
+    val validUrl = isValidProviderUrl(providerUrl.trim())
+    val keepsToken = edited != null && providerUrl.trim() == edited.providerUrl
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Git credentials") },
+        title = {
+            Text(if (edited == null) "Add Git credentials" else stringResource(R.string.credential_edit_title))
+        },
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = accountName,
                     onValueChange = { accountName = it },
@@ -58,9 +75,21 @@ fun GitCredentialDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
+                    value = providerUrl,
+                    onValueChange = { providerUrl = it },
+                    label = { Text(stringResource(R.string.credential_url)) },
+                    supportingText = { Text(stringResource(R.string.credential_url_help)) },
+                    isError = !validUrl,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
                     value = token,
                     onValueChange = { token = it },
                     label = { Text("Personal Access Token (PAT)") },
+                    supportingText = if (keepsToken) {
+                        { Text(stringResource(R.string.credential_keep_token)) }
+                    } else null,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -68,8 +97,11 @@ fun GitCredentialDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(accountName, username, token) },
-                enabled = accountName.isNotBlank() && username.isNotBlank() && token.isNotBlank()
+                onClick = {
+                    onConfirm(CredentialDraft(edited?.id, accountName, username, token, providerUrl.trim()))
+                },
+                enabled = accountName.isNotBlank() && username.isNotBlank() && validUrl &&
+                    (keepsToken || token.isNotBlank())
             ) { Text("Save") }
         },
         dismissButton = {

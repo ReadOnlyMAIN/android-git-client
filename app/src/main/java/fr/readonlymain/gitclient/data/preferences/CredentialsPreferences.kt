@@ -7,5 +7,6 @@ interface CredentialsPreferences {
     val credentialsFlow: Flow<List<GitCredential>>
 
     suspend fun addCredential(credential: GitCredential)
+    suspend fun updateCredential(credential: GitCredential)
     suspend fun deleteCredential(id: String)
 }
