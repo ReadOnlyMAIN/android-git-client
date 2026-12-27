@@ -1,5 +1,14 @@
 package fr.readonlymain.gitclient.ui.components.repositories
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import fr.readonlymain.gitclient.data.model.Repository
+import fr.readonlymain.gitclient.data.model.findRepositoryByRemote
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,8 +44,10 @@ import fr.readonlymain.gitclient.R
  */
 @Composable
 fun CloneRepositoryDialog(
-    onConfirm: (String, Uri?) -> Unit,
-    onDismiss: () -> Unit
+    onConfirm: (url: String, directory: Uri?, useAsDefault: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    repositories: List<Repository> = emptyList(),
+    defaultDirectory: String? = null
 ) {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     val directoryPickerLauncher = rememberLauncherForActivityResult(
@@ -46,6 +57,10 @@ fun CloneRepositoryDialog(
     }
 
     var repoUrl by remember { mutableStateOf("") }
+    // Null until ticked or unticked: the default folder is ticked while it is the one in use.
+    var defaultChoice by remember { mutableStateOf<Boolean?>(null) }
+    val useAsDefault = defaultChoice ?: (selectedUri == null && defaultDirectory != null)
+    val existing = findRepositoryByRemote(repositories, repoUrl)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -72,21 +87,41 @@ fun CloneRepositoryDialog(
                     Text("Directory")
                 }
 
-                selectedUri?.let {
+                val folder = selectedUri?.path?.split(":")?.lastOrNull() ?: defaultDirectory
+                if (folder != null) {
                     Text(
-                        text = "Selected: ${it.path?.split(":")?.lastOrNull()}",
+                        text = stringResource(R.string.clone_selected_folder, folder),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(useAsDefault, role = Role.Checkbox) { defaultChoice = it }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Checkbox(checked = useAsDefault, onCheckedChange = null)
+                        Text(stringResource(R.string.clone_use_as_default))
+                    }
+                }
+
+                if (existing != null) {
+                    Text(
+                        text = stringResource(R.string.clone_duplicate, existing.name, existing.localPath),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = (repoUrl.isNotBlank() && selectedUri != null),
-                onClick = { onConfirm(repoUrl, selectedUri) }
+                enabled = repoUrl.isNotBlank() && (selectedUri != null || defaultDirectory != null),
+                onClick = { onConfirm(repoUrl, selectedUri, useAsDefault) }
             ) {
-                Text("Clone")
+                Text(if (existing == null) "Clone" else stringResource(R.string.clone_anyway))
             }
         },
         dismissButton = {

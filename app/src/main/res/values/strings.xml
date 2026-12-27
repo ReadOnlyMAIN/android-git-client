@@ -70,4 +70,8 @@
     <string name="reset_blocked">These untracked files would be overwritten, move them first: %1$s</string>
     <string name="reset_acknowledge">I understand what will be lost</string>
     <string name="reset_confirm">Reset</string>
+    <string name="clone_selected_folder">Selected: %1$s</string>
+    <string name="clone_use_as_default">Use this folder by default</string>
+    <string name="clone_duplicate">This remote is already cloned as %1$s, in %2$s.</string>
+    <string name="clone_anyway">Clone anyway</string>
 </resources>

@@ -28,6 +28,7 @@ class DataStoreRepositoriesPreferences @Inject constructor(
         private val REPOSITORIES_KEY = stringPreferencesKey("repositories_json")
         private val SELECTED_REPO_KEY = stringPreferencesKey("selected_repo")
         private val SELECTED_BRANCH_KEY = stringPreferencesKey("selected_branch")
+        private val CLONE_DIRECTORY_KEY = stringPreferencesKey("clone_directory")
     }
 
     /**
@@ -43,6 +44,15 @@ class DataStoreRepositoriesPreferences @Inject constructor(
 
     override val selectedRepoFlow: Flow<String?> =
         context.dataStore.data.map { it[SELECTED_REPO_KEY] }
+    override val cloneDirectoryFlow: Flow<String?> =
+        context.dataStore.data.map { it[CLONE_DIRECTORY_KEY] }
+
+    override suspend fun saveCloneDirectory(path: String?) {
+        context.dataStore.edit { preferences ->
+            if (path == null) preferences.remove(CLONE_DIRECTORY_KEY) else preferences[CLONE_DIRECTORY_KEY] = path
+        }
+    }
+
     override val selectedBranchFlow: Flow<String?> =
         context.dataStore.data.map { it[SELECTED_BRANCH_KEY] }
 
