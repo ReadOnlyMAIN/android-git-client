@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.SyncSettings
+import fr.readonlymain.gitclient.data.preferences.SyncPreferences
 import fr.readonlymain.gitclient.data.model.DEFAULT_PROVIDER_URL
 import fr.readonlymain.gitclient.data.model.isValidProviderUrl
 import kotlinx.coroutines.flow.first
@@ -51,14 +53,16 @@ data class SettingsUiState(
     val credentialsReadable: Boolean = false,
     val isSaving: Boolean = false,
     /** Null until read: no picture must be requested before knowing the user's choice. */
-    val showAvatars: Boolean? = null
+    val showAvatars: Boolean? = null,
+    val sync: SyncSettings = SyncSettings()
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val credentialsPreferences: CredentialsPreferences,
     private val gitConfigPreferences: GitConfigPreferences,
-    private val themePreferences: ThemePreferences
+    private val themePreferences: ThemePreferences,
+    private val syncPreferences: SyncPreferences
 ) : ViewModel() {
     private val state = MutableStateFlow(SettingsUiState())
     val uiState = state.asStateFlow()
@@ -83,6 +87,9 @@ class SettingsViewModel @Inject constructor(
         observe(gitConfigPreferences.gitConfigurationFlow, "Cannot read Git configuration") { config ->
             state.update { it.copy(gitConfig = config) }
         }
+        observe(syncPreferences.syncSettingsFlow, "Cannot read synchronization settings") { sync ->
+            state.update { it.copy(sync = sync) }
+        }
         observe(themePreferences.getTheme(), "Cannot read theme preferences") { theme ->
             state.update { it.copy(theme = theme) }
         }
@@ -104,6 +111,9 @@ class SettingsViewModel @Inject constructor(
             }
         }
     }
+
+    fun setSyncSettings(settings: SyncSettings) =
+        write("Cannot save synchronization settings") { syncPreferences.setSyncSettings(settings) }
 
     fun addCredential(name: String, username: String, token: String, onSuccess: () -> Unit = {}) =
         saveCredential(CredentialDraft(null, name, username, token, DEFAULT_PROVIDER_URL), onSuccess)

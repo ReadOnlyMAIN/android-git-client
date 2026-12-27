@@ -11,6 +11,9 @@ fun interface LocalNetworkGate {
     /** Returns once [url] may be contacted, or throws if the user refused. */
     suspend fun awaitAccess(url: String)
 
+    /** Whether [url] can be reached without asking the user anything. */
+    suspend fun isAllowed(url: String): Boolean = true
+
     companion object {
         val Open = LocalNetworkGate {}
     }

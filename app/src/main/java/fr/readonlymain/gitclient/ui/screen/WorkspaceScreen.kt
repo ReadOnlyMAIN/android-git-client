@@ -1,5 +1,9 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import fr.readonlymain.gitclient.ui.components.workspace.ResetDialog
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.SheetValue
@@ -49,6 +53,8 @@ import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceFileLists
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceToolbar
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceViewModel
 
+val LocalFetchedRepositories = staticCompositionLocalOf<Flow<String>> { emptyFlow() }
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WorkspaceScreen(
@@ -72,6 +78,12 @@ fun WorkspaceScreen(
     }
 
     ObserveUiEvents(viewModel.uiEvent, snackbarHostState)
+
+    // An automatic fetch changes what the history should show.
+    val fetched = LocalFetchedRepositories.current
+    LaunchedEffect(fetched, viewModel) {
+        fetched.collect { viewModel.onResume() }
+    }
 
     var showFileSheet by remember { mutableStateOf(false) }
     var showCommitSheet by remember { mutableStateOf(false) }

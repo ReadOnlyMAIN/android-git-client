@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.data.model.SyncSettings
+import fr.readonlymain.gitclient.ui.components.settings.SyncSettingsCard
+import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.ui.viewmodel.CredentialSummary
 import fr.readonlymain.gitclient.ui.viewmodel.CredentialDraft
 import androidx.compose.foundation.layout.Column
@@ -48,7 +51,8 @@ fun SettingsScreen(
     onSaveCredential: (CredentialDraft, () -> Unit) -> Unit,
     onDeleteCredential: (String) -> Unit,
     onSaveGitConfig: (String, String, () -> Unit) -> Unit,
-    onShowAvatarsChange: (Boolean) -> Unit = {}
+    onShowAvatarsChange: (Boolean) -> Unit = {},
+    onSyncChange: (SyncSettings) -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
     val credentials = state.credentials
@@ -155,6 +159,17 @@ fun SettingsScreen(
                 Text("Download author pictures", style = MaterialTheme.typography.bodyLarge)
             }
         }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            text = stringResource(R.string.sync_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+        )
+
+        SyncSettingsCard(state.sync, onSyncChange)
 
         Spacer(Modifier.height(24.dp))
 

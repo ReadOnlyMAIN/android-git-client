@@ -44,6 +44,10 @@ class AndroidLocalNetworkGate @Inject constructor(
         }
     }
 
+    override suspend fun isAllowed(url: String): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN || isGranted() ||
+            !withContext(Dispatchers.IO) { isLocalNetworkUrl(url) }
+
     private fun isGranted() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
         context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
 }

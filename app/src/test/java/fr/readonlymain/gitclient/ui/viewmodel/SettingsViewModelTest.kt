@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.preferences.FakeSyncPreferences
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import fr.readonlymain.gitclient.data.model.GitConfig
@@ -26,7 +27,7 @@ class SettingsViewModelTest {
         credentials.addCredential(GitCredential(accountName = "account", username = "user", token = "do-not-expose"))
         config.setGitConfig(GitConfig(name = "Author", email = "author@example.invalid"))
         theme.setTheme(ThemeMode.DARK)
-        val vm = SettingsViewModel(credentials, config, theme)
+        val vm = SettingsViewModel(credentials, config, theme, FakeSyncPreferences())
         assertThat(vm.uiState.value.credentials.single().accountName).isEqualTo("account")
         assertThat(vm.uiState.value.toString()).doesNotContain("do-not-expose")
         assertThat(vm.uiState.value.gitConfig.name).isEqualTo("Author")
@@ -34,7 +35,7 @@ class SettingsViewModelTest {
     }
 
     @Test fun `author pictures are shown until the user turns them off`() = runTest {
-        val vm = SettingsViewModel(credentials, config, theme)
+        val vm = SettingsViewModel(credentials, config, theme, FakeSyncPreferences())
         assertThat(vm.uiState.value.showAvatars).isTrue()
         vm.setShowAvatars(false).join()
         assertThat(vm.uiState.value.showAvatars).isFalse()
@@ -44,7 +45,7 @@ class SettingsViewModelTest {
         val failing = object : CredentialsPreferences by credentials {
             override val credentialsFlow = flow<List<GitCredential>> { error("sensitive-payload") }
         }
-        val vm = SettingsViewModel(failing, config, theme)
+        val vm = SettingsViewModel(failing, config, theme, FakeSyncPreferences())
         assertThat(vm.uiState.value.credentialsReadable).isFalse()
         val error = vm.uiEvent.first() as UiEvent.Error
         assertThat(error.message).isEqualTo("Cannot read saved credentials")
@@ -57,7 +58,7 @@ class SettingsViewModelTest {
         val failing = object : CredentialsPreferences by credentials {
             override suspend fun addCredential(credential: GitCredential) { error("token-secret") }
         }
-        val vm = SettingsViewModel(failing, config, theme)
+        val vm = SettingsViewModel(failing, config, theme, FakeSyncPreferences())
         var callback = false
         vm.addCredential("account", "user", "token") { callback = true }.join()
         assertThat(callback).isFalse()
@@ -69,7 +70,7 @@ class SettingsViewModelTest {
     }
 
     @Test fun `successful writes update data and close the form only after persistence`() = runTest {
-        val vm = SettingsViewModel(credentials, config, theme)
+        val vm = SettingsViewModel(credentials, config, theme, FakeSyncPreferences())
         var saved = false
         vm.addCredential("account", "user", "token") { saved = true }.join()
         assertThat(saved).isTrue()
@@ -89,7 +90,7 @@ class SettingsViewModelTest {
                 emit(emptyList<GitCredential>())
             }
         }
-        val vm = SettingsViewModel(flaky, config, theme)
+        val vm = SettingsViewModel(flaky, config, theme, FakeSyncPreferences())
         vm.uiEvent.first()
         assertThat(vm.uiState.value.credentialsReadable).isFalse()
         fail = false
@@ -101,7 +102,7 @@ class SettingsViewModelTest {
         val slow = object : CredentialsPreferences by credentials {
             override suspend fun addCredential(credential: GitCredential) = awaitCancellation()
         }
-        val vm = SettingsViewModel(slow, config, theme)
+        val vm = SettingsViewModel(slow, config, theme, FakeSyncPreferences())
         vm.uiEvent.test {
             val job = vm.addCredential("account", "user", "token")
             assertThat(vm.uiState.value.isSaving).isTrue()
@@ -115,7 +116,7 @@ class SettingsViewModelTest {
         val failing = object : CredentialsPreferences by credentials {
             override val credentialsFlow = flow<List<GitCredential>> { error("lost key") }
         }
-        val vm = SettingsViewModel(failing, config, theme)
+        val vm = SettingsViewModel(failing, config, theme, FakeSyncPreferences())
         vm.uiEvent.first()
         vm.addCredential("account", "user", "token").join()
         assertThat(credentials.credentialsFlow.first()).isEmpty()
@@ -125,7 +126,7 @@ class SettingsViewModelTest {
     @Test fun `editing keeps the token only while the address is unchanged`() = runTest {
         val credentials = FakeCredentialsPreferences()
         credentials.addCredential(GitCredential(id = "1", accountName = "a", username = "u", token = "secret"))
-        val vm = SettingsViewModel(credentials, FakeGitConfigPreferences(), FakeThemePreferences())
+        val vm = SettingsViewModel(credentials, FakeGitConfigPreferences(), FakeThemePreferences(), FakeSyncPreferences())
         vm.uiState.first { it.credentialsReadable }
 
         vm.saveCredential(CredentialDraft("1", "renamed", "u", "", "https://github.com")).join()

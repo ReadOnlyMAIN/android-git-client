@@ -79,4 +79,14 @@
     <string name="credential_url">Server or repository URL</string>
     <string name="credential_url_help">HTTPS. The token is only sent to this address.</string>
     <string name="credential_keep_token">Leave empty to keep the saved token</string>
+    <string name="sync_title">Synchronization</string>
+    <string name="sync_on_open">Fetch when the app opens</string>
+    <string name="sync_explanation">Automatic fetch never merges, pushes or changes your files.</string>
+    <string name="sync_periodic">Fetch in the background</string>
+    <string name="sync_off">Off</string>
+    <string name="sync_hourly">Every hour</string>
+    <string name="sync_six_hours">Every 6 hours</string>
+    <string name="sync_daily">Once a day</string>
+    <string name="sync_unmetered">Unmetered networks only</string>
+    <string name="sync_battery">Background fetch also waits while the battery is low.</string>
 </resources>
