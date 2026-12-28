@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import fr.readonlymain.gitclient.data.model.GitConfig
@@ -115,7 +116,10 @@ class WorkspaceWorkflowTest {
         compose.waitUntil(10_000) { vm.stagedFiles.value.contains("file.txt") }
         compose.onNodeWithText("New Commit").performClick()
         compose.onNodeWithText("Commit message").performTextInput("Compact commit")
-        compose.onNodeWithText("Commit", useUnmergedTree = true).performClick()
+        // The keyboard moves the button while it opens: close it, or the tap can land beside it.
+        Espresso.closeSoftKeyboard()
+        compose.waitForIdle()
+        compose.onNodeWithText("Commit", useUnmergedTree = true).performScrollTo().performClick()
         compose.waitUntil(10_000) { vm.commitsByRepo.value.any { it.commitMessage == "Compact commit" } }
         compose.waitForIdle()
         compose.onNodeWithText("Review commit").assertDoesNotExist()
