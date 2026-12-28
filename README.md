@@ -14,9 +14,142 @@ AGit Client is an open-source Android application designed to provide a clean, f
 
 The project focuses on simplicity, responsiveness, and modern Android UI/UX while progressively integrating more advanced Git features.
 
-⚠️ **Current UI status:**
-The v0.1 interface primarily targets **tablets and large screens**.
-Smartphone layouts are part of the v0.2 development code. They still require validation and refinement.
+This README describes the **v0.2 development code** (the `0.2` branch). It is pre-release software: keep your work pushed or backed up.
+
+**Contents:** [Installation](#-installation) · [User guide](#-user-guide) · [Limitations](#-limitations) · [Privacy and security](#-privacy-and-security) · [Contributing](#-contributing)
+
+# 📸 Screenshots
+
+The v0.1 interface on a tablet.
+
+<img width="2944" height="1840" alt="Workspace screen" src="https://github.com/user-attachments/assets/3f042ce8-9564-44ab-83ca-d15dc49b5d16" />
+
+<img width="2944" height="1840" alt="Settings screen" src="https://github.com/user-attachments/assets/4e9a5569-3e5c-4a84-b02e-c316cd80159c" />
+
+# 📦 Installation
+
+Requires **Android 14 or later**. The interface is in English only.
+
+* **Published pre-release:** [AGit Client 0.1.0](https://github.com/ReadOnlyMAIN/android-git-client/releases/tag/0.1.0) provides an APK. It is much older than this guide: it has no SSH, diffs, reset or background fetch.
+* **Current code:** no APK is published yet, [build it from source](#-build-from-source).
+
+# 📖 User guide
+
+The app has three screens: **Workspace**, **Repositories** and **Settings**.
+
+## 1. First setup
+
+1. In **Repositories**, tap **Allow permission** and grant access to all files. Repositories are ordinary folders, so that other applications (Godot, a text editor) can edit them.
+2. In **Settings > Git configuration**, enter your name and email. Committing fails without them.
+3. For a private repository, or to push, add a [credential (HTTPS)](#https-token) or an [SSH key](#ssh-key).
+
+## 2. Connect to your server
+
+### HTTPS token
+
+1. Create a Personal Access Token on your Git host, with read and write access to your repositories.
+2. In **Settings > Git credentials (HTTP)**, tap **Add Git credential**.
+3. Enter an account name (a label of your choice), your username or email, the token and the server or repository URL. The URL defaults to `https://github.com`.
+
+The token is only sent to that address. A URL with a path limits it to that one repository. To keep the saved token while editing a credential, leave the token field empty; changing the URL requires typing it again.
+
+### SSH key
+
+1. In **Settings > SSH keys**, tap **Add SSH key**. Enter a name and the server (for example `github.com`): the key is only offered to that server.
+2. Leave **Private key** empty to generate a key, or paste an existing **RSA or ECDSA** key and its passphrase. **Ed25519 keys are not supported.**
+3. Tap **Copy public key** and add it to your account on the server.
+4. Use an SSH URL, such as `git@github.com:user/project.git` or `ssh://git@host:port/user/project.git`.
+
+The first connection to a server fails and asks whether to trust it. Compare the fingerprint with the one published by the server owner ([GitHub's fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)), tap **Trust**, then run the operation again. If a trusted server later presents another key, the connection is refused; use **Forget** under **Trusted SSH servers** only if you expected the change.
+
+## 3. Add a repository
+
+Tap **+** in **Repositories**.
+
+* **Clone:** enter an HTTPS or SSH URL and choose a folder. A subfolder named after the repository is created in it, and must not exist yet. You can keep the folder as the default.
+* **Import:** choose a folder that already contains a `.git` directory.
+
+Choose a folder in the internal storage or on an SD card. Cloud and document providers are not supported.
+
+Tap a repository card to change its name or the URL of its `origin` remote. **Delete** only removes it from the list, unless you tick **Also delete the repository files**, which permanently deletes the folder, including uncommitted and unpushed work.
+
+## 4. Work in a repository
+
+In **Workspace**, the toolbar selects the repository and the branch, then offers **Synchronize** (fetch), **Pull** and **Push**. A badge on Pull or Push means there is something to receive or send. Tap a running operation again to cancel it.
+
+On a phone, the toolbar floats at the bottom. **New Commit** opens the commit panel, and the arrow next to it opens **Changes**, the file lists. On a larger screen, the file lists are always visible.
+
+### Stage and commit
+
+1. Tick files under **Unstaged**, then stage the selection, or stage all files. The button next to a file shows its changes.
+2. Write a commit message, optionally a description, and tap **Commit**.
+3. Tap **Push**. A new branch is published on its first push.
+
+The **bin** button discards the selected unstaged changes, or all of them if nothing is selected. It asks for confirmation; **untracked files are permanently deleted**.
+
+### History
+
+| Mark | Meaning |
+|---|---|
+| Filled dot (author picture on a phone) | Local and on the remote |
+| Ring | Local only, not pushed |
+| Thin grey bar | On the remote only, pull to get it |
+
+Tap a commit to see its details and changed files, copy its hash, or use **Reset here**:
+
+| Mode | Effect |
+|---|---|
+| Soft | Moves the branch; changes stay staged |
+| Mixed | Moves the branch and unstages; files are not modified |
+| Hard | Moves the branch and overwrites tracked files; uncommitted changes are lost |
+
+The app states what will be lost before resetting.
+
+### Branches
+
+The branch selector switches branches and creates them from any existing one. Selecting a remote branch creates a local branch that tracks it. The current branch cannot be deleted. Deleting a branch that only exists on the remote, or ticking **Also delete remote branch**, **deletes it on the server**.
+
+### Merge conflicts
+
+If a pull stops on conflicts, a banner shows how many files are affected. The app has no conflict editor:
+
+1. Edit the conflicted files in another application and remove the conflict markers.
+2. Back in AGit Client, tick those files and stage them.
+3. Commit to finish the merge.
+
+**Abort** cancels the merge instead, and discards the conflict resolutions and merged changes.
+
+## 5. Settings
+
+* **Theme:** light, dark or system.
+* **Privacy > Download author pictures:** on by default, see [Privacy and security](#-privacy-and-security).
+* **Synchronization:** optionally fetch when the app opens, or in the background every hour, 6 hours or day. Both are off by default. Background fetch uses unmetered networks only unless you change it, and waits while the battery is low. Automatic fetch never merges, pushes or changes your files.
+
+## Background transfers
+
+Clone, fetch, pull and push continue when you leave the app, with a progress notification. **Cancel** in the notification stops all transfers. A transfer interrupted because the app was stopped is not resumed; after an interrupted clone, delete the partial folder before cloning again.
+
+## Permissions
+
+* **All files access:** to read and write your repositories.
+* **Notifications:** progress and result of transfers. Transfers also work without it.
+* **Local network:** requested on Android 17, only for Git servers on your local network.
+* **Run at startup:** keeps the periodic background fetch scheduled after a restart.
+
+# 🚫 Limitations
+
+* **No Git LFS and no submodules:** LFS files are not downloaded and submodules are not cloned. Check this for game projects that store assets with LFS.
+* No creation of a new empty repository, and no adding of remotes.
+* No merging or rebasing of a chosen branch, cherry-pick, revert, stash, tags or force push.
+* No conflict editor.
+* Plain `http://` remotes do not work: use HTTPS or SSH.
+* Diffs are not shown for binary files or files over 1 MB, and long diffs are cut after 2,000 lines.
+
+# 🔒 Privacy and security
+
+* Tokens and SSH private keys are encrypted with a key held by the Android Keystore.
+* App settings are excluded from Android backups and device transfers: after changing device, add your repositories, credentials and keys again. Repository folders are not affected.
+* With **Download author pictures** on, the app requests pictures from GitHub and Gravatar; Gravatar receives a hash of each author's email address.
 
 # 📱 Tech Stack
 
@@ -80,79 +213,19 @@ Please keep the codebase clean and consistent with the existing architecture and
 See [Architecture](docs/ARCHITECTURE.md) and [Testing and release validation](docs/TESTING.md) for implementation boundaries and verification commands.
 Follow the phase ordering in [ROADMAP.md](ROADMAP.md): internal reliability work comes before new functionality or UX/UI changes.
 
-# ✨ Features
-
-## Current Features (v0.1)
-
-* HTTP(S) Git connections *(no SSH yet)*
-* Repository cloning/import
-* Repository list management
-* Git credential storage and management *(in-place credential editing is not yet implemented)*
-* Fetch, Pull, Commit and Push
-
-## Already present in the v0.2 development code
-
-* Responsive workspace and selection dialogs for compact screens
-* Local branch creation, checkout, and deletion, with an optional remote deletion action
-* Cancellation controls for fetch, pull, and push
-* Automatic creation of a repository subfolder when cloning
-* Clone, fetch, pull and push continue in the background, with a progress notification
-* Optional commit author pictures from GitHub and Gravatar (Settings > Privacy)
-* Confirmation before discarding changes or removing a repository
-* Banner for an interrupted merge, with the number of conflicted files and an abort action
-* Readable authentication and network errors, with the technical detail available through **Copy**
-* Cleanup of partial downloads left behind when Android kills the app during a transfer
-* A Baseline Profile to speed up startup and history scrolling
-* SSH connections, with keys generated in the app or imported (RSA or ECDSA, not Ed25519) and server fingerprints confirmed on first use
-* File statuses, diffs and commit details
-* Commit description, and a confirmed **Reset here** action
-* Editing of saved credentials
-* Default clone folder, and a warning before cloning an already registered remote
-* Optional fetch on reopening the app and periodically in the background (Settings)
-
-These implementations still require reliability and device testing; their presence does not imply release readiness.
-
-## 🚧 Roadmap
+# 🚧 Roadmap
 
 See [ROADMAP.md](ROADMAP.md) for version-specific goals, implementation status, and the separation between internal logic work and subsequent functional / UX/UI improvements.
 
-# 📦 Installation
+# 🔧 Build from source
 
-No packaged release is published yet: build the application from source.
-
-## Requirements
-
-* Android Studio, or JDK 21 and the command line
-* Android SDK platform 37.2 and build-tools 37.0.0
-* An emulator or device running Android 14 or later
-
-## Clone the repository
+You need Android Studio, or JDK 21 and the command line, with Android SDK platform 37.2 and build-tools 37.0.0.
 
 ```bash
 git clone https://github.com/ReadOnlyMAIN/android-git-client.git
 cd android-git-client
 git switch 0.2   # current development code
-```
-
-## Run from Android Studio
-
-1. Open Android Studio
-2. Select **Open**
-3. Choose the cloned project folder
-4. Sync Gradle dependencies
-5. Run the application on an emulator or Android device
-
-## Build from the command line
-
-```bash
 ./gradlew assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/`. On Windows, use `gradlew.bat`.
-
-## Permissions
-
-* **All files access:** repositories live in ordinary folders, so that other applications such as Godot can edit them.
-* **Notifications:** progress of clone, fetch, pull and push.
-* **Local network:** requested on Android 17 only for Git servers on your local network.
-* **Run at startup:** keeps the periodic background fetch, off by default, scheduled after a restart.
+The APK is written to `app/build/outputs/apk/debug/`. On Windows, use `gradlew.bat`. In Android Studio, open the cloned folder, sync Gradle and run the app.

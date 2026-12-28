@@ -57,13 +57,11 @@ HTTPS fixtures trust a certificate created for that test only and restore the JV
 
 Windows JVM file-replacement behavior is not Android's filesystem behavior. The concurrent persistence unit test verifies the transaction contract in memory; a separate instrumented test exercises 30 writes against real encrypted Android DataStore.
 
-## CI
+## Validation history
 
-The `verify` job runs JVM tests, lint and debug/release builds. Separate emulator jobs execute the Android suite on API 34 and 36. Reports are uploaded even on failure. Instrumented APK compilation alone does not count as Android execution.
+The project does not use CI: run the local checks and the Android suite, on API 34 and 36, before a release.
 
-The architecture follow-up was validated locally with Gradle 9.4.1 and then 9.6.0 / JDK 21: 76 JVM tests and successful lint/debug/release builds. The 21 instrumented tests passed on a dedicated API 36 emulator. Local build outputs were isolated from Android Studio's locked output files; the standard project paths above are used in CI.
-
-[Hosted run #5](https://github.com/ReadOnlyMAIN/android-git-client/actions/runs/38569001536), for commit `dbf718f`, passed `verify` and both API 34/36 emulator jobs with Gradle 9.6.0. This is the automated validation baseline, not a substitute for the release gates below.
+The architecture follow-up was validated locally with Gradle 9.4.1 and then 9.6.0 / JDK 21: 76 JVM tests and successful lint/debug/release builds. The 21 instrumented tests passed on a dedicated API 36 emulator. Local build outputs were isolated from Android Studio's locked output files.
 
 ## Baseline Profile and startup benchmark
 
@@ -93,7 +91,7 @@ The Android history test creates 200 commits, verifies complete and consistent r
 
 ## Release gates still requiring explicit sign-off
 
-* All CI jobs pass for the exact candidate commit.
+* Local checks and Android suites (API 34 and 36) pass for the exact candidate commit.
 * Physical smartphone/tablet checks, rotation, keyboard, accessibility and representative repository sizes.
 * Real hosting-provider authentication, revoked tokens and interrupted transfers.
 * Recovery UX for lost Keystore keys; activity recreation tests are not an end-to-end OS backup/restore test.

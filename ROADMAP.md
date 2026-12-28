@@ -10,6 +10,8 @@ This roadmap separates released functionality from ongoing development. Version 
 
 ## v0.1 — Initial pre-release baseline
 
+Published as the [0.1.0 pre-release](https://github.com/ReadOnlyMAIN/android-git-client/releases/tag/0.1.0).
+
 | Goal | Status |
 |---|---|
 | HTTP(S) Git connections | 🟢 Baseline |
@@ -20,6 +22,22 @@ This roadmap separates released functionality from ongoing development. Version 
 | Tablet and large-screen interface | 🟢 Baseline |
 
 ## v0.2 — In development
+
+### Next steps
+
+Status on 2026-12-28, in order of priority.
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Run the instrumented tests locally on API 34 and 36. The last hosted run, before CI was removed, failed on API 34 for commit `0206f51` while API 36 passed | 🔴 Cause not investigated |
+| 2 | Use the configured name and email for merge commits created by a pull. `pull` sets no identity, so JGit takes it from the repository or system configuration | 🔴 Found by reading the code; reproduce with a test first |
+| 3 | Finish the end-to-end checks: Godot editing step, interrupted clone and push, clone and push over SSH with a key registered at a hosting provider | 🔴 Pending |
+| 4 | Validate the Phase 2 features on physical devices, including TalkBack | 🔴 Pending |
+| 5 | Measure battery-related use (CPU, storage, network) before and after the history cache | 🔴 Pending |
+| 6 | Prepare the release: set `versionName` and increase `versionCode`, sign with the same key as the 0.1.0 APK so that it installs as an update, and repeat the smoke test | 🔴 Planned |
+| 7 | Merge `0.2` into `main`, which has one README commit that `0.2` lacks, then tag and publish the APK | 🔴 Planned |
+
+Git LFS and submodules are not supported. Decide whether v0.2 needs them for Godot projects, or move them to a later version.
 
 ### Phase 1 — Correct, optimize, and stabilize existing logic
 
@@ -76,7 +94,6 @@ Correcting the data and behavior behind the existing interface is in scope. New 
 | Add integration tests using temporary Git repositories and local remotes | 🟢 Implemented — local tests passed |
 | Cover staging, deleted files, conflicts, branch operations, rejected pushes, and destructive operations | 🟢 Implemented — local tests passed |
 | Cover duplicate imports, repository switching, concurrent operations, cancellation, and persistence failures | 🟢 Implemented — local tests passed |
-| Add CI checks for unit tests, Android lint, and debug / release compilation | 🟢 Implemented — hosted logic-cleanup run passed |
 
 **Phase 1 completion criteria:** regression tests cover the corrected logic; supported existing Git workflows pass; cancellation and failure paths leave consistent state; no UI additions, removals, or modifications are included. Device validation must also check that existing layouts and interactions remain unchanged.
 
@@ -90,7 +107,7 @@ The initial logic cleanup introduced a 58-test JVM suite. The Android/architectu
 
 The local checks cover unit / integration tests, Android lint, debug and release builds (including R8), and compilation of instrumented tests. Lint warnings remain; a successful build is not a claim that lint is warning-free.
 
-The original hosted logic-cleanup CI passed. The follow-up adds real loopback HTTPS tests, Android Keystore/DataStore instrumentation, Compose workflows, activity recreation, and emulator CI jobs. See [Testing and release validation](docs/TESTING.md) for the distinction between implemented tests and remaining release sign-off.
+The project does not use CI: checks are run locally. The follow-up adds real loopback HTTPS tests, Android Keystore/DataStore instrumentation, Compose workflows and activity recreation. See [Testing and release validation](docs/TESTING.md) for the distinction between implemented tests and remaining release sign-off.
 
 Credentials are restricted by their stored `providerUrl` (default: GitHub), and cross-origin HTTP redirects are rejected. Broader credential-association controls remain a Phase 2 UI task. Unsupported document-picker providers are now reported through the existing error snackbar.
 
@@ -106,13 +123,10 @@ This follow-up changes presentation wiring and testability, not the visual desig
 | Preserve full branch identity across multiple remotes | 🟢 Implemented — regression tests |
 | Add real loopback HTTPS authentication, redirect and cancellation tests | 🟢 Implemented — local tests passed |
 | Test actual Android Keystore, persistence, UI workflows and activity recreation | 🟢 Implemented — 21 instrumented tests passed locally on API 36 |
-| Execute Android tests in CI on API 34 and 36 | 🟢 Implemented — both hosted emulator jobs passed |
 
 Physical-device testing, real hosting-provider checks, recovery UX, and a signed release smoke test remain release gates. This section does not declare the application production-ready solely because builds or tests pass.
 
 Local follow-up validation: 76 JVM tests passed, lint completed without errors, debug/release APKs built, and the 21-test Android suite passed on an isolated API 36 emulator. The 200-commit history diagnostic recorded 648 ms for the first read and 313 ms for the repeated read on that emulator; this is not a large-repository performance guarantee.
-
-Hosted follow-up validation: [Android checks run #5](https://github.com/ReadOnlyMAIN/android-git-client/actions/runs/38569001536) passed all three jobs (`verify`, API 34, API 36) for commit `dbf718f`, including the Gradle 9.6.0 wrapper update. Local Gradle 9.6.0 checks also passed.
 
 #### Next step before Phase 2
 
