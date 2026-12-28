@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,8 +40,6 @@ fun CommitItem(
     onClick: () -> Unit = {}
 ) {
     val clipboard = LocalClipboard.current
-    val hashCopied = stringResource(R.string.hash_copied)
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val rowHeight = 56.dp
@@ -148,7 +145,7 @@ fun CommitItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            SuggestionChip(
+            AssistChip(
                 modifier = Modifier.width(80.dp),
                 onClick = {
                     scope.launch {
@@ -158,11 +155,6 @@ fun CommitItem(
                             )
                         )
                     }
-                    android.widget.Toast.makeText(
-                        context,
-                        hashCopied,
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
                 },
                 label = {
                     Text(

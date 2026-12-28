@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -48,7 +49,7 @@ fun GitCredentialDialog(
     var username by remember { mutableStateOf(edited?.username.orEmpty()) }
     var accountName by remember { mutableStateOf(edited?.accountName.orEmpty()) }
     var providerUrl by remember { mutableStateOf(edited?.providerUrl ?: DEFAULT_PROVIDER_URL) }
-    var token by remember { mutableStateOf("") }
+    val token = remember { TextFieldState() }
     val validUrl = isValidProviderUrl(providerUrl.trim())
     val keepsToken = edited != null && providerUrl.trim() == edited.providerUrl
 
@@ -85,14 +86,12 @@ fun GitCredentialDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = token,
-                    onValueChange = { token = it },
+                OutlinedSecureTextField(
+                    state = token,
                     label = { Text(stringResource(R.string.credential_token)) },
                     supportingText = if (keepsToken) {
                         { Text(stringResource(R.string.credential_keep_token)) }
                     } else null,
-                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -100,10 +99,10 @@ fun GitCredentialDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onConfirm(CredentialDraft(edited?.id, accountName, username, token, providerUrl.trim()))
+                    onConfirm(CredentialDraft(edited?.id, accountName, username, token.text.toString(), providerUrl.trim()))
                 },
                 enabled = accountName.isNotBlank() && username.isNotBlank() && validUrl &&
-                    (keepsToken || token.isNotBlank())
+                    (keepsToken || token.text.isNotBlank())
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

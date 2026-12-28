@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.res.stringResource
 import android.os.Environment
 import androidx.compose.foundation.BorderStroke
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -25,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.Repository
 
@@ -37,24 +37,11 @@ fun RepositorySelectorDialog(
     onDismiss: () -> Unit,
     onRepositorySelected: (String) -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 400.dp)
-                .padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            )
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = stringResource(R.string.switch_repository),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.switch_repository)) },
+        text = {
+            Column {
                 LazyColumn(verticalArrangement = spacedBy(8.dp)) {
                     items(repositories) { repo ->
                         val isSelected = repo.name == selectedRepository
@@ -62,7 +49,7 @@ fun RepositorySelectorDialog(
                             modifier = Modifier
                                 .fillMaxWidth(),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                             ),
                             border = if (isSelected) BorderStroke(
                                 width = 1.dp,
@@ -92,7 +79,7 @@ fun RepositorySelectorDialog(
                                         text = repo.localPath.removePrefix(internalStoragePath)
                                             .trimStart('/'),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.basicMarquee(),
                                         maxLines = 1
                                     )
@@ -105,6 +92,9 @@ fun RepositorySelectorDialog(
                     Text(stringResource(R.string.no_repository), modifier = Modifier.padding(16.dp))
                 }
             }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
-    }
+    )
 }

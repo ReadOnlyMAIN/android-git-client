@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.settings
 
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.imePadding
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -30,7 +32,6 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
@@ -127,7 +128,7 @@ private fun SshKeyDialog(
     var name by remember { mutableStateOf("") }
     var host by remember { mutableStateOf("github.com") }
     var privateKey by remember { mutableStateOf("") }
-    var passphrase by remember { mutableStateOf("") }
+    val passphrase = remember { TextFieldState() }
 
     AlertDialog(
         modifier = Modifier.imePadding(),
@@ -152,9 +153,8 @@ private fun SshKeyDialog(
                     supportingText = { Text(stringResource(R.string.ssh_private_key_help)) }
                 )
                 if (privateKey.isNotBlank()) {
-                    OutlinedTextField(
-                        passphrase, { passphrase = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                    OutlinedSecureTextField(
+                        passphrase, Modifier.fillMaxWidth(),
                         label = { Text(stringResource(R.string.ssh_passphrase)) }
                     )
                 }
@@ -165,7 +165,7 @@ private fun SshKeyDialog(
                 enabled = name.isNotBlank() && host.isNotBlank(),
                 onClick = {
                     if (privateKey.isBlank()) onGenerate(name, host)
-                    else onImport(name, host, privateKey, passphrase)
+                    else onImport(name, host, privateKey, passphrase.text.toString())
                 }
             ) {
                 Text(stringResource(if (privateKey.isBlank()) R.string.ssh_generate else R.string.ssh_import))
