@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.foundation.clickable
 import fr.readonlymain.gitclient.data.model.SyncSettings
 import fr.readonlymain.gitclient.ui.components.settings.SyncSettingsCard
 import androidx.compose.ui.res.stringResource
@@ -193,8 +194,7 @@ fun SettingsScreen(
         ) {
             Column {
                 ListItem(
-                    modifier = Modifier.selectable(
-                        selected = false,
+                    modifier = Modifier.clickable(
                         onClick = { showGitConfigDialog = true },
                         role = Role.Button
                     ),
@@ -251,8 +251,7 @@ fun SettingsScreen(
                 }
 
                 ListItem(
-                    modifier = Modifier.selectable(
-                        selected = false,
+                    modifier = Modifier.clickable(
                         onClick = { showAddDialog = true },
                         role = Role.Button
                     ),

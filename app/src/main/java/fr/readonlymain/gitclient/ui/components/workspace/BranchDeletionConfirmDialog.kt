@@ -1,5 +1,12 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Column
@@ -40,33 +47,27 @@ fun BranchDeletionConfirmDialog(
             if (branch.isLocal) {
                 Column {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = forceDelete, role = Role.Checkbox) { forceDelete = it }
+                            .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Checkbox(
-                            checked = forceDelete,
-                            onCheckedChange = { forceDelete = it }
-                        )
-                        Text(
-                            text = stringResource(R.string.force_delete),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Checkbox(checked = forceDelete, onCheckedChange = null)
+                        Text(stringResource(R.string.force_delete))
                     }
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = deleteRemote, enabled = branch.isRemote, role = Role.Checkbox) { deleteRemote = it }
+                            .heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Checkbox(
-                            enabled = branch.isRemote,
-                            checked = deleteRemote,
-                            onCheckedChange = { deleteRemote = it }
-                        )
-                        Text(
-                            text = stringResource(R.string.delete_remote_too),
-                            color = if (branch.isRemote) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            }
-                        )
+                        Checkbox(enabled = branch.isRemote, checked = deleteRemote, onCheckedChange = null)
+                        Text(stringResource(R.string.delete_remote_too), color = if (branch.isRemote) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
                     }
                 }
             }
@@ -75,7 +76,7 @@ fun BranchDeletionConfirmDialog(
             TextButton(
                 onClick = { onConfirm(deleteRemote, forceDelete) }
             ) {
-                Text(stringResource(R.string.delete))
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {

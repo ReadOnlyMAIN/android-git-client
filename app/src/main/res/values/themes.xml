@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.GitClient" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Follows the system theme until Compose draws; Compose provides its own app bars. -->
+    <style name="Theme.GitClient" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 </resources>

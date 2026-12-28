@@ -175,7 +175,6 @@
     <string name="more_commit_options">More commit options</string>
     <string name="new_commit">New Commit</string>
     <string name="changes">Changes</string>
-    <string name="hash_copied">Full hash copied to clipboard.</string>
     <string name="delete_branch_named">Delete branch %1$s</string>
     <string name="switch_branch">Switch branch</string>
     <string name="create_new_branch">Create new branch</string>

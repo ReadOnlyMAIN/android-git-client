@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -99,16 +102,15 @@ fun BranchCreationConfirmDialog(
                 }
 
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = overwriteExisting, role = Role.Checkbox) { overwriteExisting = it }
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Checkbox(
-                        checked = overwriteExisting,
-                        onCheckedChange = { overwriteExisting = it }
-                    )
-                    Text(
-                        text = stringResource(R.string.overwrite_branch),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Checkbox(checked = overwriteExisting, onCheckedChange = null)
+                    Text(stringResource(R.string.overwrite_branch))
                 }
             }
         },
