@@ -26,8 +26,8 @@ class SerializedGitRepository @Inject constructor(
     override suspend fun getTrackingStatus(repoPath: String, branchName: String) = locked(repoPath) { delegate.getTrackingStatus(repoPath, branchName) }
     override suspend fun fetch(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
         locked(repoPath) { delegate.fetch(repoPath, credentials, onProgress) }
-    override suspend fun pull(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
-        locked(repoPath) { delegate.pull(repoPath, credentials, onProgress) }
+    override suspend fun pull(repoPath: String, credentials: List<GitCredential>, identity: GitConfig, onProgress: (String, Float) -> Unit) =
+        locked(repoPath) { delegate.pull(repoPath, credentials, identity, onProgress) }
     override suspend fun push(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
         locked(repoPath) { delegate.push(repoPath, credentials, onProgress) }
     override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int) =

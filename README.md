@@ -40,7 +40,7 @@ The app has three screens: **Workspace**, **Repositories** and **Settings**.
 ## 1. First setup
 
 1. In **Repositories**, tap **Allow permission** and grant access to all files. Repositories are ordinary folders, so that other applications (Godot, a text editor) can edit them.
-2. In **Settings > Git configuration**, enter your name and email. Committing fails without them.
+2. In **Settings > Git configuration**, enter your name and email. Committing fails without them, and Pull can then only fast-forward, not merge.
 3. For a private repository, or to push, add a [credential (HTTPS)](#https-token) or an [SSH key](#ssh-key).
 
 ## 2. Connect to your server

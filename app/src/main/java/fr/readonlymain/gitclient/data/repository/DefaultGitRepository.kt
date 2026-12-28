@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 import org.eclipse.jgit.api.CreateBranchCommand
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.ListBranchCommand
+import org.eclipse.jgit.api.MergeCommand
+import org.eclipse.jgit.api.MergeResult
 import org.eclipse.jgit.api.PullResult
 import org.eclipse.jgit.api.RebaseCommand
 import org.eclipse.jgit.api.RebaseResult
@@ -468,14 +470,23 @@ class DefaultGitRepository(
     override suspend fun pull(
         repoPath: String,
         credentials: List<GitCredential>,
+        identity: GitConfig,
         onProgress: (String, Float) -> Unit
     ): Result<Unit> =
         remoteOperation(repoPath, credentials, onProgress) { git, remote, transport, provider, monitor ->
             check(git.repository.repositoryState == RepositoryState.SAFE) {
                 "Finish or abort the current merge before pulling"
             }
-            val result = git.pull().setRemote(remote).setTransportConfigCallback(transport)
-                .setCredentialsProvider(provider).setProgressMonitor(monitor).call()
+            val command = git.pull().setRemote(remote).setTransportConfigCallback(transport)
+                .setCredentialsProvider(provider).setProgressMonitor(monitor)
+            if (identity.name.isNotBlank() && identity.email.isNotBlank()) {
+                // JGit takes the identity of a merge from the configuration: set it in memory only.
+                git.repository.config.setString("user", null, "name", identity.name)
+                git.repository.config.setString("user", null, "email", identity.email)
+            } else {
+                command.setFastForward(MergeCommand.FastForwardMode.FF_ONLY)
+            }
+            val result = command.call()
             if (!result.isSuccessful) throw pullFailure(result)
         }
 
@@ -485,6 +496,10 @@ class DefaultGitRepository(
         if (!merge?.conflicts.isNullOrEmpty() || rebase?.status == RebaseResult.Status.STOPPED) {
             return GitOperationException(GitFailureKind.CONFLICT,
                 "Pull stopped on conflicts: resolve the conflicted files, stage them, then commit")
+        }
+        if (merge?.mergeStatus == MergeResult.MergeStatus.ABORTED) {
+            return GitOperationException(GitFailureKind.REJECTED,
+                "Set your name and email in Settings to merge the remote changes")
         }
         val blocking = merge?.failingPaths?.keys?.joinToString().orEmpty()
         val detail = if (blocking.isNotEmpty()) "local changes would be overwritten: $blocking"

@@ -46,7 +46,7 @@ class GitWorkflowRegressionTest {
             fixture.commit(it, "ours")
         }
         File(work, "untouched.txt").writeText("keep me")
-        val failure = repository.pull(work.path, emptyList()).exceptionOrNull() as GitOperationException
+        val failure = repository.pull(work.path, emptyList(), GitConfig(name = "Test", email = "test@example.invalid")).exceptionOrNull() as GitOperationException
         assertThat(failure.kind).isEqualTo(GitFailureKind.CONFLICT)
         return work
     }
