@@ -117,7 +117,7 @@ class FakeGitRepository : GitRepository {
         return handleResult(Unit)
     }
 
-    override suspend fun pull(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
+    override suspend fun pull(repoPath: String, credentials: List<GitCredential>, identity: GitConfig, onProgress: (String, Float) -> Unit): Result<Unit> {
         lastActionCalled = "pull"
         return handleResult(Unit)
     }

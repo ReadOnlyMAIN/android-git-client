@@ -117,7 +117,7 @@ class WorkspaceReliabilityTest {
     @Test fun `cancelled pull refreshes state after repository changes`() = runTest {
         val commit = CommitInfo("new", "Author", "", "Pulled commit", "", CommitStatus.SYNCED)
         val repository = object : GitRepository by fake {
-            override suspend fun pull(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
+            override suspend fun pull(repoPath: String, credentials: List<GitCredential>, identity: GitConfig, onProgress: (String, Float) -> Unit): Result<Unit> {
                 fake.commitsToReturn = listOf(commit)
                 fake.statusToReturn = mapOf("unstaged" to setOf("conflict.txt"))
                 fake.trackingStatusToReturn = 0 to 0

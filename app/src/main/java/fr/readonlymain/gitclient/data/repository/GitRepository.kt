@@ -97,10 +97,12 @@ interface GitRepository {
 
     /**
      * Pulls changes from the remote repository and merges them into the current branch.
+     * [identity] signs the commits this creates; without it, only a fast-forward is allowed.
      */
     suspend fun pull(
         repoPath: String,
         credentials: List<GitCredential>,
+        identity: GitConfig = GitConfig(),
         onProgress: (String, Float) -> Unit = { _, _ -> }
     ): Result<Unit>
 

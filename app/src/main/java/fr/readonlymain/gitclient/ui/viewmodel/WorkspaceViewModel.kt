@@ -321,7 +321,9 @@ class WorkspaceViewModel @Inject constructor(
                     val credentials = credentialsPreferences.credentialsFlow.first()
                     when (kind) {
                         TransferKind.FETCH -> gitRepository.fetch(repository, credentials, onProgress)
-                        TransferKind.PULL -> gitRepository.pull(repository, credentials, onProgress)
+                        TransferKind.PULL -> gitRepository.pull(
+                            repository, credentials, gitConfigPreferences.gitConfigurationFlow.first(), onProgress
+                        )
                         TransferKind.PUSH -> gitRepository.push(repository, credentials, onProgress)
                         TransferKind.CLONE -> error("Cloning is not a workspace operation")
                     }

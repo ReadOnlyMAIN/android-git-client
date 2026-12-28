@@ -124,9 +124,42 @@ class GitSafetyIntegrationTest {
         Git.open(first).use { git -> File(first, "file.txt").writeText("first\n"); fixture.commit(git, "first") }
         repository.push(first.path, emptyList()).getOrThrow()
         Git.open(second).use { git -> File(second, "file.txt").writeText("second\n"); fixture.commit(git, "second") }
-        val failure = repository.pull(second.path, emptyList()).exceptionOrNull() as GitOperationException
+        val identity = GitConfig(name = "Author", email = "author@example.invalid")
+        val failure = repository.pull(second.path, emptyList(), identity).exceptionOrNull() as GitOperationException
         assertThat(failure.kind).isEqualTo(GitFailureKind.CONFLICT)
         assertThat(repository.getRepoStatus(second.path).conflicts).containsExactly("file.txt")
+    }
+
+    @Test fun `a merge created by pull is signed with the configured identity`() = runTest {
+        val second = diverged()
+        repository.pull(second.path, emptyList(), GitConfig(name = "Author", email = "author@example.invalid")).getOrThrow()
+        Git.open(second).use { git ->
+            val merge = git.log().setMaxCount(1).call().first()
+            assertThat(merge.parentCount).isEqualTo(2)
+            assertThat(merge.authorIdent.name).isEqualTo("Author")
+            assertThat(merge.committerIdent.emailAddress).isEqualTo("author@example.invalid")
+        }
+    }
+
+    @Test fun `pull without an identity creates no commit`() = runTest {
+        val second = diverged()
+        val before = Git.open(second).use { it.repository.resolve("HEAD") }
+        val failure = repository.pull(second.path, emptyList()).exceptionOrNull() as GitOperationException
+        assertThat(failure.kind).isEqualTo(GitFailureKind.REJECTED)
+        assertThat(failure.message).contains("name and email")
+        assertThat(Git.open(second).use { it.repository.resolve("HEAD") }).isEqualTo(before)
+    }
+
+    /** A clone whose branch and its remote each have a commit on a different file. */
+    private suspend fun diverged(): File {
+        val fixture = GitTestFixture(temporary.root)
+        val (remote) = fixture.remoteWithSeed()
+        val first = fixture.clone(remote, "first")
+        val second = fixture.clone(remote, "second")
+        Git.open(first).use { git -> File(first, "first.txt").writeText("first"); fixture.commit(git, "first") }
+        repository.push(first.path, emptyList()).getOrThrow()
+        Git.open(second).use { git -> File(second, "second.txt").writeText("second"); fixture.commit(git, "second") }
+        return second
     }
 
     @Test fun `remote deletion failure reports that local branch was already deleted`() = runTest {
