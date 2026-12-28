@@ -25,17 +25,26 @@ Published as the [0.1.0 pre-release](https://github.com/ReadOnlyMAIN/android-git
 
 ### Next steps
 
-Status on 2026-12-28, in order of priority.
+Status on 2026-12-28.
+
+#### Done
+
+* Merges created by a pull are signed with the configured name and email. Without them, pull only fast-forwards.
+* The instrumented suite passes locally on API 34 and API 36 emulators. A compact commit panel test that failed intermittently on API 34 is fixed.
+* Material 3 review, with Material 3 1.5.0, the latest stable release: standard selector dialogs, secure text fields for secrets, full-row checkboxes, assist chip for the commit hash, app theme applied to the system bars, no state loss when the theme changes.
+* `versionName` 0.2 and `versionCode` 2.
+
+#### Remaining, in order of priority
 
 | # | Step | Status |
 |---|---|---|
-| 1 | Run the instrumented tests locally on API 34 and 36. The last hosted run, before CI was removed, failed on API 34 for commit `0206f51` while API 36 passed | 🔴 Cause not investigated |
-| 2 | Use the configured name and email for merge commits created by a pull. `pull` sets no identity, so JGit takes it from the repository or system configuration | 🔴 Found by reading the code; reproduce with a test first |
-| 3 | Finish the end-to-end checks: Godot editing step, interrupted clone and push, clone and push over SSH with a key registered at a hosting provider | 🔴 Pending |
-| 4 | Validate the Phase 2 features on physical devices, including TalkBack | 🔴 Pending |
-| 5 | Measure battery-related use (CPU, storage, network) before and after the history cache | 🔴 Pending |
-| 6 | Prepare the release: set `versionName` and increase `versionCode`, sign with the same key as the 0.1.0 APK so that it installs as an update, and repeat the smoke test | 🔴 Planned |
-| 7 | Merge `0.2` into `main`, which has one README commit that `0.2` lacks, then tag and publish the APK | 🔴 Planned |
+| 1 | Finish the end-to-end checks: Godot editing step, interrupted clone and push, clone and push over SSH with a key registered at a hosting provider | 🔴 Pending |
+| 2 | Validate the Phase 2 features and the Material 3 changes on physical devices and tablets, including TalkBack | 🔴 Pending |
+| 3 | Measure battery-related use (CPU, storage, network) before and after the history cache | 🔴 Pending |
+| 4 | Sign the release with the same key as the 0.1.0 APK, so that it installs as an update, and repeat the smoke test | 🔴 Planned |
+| 5 | Merge `0.2` into `main`, which has one README commit that `0.2` lacks, then tag and publish the APK | 🔴 Planned |
+
+Possible Material 3 refinements, not required for 0.2: tooltips on icon buttons, and a vertical floating toolbar on large screens.
 
 Git LFS and submodules are not supported. Decide whether v0.2 needs them for Godot projects, or move them to a later version.
 
