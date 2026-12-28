@@ -31,6 +31,7 @@ The v0.1 interface on a tablet.
 Requires **Android 14 or later**. The interface is in English only.
 
 * **Published pre-release:** [AGit Client 0.1.0](https://github.com/ReadOnlyMAIN/android-git-client/releases/tag/0.1.0) provides an APK. It is much older than this guide: it has no SSH, diffs, reset or background fetch.
+* **Upgrading from 0.1.0:** 0.2 is signed with a new key, so Android cannot install it over 0.1.0. Uninstall 0.1.0 first, then add your repositories and credentials again. Repository folders are not affected.
 * **Current code:** no APK is published yet, [build it from source](#-build-from-source).
 
 # 📖 User guide
