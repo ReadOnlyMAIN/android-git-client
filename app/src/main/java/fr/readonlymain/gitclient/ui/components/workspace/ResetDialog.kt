@@ -102,7 +102,7 @@ fun ResetDialog(preview: ResetPreview, onDismiss: () -> Unit, onConfirm: (ResetM
                 enabled = !blocked && (!destructive || acknowledged)
             ) { Text(stringResource(R.string.reset_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 

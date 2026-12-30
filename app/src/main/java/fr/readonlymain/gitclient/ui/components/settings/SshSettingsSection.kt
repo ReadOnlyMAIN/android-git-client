@@ -171,6 +171,6 @@ private fun SshKeyDialog(
                 Text(stringResource(if (privateKey.isBlank()) R.string.ssh_generate else R.string.ssh_import))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }

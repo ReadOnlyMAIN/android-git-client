@@ -33,6 +33,6 @@ fun HostKeyDialog(ssh: SavedSshAccess) {
         confirmButton = {
             TextButton(onClick = { scope.launch { ssh.trust(host) } }) { Text(stringResource(R.string.ssh_trust)) }
         },
-        dismissButton = { TextButton(onClick = ssh::reject) { Text(stringResource(android.R.string.cancel)) } }
+        dismissButton = { TextButton(onClick = ssh::reject) { Text(stringResource(R.string.cancel)) } }
     )
 }
