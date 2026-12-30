@@ -21,12 +21,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -93,7 +96,19 @@ fun WorkspaceCommitLists(
 
             val commits = state.commits
 
+            // Keyed items keep the first visible commit in place, which would hide a new one above it.
+            val listState = rememberLazyListState()
+            val head = commits.firstOrNull()?.commitHash
+            var shownHead by rememberSaveable { mutableStateOf(head) }
+            LaunchedEffect(head) {
+                if (head != shownHead) {
+                    shownHead = head
+                    listState.scrollToItem(0)
+                }
+            }
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = spacedBy(4.dp)
             ) {

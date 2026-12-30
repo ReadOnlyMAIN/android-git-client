@@ -1,6 +1,13 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.transfer.TransferManager
+import fr.readonlymain.gitclient.data.model.CommitInfo
+import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceCommitLists
+import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,6 +97,22 @@ class WorkspaceWorkflowTest {
         Git.open(directory!!).use { git -> assertThat(git.log().call().first().shortMessage).isEqualTo("UI validation commit") }
     }
 
+    @Test fun history_shows_a_new_head_commit_without_scrolling() {
+        fun commit(number: Int) = CommitInfo("hash$number", "Test", "test@example.invalid", "commit $number", "today")
+        var state by mutableStateOf(
+            WorkspaceUiState(repositoryPath = "/workflow", repositoryName = "workflow", branchName = "main", commits = (30 downTo 1).map(::commit))
+        )
+        compose.setContent {
+            GitClientTheme(ThemeMode.LIGHT) {
+                WorkspaceCommitLists(state, { _, _ -> }, Modifier.fillMaxSize(), rememberTextFieldState(),
+                    isCompact = true, onManageFiles = {}, onNewCommit = {})
+            }
+        }
+        compose.onNodeWithText("commit 30").assertIsDisplayed()
+        compose.runOnUiThread { state = state.copy(commits = listOf(commit(31)) + state.commits) }
+        compose.onNodeWithText("commit 31").assertIsDisplayed()
+    }
+
     @Test fun compact_workspace_opens_and_closes_commit_panel() {
         val vm = workspace()
         compose.setContent {
@@ -143,7 +166,7 @@ class WorkspaceWorkflowTest {
         assertThat(tracked.readText()).isEqualTo("modified")
         assertThat(untracked.exists()).isTrue()
 
-        compose.onNodeWithText(compose.activity.getString(android.R.string.cancel)).performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.cancel)).performClick()
         compose.onNodeWithText("Discard changes?").assertDoesNotExist()
         assertThat(tracked.readText()).isEqualTo("modified")
         assertThat(untracked.exists()).isTrue()
