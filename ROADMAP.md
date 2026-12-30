@@ -33,15 +33,17 @@ Status on 2026-12-28.
 * The instrumented suite passes locally on API 34 and API 36 emulators. A compact commit panel test that failed intermittently on API 34 is fixed.
 * Material 3 review, with Material 3 1.5.0, the latest stable release: standard selector dialogs, secure text fields for secrets, full-row checkboxes, assist chip for the commit hash, app theme applied to the system bars, no state loss when the theme changes.
 * `versionName` 0.2 and `versionCode` 2.
+* New release signing key created (the 0.1.0 key is lost).
+* Smoke test of the signed release on a Galaxy S22 with a private GitHub repository: clone, commit and push over SSH and HTTPS, merge of diverged branches on pull, branch switch, repository deletion. It found two defects, both fixed: a new commit stayed hidden above the history, and some cancel buttons followed the device language.
 
 #### Remaining, in order of priority
 
 | # | Step | Status |
 |---|---|---|
-| 1 | Finish the end-to-end checks: Godot editing step, interrupted clone and push, clone and push over SSH with a key registered at a hosting provider | 🔴 Pending |
+| 1 | Finish the end-to-end checks: Godot editing step, interrupted clone and push | 🔴 Pending |
 | 2 | Validate the Phase 2 features and the Material 3 changes on physical devices and tablets, including TalkBack | 🔴 Pending |
 | 3 | Measure battery-related use (CPU, storage, network) before and after the history cache | 🔴 Pending |
-| 4 | Sign the release with a new key (the 0.1.0 key is lost) and repeat the smoke test. State in the release notes that 0.1.0 must be uninstalled first | 🔴 Planned |
+| 4 | Sign the release again with the two fixes and check it on a device. State in the release notes that 0.1.0 must be uninstalled first | 🔴 Planned |
 | 5 | Merge `0.2` into `main`, which has one README commit that `0.2` lacks, then tag and publish the APK | 🔴 Planned |
 
 Possible Material 3 refinements, not required for 0.2: tooltips on icon buttons, and a vertical floating toolbar on large screens.
