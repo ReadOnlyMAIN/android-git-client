@@ -38,6 +38,8 @@ Status on 2026-12-28.
 
 #### Remaining, in order of priority
 
+The [interface redesign](#interface-redesign) comes first. The steps below close the release once it is done, so the checks cover the new interface.
+
 | # | Step | Status |
 |---|---|---|
 | 1 | Finish the end-to-end checks: Godot editing step, interrupted clone and push | 🔴 Pending |
@@ -49,6 +51,32 @@ Status on 2026-12-28.
 Possible Material 3 refinements, not required for 0.2: tooltips on icon buttons, and a vertical floating toolbar on large screens.
 
 Git LFS and submodules are not supported. Decide whether v0.2 needs them for Godot projects, or move them to a later version.
+
+### Interface redesign
+
+A Material 3 Expressive redesign of the whole app for phones and tablets, in portrait and landscape, in light and dark themes. The design mockup is validated; none of the lots below is implemented yet. The redesign ships in v0.2.
+
+| Lot | Scope | Status |
+|---|---|---|
+| 1. Foundations | Light and dark colors, including the custom file and branch colors; Material Symbols Rounded as the only icon family; shared components | 🔴 Planned |
+| 2. Workspace | Phone and tablet layouts, toolbar, commit fields, tree view of changed files, filters. Fix the tablet defects: "Unstaged" wrapping letter by letter in portrait, "Settings" clipped in the navigation rail | 🔴 Planned |
+| 3. Branch view | History grouped by day, expandable merges, commits to push and to pull | 🔴 Planned |
+| 4. All branches view | Load every branch, draw the graph, highlight or hide branches, optional compact mode | 🔴 Planned |
+| 5. Actions | Branches, reset, commit details, discarding changes | 🔴 Planned |
+| 6. Files | Diffs without the 2,000-line limit, file previews | 🔴 Planned |
+| 7. Other screens | Repositories, settings, progress and messages | 🔴 Planned |
+| 8. Conflicts | Conflict resolution per file and merge commit. May move to a later version to release v0.2 earlier | 🔴 Planned |
+
+Each lot gets its own branch and tests, is checked on a physical phone and on a tablet emulator, then merged with `--no-ff`.
+
+Lot 4 carries the most risk: prototype the graph layout first, on a repository with many branches.
+
+Still to design, when the related lot starts:
+
+* Maximum height of bottom sheets.
+* Confirmation when closing a form would discard its input.
+* Graph wider than about ten lanes on a phone (horizontal scrolling is the proposed answer).
+* Long repository names, truncated in the phone header.
 
 ### Phase 1 — Correct, optimize, and stabilize existing logic
 
