@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 72 72">
+    <title>AGit Client — Fork</title>
+    <desc>The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. https://creativecommons.org/licenses/by/3.0/</desc>
+    <rect id="background" width="72" height="72" fill="#FFFFFF"/>
+    <g id="robot" fill="#F45130">
+        <path d="M11 36A25 24 0 0 1 61 36Q61 40 58 43L41 60Q36 65 31 60L14 43Q11 40 11 36Z"/>
+        <path d="M23 19L18.6 11M49 19L53.4 11" fill="none" stroke="#F45130" stroke-width="3.8" stroke-linecap="round"/>
+    </g>
+    <g id="branch" fill="#FFFFFF">
+        <path d="M25 30L36 41L47 30M36 41V51" fill="none" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="25" cy="30" r="4.5"/>
+        <circle cx="47" cy="30" r="4.5"/>
+        <circle cx="36" cy="51" r="4.5"/>
+    </g>
+</svg>

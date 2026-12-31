@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 72 72">
+    <title>AGit Client — History</title>
+    <desc>The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. https://creativecommons.org/licenses/by/3.0/</desc>
+    <rect id="background" width="72" height="72" fill="#FFFFFF"/>
+    <g id="robot" fill="#AFBDFF">
+        <path d="M11 35C12 21.8 22.8 13 36 13S60 21.8 61 35Z"/>
+        <path d="M23.5 18.5L19 10.8M48.5 18.5L53 10.8" fill="none" stroke="#AFBDFF" stroke-width="3.8" stroke-linecap="round"/>
+        <g fill="#394778">
+            <circle cx="24.5" cy="27.2" r="2.75"/>
+            <circle cx="47.5" cy="27.2" r="2.75"/>
+        </g>
+    </g>
+    <g id="branch" fill="#394778">
+        <path d="M16.5 44H55.5M23 44C34 44 31 57.5 43 57.5H48" fill="none" stroke="#394778" stroke-width="4.4" stroke-linecap="round"/>
+        <circle cx="16.5" cy="44" r="5.5"/>
+        <circle cx="55.5" cy="44" r="5.5"/>
+        <circle cx="48" cy="57.5" r="5.5" fill="#EC654B"/>
+    </g>
+</svg>

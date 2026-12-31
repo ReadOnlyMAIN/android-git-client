@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Source: docs/branding/agit-mandarin-wave.svg. Center its 128-unit canvas in the 72dp viewport. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <group android:translateX="32" android:translateY="32">
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M25 55Q30 38 43 28L36.8 18.5A3.5 3.5 0 0 1 42.6 14.6L49 24.7Q64 18 79 24.7L85.4 14.6A3.5 3.5 0 0 1 91.2 18.5L85 28Q98 38 103 55L108 61Q116 71 107 80L74 113Q64 123 54 113L21 80Q12 71 20 61Z
+                M44.5,41a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z M75.5,41a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z
+                M57.1,68.590A7.2,7.2 0 1,1 66.928,63.961L79.766,74.567A7.2,7.2 0 1,1 76.072,79.039L63.234,68.433A7.2,7.2 0 0,1 62.9,68.590V90.410A7.2,7.2 0 1,1 57.1,90.410Z" />
+    </group>
+</vector>

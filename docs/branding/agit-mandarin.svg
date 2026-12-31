@@ -1,0 +1,34 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+    <title>AGit Client — Mandarin</title>
+    <desc>The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. https://creativecommons.org/licenses/by/3.0/</desc>
+    <defs>
+        <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="52" y1="17" x2="70" y2="67">
+            <stop stop-color="#FFCA1A"/>
+            <stop offset=".46" stop-color="#FFAB08"/>
+            <stop offset="1" stop-color="#FF8B00"/>
+        </linearGradient>
+        <linearGradient id="ember" gradientUnits="userSpaceOnUse" x1="44" y1="51" x2="72" y2="116">
+            <stop stop-color="#FF8200"/>
+            <stop offset=".42" stop-color="#FF7600"/>
+            <stop offset=".8" stop-color="#FF6900"/>
+            <stop offset="1" stop-color="#FF520A"/>
+        </linearGradient>
+        <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="21" cy="63" r="44">
+            <stop stop-color="#FF9D00"/>
+            <stop offset="1" stop-color="#FF8800" stop-opacity="0"/>
+        </radialGradient>
+        <path id="diamond" d="M17 67C26 53 51 47 69 54C85 60 97 65 110 63Q115 72 107 80L74 113Q64 123 54 113L21 80Q15 74 17 67Z"/>
+    </defs>
+    <rect width="128" height="128" fill="white"/>
+    <path fill="url(#sun)" d="M17 67Q18 63 25 55Q30 38 43 28L36.8 18.5A3.5 3.5 0 0 1 42.6 14.6L49 24.7Q64 18 79 24.7L85.4 14.6A3.5 3.5 0 0 1 91.2 18.5L85 28Q98 38 103 55L110 63L99 72H25Z"/>
+    <use xlink:href="#diamond" fill="url(#ember)"/>
+    <use xlink:href="#diamond" fill="url(#glow)"/>
+    <g fill="white">
+        <circle cx="48.5" cy="41" r="4"/>
+        <circle cx="79.5" cy="41" r="4"/>
+        <path d="M60 97V62L83 81" fill="none" stroke="white" stroke-width="5.8"/>
+        <circle cx="60" cy="62" r="7.2"/>
+        <circle cx="60" cy="97" r="7.2"/>
+        <circle cx="83" cy="81" r="7.2"/>
+    </g>
+</svg>

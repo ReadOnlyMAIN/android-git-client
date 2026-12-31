@@ -175,6 +175,10 @@ Feedback, ideas, and contributions are welcome.
 
 # 📄 License
 
+The Android robot in the [launcher icon](docs/branding/agit-mandarin-wave.svg) is adapted from [Google's artwork](https://developer.android.com/distribute/marketing-tools/brand-guidelines#android_robot).
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the [Creative Commons](https://creativecommons.org/licenses/by/3.0/) 3.0 Attribution License.
+
 AGit Client is licensed under the GNU General Public License v3.0.
 
 This means you are free to use, study, modify, and redistribute the software, including commercially, provided that any distributed modified versions also remain open-source under the same license.
