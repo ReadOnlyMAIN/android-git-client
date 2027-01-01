@@ -14,8 +14,18 @@ import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.WorkspaceSnapshot
 import fr.readonlymain.gitclient.data.model.branchesFromRefs
+import kotlin.coroutines.cancellation.CancellationException
 
 const val DEFAULT_HISTORY_LIMIT = 200
+
+private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 
 /**
  * Interface defining the Git operations supported by the application.
@@ -150,7 +160,7 @@ interface GitRepository {
     suspend fun abortOperation(repoPath: String): Result<Unit>
 
     /**
-     * Discards changes in the specified files.
+     * Restores the specified files to the last commit, staged or not. New files are deleted.
      */
     suspend fun discardFiles(repoPath: String, filePatterns: List<String>): Result<Unit>
 
@@ -173,6 +183,30 @@ interface GitRepository {
      * Creates a new commit with the staged changes.
      */
     suspend fun commit(repoPath: String, gitConfig: GitConfig, message: String): Result<Unit>
+
+    /**
+     * Commits exactly [files] and, while a merge is in progress, what it has already staged. The
+     * index is only an implementation detail: it is adjusted to the selection first.
+     */
+    suspend fun commitSelection(
+        repoPath: String,
+        gitConfig: GitConfig,
+        message: String,
+        files: Set<String>
+    ): Result<Unit> = runCatchingCancellable {
+        // Checked before the index changes.
+        require(gitConfig.name.isNotBlank() && gitConfig.email.isNotBlank()) { "Git author name and email are required" }
+        val status = getRepoStatus(repoPath)
+        check(files.containsAll(status.conflicts)) { "Resolve and select all conflicts first" }
+        if (!status.operationInProgress) {
+            val excluded = status.staged - files
+            if (excluded.isNotEmpty()) unstageFiles(repoPath, excluded.toList()).getOrThrow()
+        }
+        if (files.isNotEmpty()) stageFiles(repoPath, files.toList()).getOrThrow()
+        val prepared = getRepoStatus(repoPath)
+        check(prepared.operationInProgress || prepared.staged.isNotEmpty()) { "There is nothing to commit" }
+        commit(repoPath, gitConfig, message).getOrThrow()
+    }
 
     /**
      * Updates the repository configuration (e.g., remote URL).

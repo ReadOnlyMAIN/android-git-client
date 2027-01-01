@@ -35,13 +35,11 @@ class WorkspaceReliabilityTest {
         fake.currentBranch = "develop"
         val vm = viewModel()
         vm.onRepositorySelected(first.localPath)
-        vm.toggleUnstagedFileSelection("old.txt")
-        vm.toggleStagedFileSelection("old-staged.txt")
+        vm.onFilesChecked(listOf("old.txt"), true)
         vm.onRepositorySelected(second.localPath)
         assertThat(vm.uiState.value.repositoryPath).isEqualTo(canonicalRepositoryPath(second.localPath))
         assertThat(vm.branchName.value).isEqualTo("develop")
-        assertThat(vm.selectedUnstagedFiles.value).isEmpty()
-        assertThat(vm.selectedStagedFiles.value).isEmpty()
+        assertThat(vm.selectedFiles.value).isEmpty()
     }
 
     @Test fun `a late old repository snapshot cannot overwrite a newer selection`() = runTest {
@@ -66,18 +64,13 @@ class WorkspaceReliabilityTest {
         assertThat(vm.isLoadingCommits.value).isFalse()
     }
 
-    @Test fun `branch changes clear file selections and staging refreshes status`() = runTest {
+    @Test fun `branch changes clear the selected files`() = runTest {
         fake.statusToReturn = mapOf("unstaged" to setOf("file.txt"))
         val vm = viewModel()
         vm.onRepositorySelected("/repo")
-        vm.toggleUnstagedFileSelection("file.txt")
+        vm.onFilesChecked(listOf("file.txt"), true)
         vm.onBranchSelected(Branch("feature", true, false))
-        assertThat(vm.selectedUnstagedFiles.value).isEmpty()
-        vm.toggleUnstagedFileSelection("file.txt")
-        fake.statusToReturn = mapOf("staged" to setOf("file.txt"))
-        vm.stageSelection()
-        assertThat(vm.stagedFiles.value).containsExactly("file.txt")
-        assertThat(vm.unstagedFiles.value).isEmpty()
+        assertThat(vm.selectedFiles.value).isEmpty()
     }
 
     @Test fun `duplicate imports report an error and preserve the original entry`() = runTest {
@@ -139,7 +132,7 @@ class WorkspaceReliabilityTest {
             assertThat(vm.isPulling.value).isFalse()
             assertThat(vm.needPull.value).isFalse()
             assertThat(vm.commitsByRepo.value).containsExactly(commit)
-            assertThat(vm.unstagedFiles.value).containsExactly("conflict.txt")
+            assertThat(vm.uiState.value.status.unstaged).containsExactly("conflict.txt")
             expectNoEvents()
         }
     }
@@ -162,7 +155,7 @@ class WorkspaceReliabilityTest {
         fake.statusToReturn = mapOf("unstaged" to setOf("main.txt"))
         val vm = WorkspaceViewModel(repository, failingPreferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager())
         vm.onRepositorySelected("/repo")
-        vm.toggleUnstagedFileSelection("main.txt")
+        vm.onFilesChecked(listOf("main.txt"), true)
 
         vm.uiEvent.test {
             vm.onBranchSelected(Branch("feature", true, false))
@@ -170,8 +163,8 @@ class WorkspaceReliabilityTest {
             assertThat((awaitItem() as UiEvent.Error).message.let { (it as UiText.Res).id }).isEqualTo(R.string.error_save_branch)
             assertThat(vm.branchName.value).isEqualTo("feature")
             assertThat(vm.commitsByRepo.value).containsExactly(commit)
-            assertThat(vm.unstagedFiles.value).containsExactly("feature.txt")
-            assertThat(vm.selectedUnstagedFiles.value).isEmpty()
+            assertThat(vm.uiState.value.status.unstaged).containsExactly("feature.txt")
+            assertThat(vm.selectedFiles.value).isEmpty()
             assertThat(vm.needPush.value).isTrue()
             assertThat(preferences.selectedBranchFlow.first()).isNull()
             expectNoEvents()
@@ -195,9 +188,9 @@ class WorkspaceReliabilityTest {
         fake.statusToReturn = mapOf("unstaged" to setOf("file.txt"))
         val vm = viewModel(repository)
         vm.onRepositorySelected("/repo")
-        vm.toggleUnstagedFileSelection("file.txt")
+        vm.onFilesChecked(listOf("file.txt"), true)
         vm.onBranchSelected(Branch("feature", true, false))
-        vm.stageSelection()
+        vm.onCommit("queued") {}
         gate.complete(Unit)
         assertThat(staged).isFalse()
         assertThat(vm.branchName.value).isEqualTo("feature")
@@ -212,7 +205,9 @@ class WorkspaceReliabilityTest {
             }
         }
         fake.statusToReturn = mapOf("staged" to setOf("file.txt"))
-        val vm = viewModel(repository)
+        val config = FakeGitConfigPreferences()
+        config.setGitConfig(GitConfig(name = "Test", email = "test@example.invalid"))
+        val vm = WorkspaceViewModel(repository, preferences, FakeCredentialsPreferences(), config, TransferManager())
         vm.onRepositorySelected("/repo")
         failRefresh = true
         var saved = false

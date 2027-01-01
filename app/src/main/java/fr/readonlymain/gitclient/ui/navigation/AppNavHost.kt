@@ -47,13 +47,19 @@ fun AppNavHost(
             WorkspaceScreen(
                 snackbarHostState = snackbarHostState,
                 isCompact = isCompact,
-                viewModel = workspaceViewModel
+                viewModel = workspaceViewModel,
+                onOpenRepositories = { navController.switchTo(Route.Repositories.route) }
             )
         }
         composable(Route.Repositories.route) {
             RepositoriesScreen(
                 snackbarHostState = snackbarHostState,
-                viewModel = repositoriesViewModel
+                viewModel = repositoriesViewModel,
+                openRepository = workspaceViewModel.uiState.value.repositoryPath,
+                onOpen = {
+                    workspaceViewModel.onRepositorySelected(it.localPath)
+                    navController.switchTo(Route.Workspace.route)
+                }
             )
         }
         composable(Route.Settings.route) {
@@ -70,4 +76,11 @@ fun AppNavHost(
             )
         }
     }
+}
+
+/** Moves between the top destinations, keeping the state of each. */
+fun NavHostController.switchTo(route: String) = navigate(route) {
+    popUpTo(graph.startDestinationId) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
 }

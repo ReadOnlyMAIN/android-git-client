@@ -4,6 +4,8 @@ package fr.readonlymain.gitclient.data.model
 sealed interface DiffSource {
     data object Unstaged : DiffSource
     data object Staged : DiffSource
+    /** Everything changed since the last commit, staged or not. */
+    data object Changes : DiffSource
     data class Commit(val hash: String) : DiffSource
 }
 

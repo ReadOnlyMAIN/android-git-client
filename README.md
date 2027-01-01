@@ -72,21 +72,21 @@ Tap **+** in **Repositories**.
 
 Choose a folder in the internal storage or on an SD card. Cloud and document providers are not supported.
 
-Tap a repository card to change its name or the URL of its `origin` remote. **Delete** only removes it from the list, unless you tick **Also delete the repository files**, which permanently deletes the folder, including uncommitted and unpushed work.
+Tap a repository card to open it in **Workspace**. Its **⋮** menu offers **Edit**, to change its name or the URL of its `origin` remote, and **Delete**, which only removes it from the list, unless you tick **Also delete the repository files**, which permanently deletes the folder, including uncommitted and unpushed work.
 
 ## 4. Work in a repository
 
-In **Workspace**, the toolbar selects the repository and the branch, then offers **Synchronize** (fetch), **Pull** and **Push**. A badge on Pull or Push means there is something to receive or send. Tap a running operation again to cancel it.
+**Workspace** shows the repository opened from **Repositories**. Select the branch next to its name. **Synchronize** (fetch), **Pull** and **Push** are above the history, or in the floating toolbar on a phone. A badge or count on Pull or Push means there is something to receive or send. Tap a running operation again to cancel it.
 
-On a phone, the toolbar floats at the bottom. **New Commit** opens the commit panel, and the arrow next to it opens **Changes**, the file lists. On a larger screen, the file lists are always visible.
+On a phone, **Commit** in the toolbar opens the changed files and the message. On a larger screen, both are always visible.
 
-### Stage and commit
+### Commit
 
-1. Tick files under **Unstaged**, then stage the selection, or stage all files. The button next to a file shows its changes.
-2. Write a commit message, optionally a description, and tap **Commit**.
+1. Tick the files to commit. Filter the list by name or kind of change, or tick a whole folder. Tap a file to see its changes.
+2. Write a commit message. Press Enter to add a description, then tap **Commit**. Only the ticked files are committed.
 3. Tap **Push**. A new branch is published on its first push.
 
-The **bin** button discards the selected unstaged changes, or all of them if nothing is selected. It asks for confirmation; **untracked files are permanently deleted**.
+To discard changes, tap the **bin** button, tick the files, then tap **Discard**. It asks for confirmation; **new files are permanently deleted**.
 
 ### History
 
@@ -100,7 +100,7 @@ Tap a commit to see its details and changed files, copy its hash, or use **Reset
 
 | Mode | Effect |
 |---|---|
-| Soft | Moves the branch; changes stay staged |
+| Soft | Moves the branch; changes stay staged, ready to commit |
 | Mixed | Moves the branch and unstages; files are not modified |
 | Hard | Moves the branch and overwrites tracked files; uncommitted changes are lost |
 
@@ -115,7 +115,7 @@ The branch selector switches branches and creates them from any existing one. Se
 If a pull stops on conflicts, a banner shows how many files are affected. The app has no conflict editor:
 
 1. Edit the conflicted files in another application and remove the conflict markers.
-2. Back in AGit Client, tick those files and stage them.
+2. Back in AGit Client, tick those files. Files merged without conflict are already ticked and stay so.
 3. Commit to finish the merge.
 
 **Abort** cancels the merge instead, and discards the conflict resolutions and merged changes.

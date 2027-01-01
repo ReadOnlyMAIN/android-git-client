@@ -13,6 +13,16 @@ data class RepositoryStatus(
     val unstagedChanges: Map<String, FileChange> = emptyMap(),
     val stagedChanges: Map<String, FileChange> = emptyMap()
 ) {
+    /** Every file that differs from the last commit. */
+    val changedFiles: Set<String> get() = conflicts + unstaged + staged
+
+    /** What committing [path] would record. */
+    fun changeOf(path: String): FileChange = when {
+        path in conflicts -> FileChange.CONFLICTED
+        stagedChanges[path] == FileChange.ADDED && unstagedChanges[path] != FileChange.DELETED -> FileChange.ADDED
+        else -> unstagedChanges[path] ?: stagedChanges[path] ?: FileChange.MODIFIED
+    }
+
     companion object {
         fun fromMap(status: Map<String, Set<String>>) = RepositoryStatus(
             status["unstaged"].orEmpty(), status["staged"].orEmpty(), status["conflicts"].orEmpty()

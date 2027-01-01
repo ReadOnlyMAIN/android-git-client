@@ -2,7 +2,18 @@ package fr.readonlymain.gitclient.ui.components.repositories
 
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -10,7 +21,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,31 +29,31 @@ import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.Repository
 
 /**
- * A composable component that displays a summary of a Git repository within a card.
- *
- * It shows the repository's name and remote URL, and provides a button to trigger
- * a deletion action.
- *
- * @param modifier The [Modifier] to be applied to the card.
- * @param repositoryData The [Repository] data object containing the information to display.
+ * A repository of the list. A tap opens it in the workspace; its menu edits or removes it. The one
+ * currently open is outlined.
  */
 @Composable
 fun RepositoryCard(
     modifier: Modifier = Modifier,
     repositoryData: Repository,
+    isOpen: Boolean,
+    onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val openState = stringResource(R.string.repository_open)
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceBright
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        border = if (isOpen) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         ListItem(
-            modifier = Modifier.clickable {
-                onEdit()
-            },
+            modifier = Modifier
+                .clickable(onClick = onOpen)
+                .semantics { if (isOpen) stateDescription = openState },
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent
             ),
@@ -60,13 +70,31 @@ fun RepositoryCard(
                 )
             },
             trailingContent = {
-                TextButton(
-                    onClick = onDelete,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
-                ) {
-                    Text(stringResource(R.string.delete))
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(
+                            painterResource(R.drawable.ic_outlined_more_vert),
+                            contentDescription = stringResource(R.string.repository_menu, repositoryData.name)
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_edit)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_outlined_edit), null) },
+                            onClick = {
+                                menuOpen = false
+                                onEdit()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_outlined_delete), null) },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
             }
         ) { Text(repositoryData.name) }

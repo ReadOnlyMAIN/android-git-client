@@ -3,7 +3,6 @@ package fr.readonlymain.gitclient.ui.components.workspace
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,9 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,105 +31,60 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
 
+/** The history of the current branch, headed by the merge in progress if there is one. */
 @Composable
-fun WorkspaceCommitLists(
+fun WorkspaceHistory(
     state: WorkspaceUiState,
-    onCommit: (String, () -> Unit) -> Unit,
-    modifier: Modifier,
-    commitMessageState: TextFieldState,
     isCompact: Boolean,
-    onManageFiles: () -> Unit,
-    onNewCommit: () -> Unit,
-    onAbortOperation: () -> Unit = {},
-    onLoadMore: () -> Unit = {},
-    onShowCommit: (String) -> Unit = {},
-    commitDescriptionState: TextFieldState = rememberTextFieldState()
+    onAbortOperation: () -> Unit,
+    onLoadMore: () -> Unit,
+    onShowCommit: (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceBright
-        )
-    ) {
-        Column(
-            Modifier
-                .padding(top = 16.dp, bottom = 0.dp, start = 16.dp, end = 16.dp),
-            verticalArrangement = spacedBy(2.dp)
+    Column(modifier, verticalArrangement = spacedBy(2.dp)) {
+        if (state.status.operationInProgress) {
+            MergeInProgressBanner(state.status.conflicts.size, onAbortOperation)
+        }
+
+        val commits = state.commits
+
+        // Keyed items keep the first visible commit in place, which would hide a new one above it.
+        val listState = rememberLazyListState()
+        val head = commits.firstOrNull()?.commitHash
+        var shownHead by rememberSaveable { mutableStateOf(head) }
+        LaunchedEffect(head) {
+            if (head != shownHead) {
+                shownHead = head
+                listState.scrollToItem(0)
+            }
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = spacedBy(4.dp)
         ) {
-            val repoName = state.repositoryName
-            val branchName = state.branchName
-
-            if (repoName.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Text(
-                        text = stringResource(R.string.history_no_repository),
-                        modifier = Modifier
-                            .align(Alignment.Center),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                }
-                return@Column
+            items(commits, key = { it.commitHash }) { commit ->
+                CommitItem(
+                    commit = commit,
+                    isCompact = isCompact,
+                    onClick = { onShowCommit(commit.commitHash) }
+                )
             }
-
-            Text(
-                stringResource(R.string.history_title, repoName, branchName),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-
-            CommitAction(
-                onCommit,
-                commitMessageState,
-                isCompact = isCompact,
-                onManageFiles = onManageFiles,
-                onNewCommit = onNewCommit,
-                commitDescriptionState = commitDescriptionState
-            )
-
-            if (state.status.operationInProgress) {
-                MergeInProgressBanner(state.status.conflicts.size, onAbortOperation)
-            }
-
-            val commits = state.commits
-
-            // Keyed items keep the first visible commit in place, which would hide a new one above it.
-            val listState = rememberLazyListState()
-            val head = commits.firstOrNull()?.commitHash
-            var shownHead by rememberSaveable { mutableStateOf(head) }
-            LaunchedEffect(head) {
-                if (head != shownHead) {
-                    shownHead = head
-                    listState.scrollToItem(0)
-                }
-            }
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = spacedBy(4.dp)
-            ) {
-                items(commits, key = { it.commitHash }) { commit ->
-                    CommitItem(
-                        commit = commit,
-                        isCompact = isCompact,
-                        onClick = { onShowCommit(commit.commitHash) }
-                    )
-                }
-                if (state.hasMoreHistory) {
-                    item(key = "load-more") {
-                        TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.load_more))
-                        }
+            if (state.hasMoreHistory) {
+                item(key = "load-more") {
+                    TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.load_more))
                     }
                 }
-                if (isCompact) {
-                    item {
-                        Spacer(modifier = Modifier.height(80.dp))
-                    }
-                } else {
-                    item {
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
+            }
+            if (isCompact) {
+                item {
+                    Spacer(modifier = Modifier.height(96.dp))
+                }
+            } else {
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }

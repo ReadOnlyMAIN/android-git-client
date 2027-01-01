@@ -1,15 +1,11 @@
 package fr.readonlymain.gitclient.ui.screen
 
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import fr.readonlymain.gitclient.ui.components.workspace.ResetDialog
-import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -19,18 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -39,21 +29,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import fr.readonlymain.gitclient.R
-import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextAlign
 import fr.readonlymain.gitclient.data.model.DiffSource
+import fr.readonlymain.gitclient.ui.components.workspace.BranchActions
+import fr.readonlymain.gitclient.ui.components.workspace.ChangesPanel
+import fr.readonlymain.gitclient.ui.components.workspace.CommitField
+import fr.readonlymain.gitclient.ui.components.workspace.PhoneToolbar
+import fr.readonlymain.gitclient.ui.components.workspace.TransferActions
+import fr.readonlymain.gitclient.ui.components.workspace.TransferButtons
+import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHeader
+import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHistory
+import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
 import fr.readonlymain.gitclient.ui.components.workspace.CommitDetailsDialog
-import fr.readonlymain.gitclient.ui.components.workspace.CompactCommitPanel
 import fr.readonlymain.gitclient.ui.components.workspace.DiffDialog
 import fr.readonlymain.gitclient.ui.components.workspace.DiscardChangesDialog
-import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceCommitLists
-import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceFileLists
-import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceToolbar
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceViewModel
 
 val LocalFetchedRepositories = staticCompositionLocalOf<Flow<String>> { emptyFlow() }
@@ -63,10 +65,10 @@ val LocalFetchedRepositories = staticCompositionLocalOf<Flow<String>> { emptyFlo
 fun WorkspaceScreen(
     snackbarHostState: SnackbarHostState,
     isCompact: Boolean = false,
-    viewModel: WorkspaceViewModel = hiltViewModel()
+    viewModel: WorkspaceViewModel = hiltViewModel(),
+    onOpenRepositories: () -> Unit = {}
 ) {
     val state = viewModel.uiState.value
-    val repositories by viewModel.repositories.collectAsStateWithLifecycle()
     // A draft belongs to one repository.
     val commitMessageState = rememberSaveable(state.repositoryPath, saver = TextFieldState.Saver) {
         TextFieldState()
@@ -88,191 +90,121 @@ fun WorkspaceScreen(
         fetched.collect { viewModel.onResume() }
     }
 
-    var showFileSheet by remember { mutableStateOf(false) }
-    var showCommitSheet by remember { mutableStateOf(false) }
+    var showCommitScreen by rememberSaveable { mutableStateOf(false) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .fillMaxSize(),
-            horizontalArrangement = spacedBy(16.dp)
-        ) {
-            if (isCompact) {
-                if (showFileSheet) {
-                    ModalBottomSheet(
-                        onDismissRequest = { showFileSheet = false },
-                        sheetState = rememberBottomSheetState(
-                            initialValue = SheetValue.Hidden,
-                            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-                        )
-                    ) {
-                        WorkspaceFileLists(
-                            state = state,
-                            onDiscard = viewModel::discardSelection,
-                            onStageSelection = viewModel::stageSelection,
-                            onStageAll = viewModel::stageAll,
-                            onUnstageSelection = viewModel::unstageSelection,
-                            onUnstageAll = viewModel::unstageAll,
-                            onToggleUnstaged = viewModel::toggleUnstagedFileSelection,
-                            onToggleStaged = viewModel::toggleStagedFileSelection,
-                            onShowDiff = viewModel::onShowDiff,
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .fillMaxSize()
-                        )
-                    }
-                }
-            } else {
-                WorkspaceToolbar(
-                    modifier = Modifier,
-                    isCompact = false,
-                    repositories = repositories,
-                    selectedRepository = viewModel.repoName.value,
-                    branches = viewModel.branches.value,
-                    selectedBranch = viewModel.branchName.value,
-                    onRepositorySelected = { path ->
-                        viewModel.onRepositorySelected(path)
-                    },
-                    onBranchSelected = { branch ->
-                        viewModel.onBranchSelected(branch)
-                    },
-                    onBranchCreated = { branchName, sourceBranch, overwriteExisting ->
-                        viewModel.onBranchCreated(branchName, sourceBranch, overwriteExisting)
-                    },
-                    onBranchDeleted = { branch, deleteRemote, forceDelete ->
-                        viewModel.onBranchDeleted(branch, deleteRemote, forceDelete)
-                    },
-                    isSynchronizing = viewModel.isSynchronizing.value,
-                    onSynchronize = { viewModel.onSynchronize() },
-                    needPull = viewModel.needPull.value,
-                    isPulling = viewModel.isPulling.value,
-                    onPull = { viewModel.onPull() },
-                    needPush = viewModel.needPush.value,
-                    isPushing = viewModel.isPushing.value,
-                    onPush = { viewModel.onPush() }
-                )
+    val hasRepository = state.repositoryPath != null
+    val branchActions = BranchActions(
+        onSelected = viewModel::onBranchSelected,
+        onCreated = viewModel::onBranchCreated,
+        onDeleted = viewModel::onBranchDeleted
+    )
+    val transferActions = TransferActions(
+        ahead = state.ahead,
+        behind = state.behind,
+        isSynchronizing = state.isSynchronizing,
+        isPulling = state.isPulling,
+        isPushing = state.isPushing,
+        onSynchronize = viewModel::onSynchronize,
+        onPull = viewModel::onPull,
+        onPush = viewModel::onPush
+    )
+    val history = @Composable { modifier: Modifier ->
+        WorkspaceHistory(
+            state = state,
+            isCompact = isCompact,
+            onAbortOperation = viewModel::onAbortOperation,
+            onLoadMore = viewModel::onLoadMoreHistory,
+            onShowCommit = viewModel::onShowCommit,
+            modifier = modifier
+        )
+    }
 
-                WorkspaceFileLists(
-                    state = state,
-                    onDiscard = viewModel::discardSelection,
-                    onStageSelection = viewModel::stageSelection,
-                    onStageAll = viewModel::stageAll,
-                    onUnstageSelection = viewModel::unstageSelection,
-                    onUnstageAll = viewModel::unstageAll,
-                    onToggleUnstaged = viewModel::toggleUnstagedFileSelection,
-                    onToggleStaged = viewModel::toggleStagedFileSelection,
-                    onShowDiff = viewModel::onShowDiff,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+    if (!hasRepository) {
+        NoRepositoryOpen(onOpenRepositories)
+    } else if (isCompact) {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                WorkspaceHeader(
+                    state.repositoryName, state.branches, state.branchName, branchActions,
+                    isCompact = true, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp)
                 )
+                history(Modifier.fillMaxSize())
             }
-
-            WorkspaceCommitLists(
-                state = state,
-                onCommit = viewModel::onCommit,
-                modifier = Modifier
-                    .weight(2f)
-                    .fillMaxHeight(),
-                commitMessageState = commitMessageState,
-                isCompact = isCompact,
-                onManageFiles = { showFileSheet = true },
-                onNewCommit = { showCommitSheet = true },
-                onAbortOperation = viewModel::onAbortOperation,
-                onLoadMore = viewModel::onLoadMoreHistory,
-                onShowCommit = viewModel::onShowCommit,
-                commitDescriptionState = commitDescriptionState
+            PhoneToolbar(
+                actions = transferActions,
+                canOpenCommit = state.status.changedFiles.isNotEmpty() || state.status.operationInProgress,
+                onCommit = { showCommitScreen = true },
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
-
-        if (isCompact) {
-            WorkspaceToolbar(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter),
-                isCompact = true,
-                repositories = repositories,
-                selectedRepository = viewModel.repoName.value,
-                branches = viewModel.branches.value,
-                selectedBranch = viewModel.branchName.value,
-                onRepositorySelected = { path ->
-                    viewModel.onRepositorySelected(path)
-                },
-                onBranchSelected = { branch ->
-                    viewModel.onBranchSelected(branch)
-                },
-                onBranchCreated = { branchName, sourceBranch, overwriteExisting ->
-                    viewModel.onBranchCreated(branchName, sourceBranch, overwriteExisting)
-                },
-                onBranchDeleted = { branch, deleteRemote, forceDelete ->
-                    viewModel.onBranchDeleted(branch, deleteRemote, forceDelete)
-                },
-                isSynchronizing = viewModel.isSynchronizing.value,
-                onSynchronize = { viewModel.onSynchronize() },
-                needPull = viewModel.needPull.value,
-                isPulling = viewModel.isPulling.value,
-                onPull = { viewModel.onPull() },
-                needPush = viewModel.needPush.value,
-                isPushing = viewModel.isPushing.value,
-                onPush = { viewModel.onPush() }
+    } else {
+        val changes = @Composable { modifier: Modifier ->
+            ChangesPanel(
+                state = state,
+                onFilesChecked = viewModel::onFilesChecked,
+                onShowDiff = viewModel::onShowDiff,
+                onStartDiscard = viewModel::onStartDiscard,
+                onCancelDiscard = viewModel::onCancelDiscard,
+                onRequestDiscard = viewModel::onRequestDiscard,
+                standalone = true,
+                modifier = modifier
             )
+        }
+        val branchPane = @Composable { modifier: Modifier ->
+            Surface(
+                modifier = modifier,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp), verticalArrangement = spacedBy(12.dp)) {
+                    WorkspaceHeader(
+                        state.repositoryName, state.branches, state.branchName, branchActions, isCompact = false
+                    )
+                    TransferButtons(transferActions)
+                    CommitField(
+                        commitMessageState, commitDescriptionState, state.canCommit, viewModel::onCommit
+                    )
+                    history(Modifier.fillMaxSize())
+                }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            // Wide windows put the changes beside the branch, tall ones below it.
+            if (maxWidth > maxHeight) {
+                Row(horizontalArrangement = spacedBy(12.dp)) {
+                    changes(Modifier.weight(1f).fillMaxHeight())
+                    branchPane(Modifier.weight(2f).fillMaxHeight())
+                }
+            } else {
+                Column(Modifier.padding(start = 12.dp), verticalArrangement = spacedBy(12.dp)) {
+                    branchPane(Modifier.weight(1.3f).fillMaxWidth())
+                    changes(Modifier.weight(1f).fillMaxWidth())
+                }
+            }
         }
     }
 
-    if (isCompact && showCommitSheet) {
-        BasicAlertDialog(
-            onDismissRequest = { showCommitSheet = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                topBar = {
-                    TopAppBar(
-                        title = { Text(stringResource(R.string.review_commit)) },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.Transparent,
-                        ),
-                        navigationIcon = {
-                            IconButton(onClick = { showCommitSheet = false }) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_filled_arrow_back),
-                                    contentDescription = stringResource(R.string.back)
-                                )
-                            }
-                        }
-                    )
+    if (isCompact && showCommitScreen && hasRepository) {
+        CommitScreen(
+            state = state,
+            subject = commitMessageState,
+            description = commitDescriptionState,
+            onDismiss = {
+                viewModel.onCancelDiscard()
+                showCommitScreen = false
+            },
+            onCommit = { message, onSuccess ->
+                viewModel.onCommit(message) {
+                    onSuccess()
+                    showCommitScreen = false
                 }
-            ) { innerPadding ->
-                CompactCommitPanel(
-                    modifier = Modifier
-                        .padding(innerPadding)
-                        .consumeWindowInsets(innerPadding)
-                        .imePadding()
-                        .padding(horizontal = 16.dp)
-                        .fillMaxSize(),
-                    state = state,
-                    onCommit = { message, onSuccess ->
-                        viewModel.onCommit(message) {
-                            onSuccess()
-                            showCommitSheet = false
-                        }
-                    },
-                    onToggleStaged = viewModel::toggleStagedFileSelection,
-                    commitMessageState = commitMessageState,
-                    onManageFiles = {
-                        showFileSheet = true
-                    },
-                    onShowDiff = viewModel::onShowDiff,
-                    commitDescriptionState = commitDescriptionState
-                )
-            }
-        }
+            },
+            onFilesChecked = viewModel::onFilesChecked,
+            onShowDiff = viewModel::onShowDiff,
+            onStartDiscard = viewModel::onStartDiscard,
+            onCancelDiscard = viewModel::onCancelDiscard,
+            onRequestDiscard = viewModel::onRequestDiscard
+        )
     }
 
     state.commitView?.let { view ->
@@ -295,5 +227,35 @@ fun WorkspaceScreen(
             onDismiss = viewModel::dismissDiscard,
             onConfirm = viewModel::confirmDiscard
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NoRepositoryOpen(onOpenRepositories: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        verticalArrangement = spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.secondaryContainer
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_filled_folder_open),
+                contentDescription = null,
+                modifier = Modifier.padding(20.dp).size(32.dp)
+            )
+        }
+        Text(stringResource(R.string.no_repository_open), style = MaterialTheme.typography.titleLarge)
+        Text(
+            stringResource(R.string.no_repository_open_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
+        )
+        Button(onClick = onOpenRepositories, shapes = ButtonDefaults.shapes()) {
+            Text(stringResource(R.string.open_repositories))
+        }
     }
 }

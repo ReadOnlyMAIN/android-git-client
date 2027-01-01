@@ -15,10 +15,12 @@ data class WorkspaceUiState(
     val branches: List<Branch> = emptyList(),
     val commits: List<CommitInfo> = emptyList(),
     val status: RepositoryStatus = RepositoryStatus(),
-    val selectedUnstaged: Set<String> = emptySet(),
-    val selectedStaged: Set<String> = emptySet(),
-    val needPull: Boolean = false,
-    val needPush: Boolean = false,
+    /** The files that go into the next commit. */
+    val selected: Set<String> = emptySet(),
+    /** The files picked to be discarded; null outside the discard mode. */
+    val discardSelection: Set<String>? = null,
+    val ahead: Int = 0,
+    val behind: Int = 0,
     val isLoading: Boolean = false,
     val isPushing: Boolean = false,
     val isPulling: Boolean = false,
@@ -28,12 +30,24 @@ data class WorkspaceUiState(
     val diff: DiffViewState? = null,
     val commitView: CommitViewState? = null,
     val resetRequest: ResetPreview? = null
-)
+) {
+    val needPull: Boolean get() = behind > 0
+    val needPush: Boolean get() = ahead > 0
+
+    /** A merge commits what it has staged: those files cannot be left out. */
+    val lockedFiles: Set<String> get() = if (status.operationInProgress) status.staged else emptySet()
+
+    /** A resolved merge can have nothing selected and still needs its commit. */
+    val canCommit: Boolean get() = selected.isNotEmpty() || status.operationInProgress
+
+    /** Conflicts are resolved or aborted, never discarded one by one. */
+    val discardableFiles: Set<String> get() = status.changedFiles - status.conflicts - lockedFiles
+}
 
 /** The file whose changes are displayed; [diff] is null while it is being read. */
 data class DiffViewState(val filePath: String, val source: DiffSource, val diff: FileDiff? = null)
 
-data class DiscardRequest(val files: List<String>, val allUnstaged: Boolean)
+data class DiscardRequest(val files: List<String>)
 
 /** The commit whose details are displayed; [details] is null while they are being read. */
 data class CommitViewState(val hash: String, val details: CommitDetails? = null)

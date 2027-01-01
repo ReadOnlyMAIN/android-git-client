@@ -73,7 +73,7 @@ class AppNavHostTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Unstaged").assertExists()
+        composeTestRule.onNodeWithText("Test Repo").assertExists()
     }
 
     @Test
@@ -163,6 +163,6 @@ class AppNavHostTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Unstaged").assertExists()
+        composeTestRule.onNodeWithText("No repository open").assertExists()
     }
 }
