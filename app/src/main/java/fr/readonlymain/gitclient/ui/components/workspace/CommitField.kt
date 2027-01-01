@@ -190,8 +190,6 @@ fun CommitField(
                 Button(
                     onClick = {
                         onCommit(commitMessage(subject.text.toString(), description.text.toString())) {
-                            subject.edit { delete(0, length) }
-                            description.edit { delete(0, length) }
                             opened = false
                         }
                     },

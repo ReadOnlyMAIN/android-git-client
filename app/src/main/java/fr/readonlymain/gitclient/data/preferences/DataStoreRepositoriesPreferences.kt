@@ -7,9 +7,12 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
+import fr.readonlymain.gitclient.data.model.CommitDraft
 import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.requireUniqueRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -42,9 +45,26 @@ class DataStoreRepositoriesPreferences @Inject constructor(
      * are found or if the JSON decoding fails, the flow fails instead of hiding (and later overwriting) the data.
      */
     override val repositoriesFlow: Flow<List<Repository>> = context.dataStore.data
-        .map { preferences ->
-            decode(preferences[REPOSITORIES_KEY])
+        .map { it[REPOSITORIES_KEY] }
+        .distinctUntilChanged()
+        .map(::decode)
+
+    private fun draftKey(id: String) = stringPreferencesKey("commit_draft:$id")
+
+    override suspend fun readCommitDraft(id: String): CommitDraft =
+        context.dataStore.data.first()[draftKey(id)]?.let { Json.decodeFromString<CommitDraft>(it) }
+            ?: CommitDraft()
+
+    override suspend fun saveCommitDraft(id: String, draft: CommitDraft) {
+        context.dataStore.edit { preferences ->
+            val key = draftKey(id)
+            if (draft == CommitDraft()) preferences.remove(key)
+            // A final save on screen disposal must not resurrect a removed repository's draft.
+            else if (decode(preferences[REPOSITORIES_KEY]).any { it.id == id }) {
+                preferences[key] = Json.encodeToString(draft)
+            }
         }
+    }
 
     override val selectedRepoFlow: Flow<String?> =
         context.dataStore.data.map { it[SELECTED_REPO_KEY] }
@@ -125,6 +145,7 @@ class DataStoreRepositoriesPreferences @Inject constructor(
             val json = preferences[REPOSITORIES_KEY]
             val currentList = decode(json)
             val newList = currentList.filter { it.id != id }
+            preferences.remove(draftKey(id))
             preferences[REPOSITORIES_KEY] = Json.encodeToString(newList)
         }
     }

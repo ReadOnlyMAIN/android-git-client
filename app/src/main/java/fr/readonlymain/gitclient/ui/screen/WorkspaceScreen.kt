@@ -21,8 +21,6 @@ import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
 import java.io.File
 import kotlinx.coroutines.launch
 import fr.readonlymain.gitclient.ui.components.workspace.ResetDialog
-import androidx.compose.foundation.text.input.delete
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -89,17 +87,11 @@ fun WorkspaceScreen(
     onOpenRepositories: () -> Unit = {}
 ) {
     val state = viewModel.uiState.value
-    // A draft belongs to one repository.
-    val commitMessageState = rememberSaveable(state.repositoryPath, saver = TextFieldState.Saver) {
-        TextFieldState()
-    }
-    val commitDescriptionState = rememberSaveable(state.repositoryPath, saver = TextFieldState.Saver) {
-        TextFieldState()
-    }
+    val draft = viewModel.commitDraft.value?.takeIf { it.path == state.repositoryPath }
 
     LifecycleResumeEffect(viewModel) {
         viewModel.onResume()
-        onPauseOrDispose { }
+        onPauseOrDispose { viewModel.onPause() }
     }
 
     ObserveUiEvents(viewModel.uiEvent, snackbarHostState)
@@ -140,22 +132,8 @@ fun WorkspaceScreen(
         onPush = viewModel::onPush,
         canExchange = state.merge == null
     )
-    // Git proposes a message for the merge commit; what was already typed is kept. The proposal
-    // goes away with the merge, so that it does not name another commit.
     val mergeMessage = state.merge?.message?.substringBefore('\n')
-    var proposed by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(state.repositoryPath, mergeMessage) {
-        if (proposed != null && proposed != mergeMessage && commitMessageState.text.toString() == proposed) {
-            commitMessageState.edit { delete(0, length) }
-        }
-        proposed = null
-        if (!mergeMessage.isNullOrBlank() && commitMessageState.text.isEmpty()) {
-            commitMessageState.edit { append(mergeMessage) }
-            proposed = mergeMessage
-        } else if (commitMessageState.text.toString() == mergeMessage) {
-            proposed = mergeMessage
-        }
-    }
+    LaunchedEffect(draft, mergeMessage) { draft?.propose(mergeMessage) }
     val history = @Composable { modifier: Modifier ->
         WorkspaceHistory(
             state = state,
@@ -240,8 +218,8 @@ fun WorkspaceScreen(
                         state.transfer, state.transferResult, transferActions, Modifier.fillMaxWidth(),
                         working = state.working
                     ) { TransferButtons(transferActions) }
-                    CommitField(
-                        commitMessageState, commitDescriptionState,
+                    if (draft != null) CommitField(
+                        draft.subject, draft.description,
                         state.canCommit && state.transfer == null && state.working == null, viewModel::onCommit,
                         onAbortMerge = viewModel::onAbortOperation.takeIf { state.merge != null }
                     )
@@ -289,11 +267,11 @@ fun WorkspaceScreen(
         }
     }
 
-    if (isCompact && showCommitScreen && hasRepository && !state.showConflicts) {
+    if (isCompact && showCommitScreen && draft != null && !state.showConflicts) {
         CommitScreen(
             state = state,
-            subject = commitMessageState,
-            description = commitDescriptionState,
+            subject = draft.subject,
+            description = draft.description,
             onDismiss = {
                 viewModel.onCancelDiscard()
                 showCommitScreen = false
