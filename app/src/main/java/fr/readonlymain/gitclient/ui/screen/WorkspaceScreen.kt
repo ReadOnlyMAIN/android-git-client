@@ -63,7 +63,7 @@ import fr.readonlymain.gitclient.ui.components.workspace.ChangesPanel
 import fr.readonlymain.gitclient.ui.components.workspace.CommitField
 import fr.readonlymain.gitclient.ui.components.workspace.PhoneToolbar
 import fr.readonlymain.gitclient.ui.components.workspace.TransferActions
-import fr.readonlymain.gitclient.ui.components.workspace.TransferBar
+import fr.readonlymain.gitclient.ui.components.workspace.TransferArea
 import fr.readonlymain.gitclient.ui.components.workspace.TransferButtons
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHeader
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHistory
@@ -188,19 +188,22 @@ fun WorkspaceScreen(
                 )
                 history(Modifier.fillMaxSize())
             }
-            val transfer = state.transfer
-            if (transfer != null) {
-                TransferBar(transfer, transferActions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
-            } else {
+            TransferArea(
+                state.transfer, state.transferResult, transferActions,
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                alignment = Alignment.BottomCenter,
+                barModifier = Modifier.padding(16.dp)
+            ) {
                 PhoneToolbar(
                     actions = transferActions,
                     canOpenCommit = state.status.changedFiles.isNotEmpty() || state.status.operationInProgress,
-                    onCommit = { showCommitScreen = true },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    onCommit = { showCommitScreen = true }
                 )
             }
         }
     } else {
+        // Back leaves the discard mode before anything else.
+        BackHandler(state.discardSelection != null, viewModel::onCancelDiscard)
         val changes = @Composable { modifier: Modifier ->
             ChangesPanel(
                 state = state,
@@ -223,11 +226,12 @@ fun WorkspaceScreen(
                     WorkspaceHeader(
                         state.repositoryName, state.branches, state.branchName, branchActions, isCompact = false
                     )
-                    val transfer = state.transfer
-                    if (transfer != null) TransferBar(transfer, transferActions)
-                    else TransferButtons(transferActions)
+                    TransferArea(
+                        state.transfer, state.transferResult, transferActions, Modifier.fillMaxWidth()
+                    ) { TransferButtons(transferActions) }
                     CommitField(
-                        commitMessageState, commitDescriptionState, state.canCommit, viewModel::onCommit,
+                        commitMessageState, commitDescriptionState,
+                        state.canCommit && state.transfer == null, viewModel::onCommit,
                         onAbortMerge = viewModel::onAbortOperation.takeIf { state.merge != null }
                     )
                     history(Modifier.fillMaxSize())

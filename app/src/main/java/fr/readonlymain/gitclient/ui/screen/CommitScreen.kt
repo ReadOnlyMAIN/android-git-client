@@ -1,5 +1,10 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +19,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -47,7 +54,7 @@ private val ScrolledPanelHeight = 360.dp
  * The single commit screen of phones: the changes and the message. In the discard mode, Back leaves
  * the mode first.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CommitScreen(
     state: WorkspaceUiState,
@@ -63,6 +70,7 @@ fun CommitScreen(
     onAbortMerge: () -> Unit = {}
 ) {
     val picking = state.discardSelection
+    val motion = MaterialTheme.motionScheme
     val back = if (picking != null) onCancelDiscard else onDismiss
 
     BasicAlertDialog(
@@ -128,13 +136,23 @@ fun CommitScreen(
                         )
                     }
                     val bottom = Modifier.padding(bottom = 8.dp)
-                    if (picking != null) {
-                        DiscardButton(picking.size, onRequestDiscard, bottom)
-                    } else {
-                        CommitField(
-                            subject, description, state.canCommit, onCommit, bottom,
-                            onAbortMerge.takeIf { state.merge != null }
-                        )
+                    AnimatedContent(
+                        picking != null,
+                        transitionSpec = {
+                            fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) using
+                                SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() }
+                        },
+                        contentAlignment = Alignment.BottomCenter,
+                        label = "commit or discard"
+                    ) { discarding ->
+                        if (discarding) {
+                            DiscardButton(picking?.size ?: 0, onRequestDiscard, bottom)
+                        } else {
+                            CommitField(
+                                subject, description, state.canCommit, onCommit, bottom,
+                                onAbortMerge.takeIf { state.merge != null }
+                            )
+                        }
                     }
                 }
             }

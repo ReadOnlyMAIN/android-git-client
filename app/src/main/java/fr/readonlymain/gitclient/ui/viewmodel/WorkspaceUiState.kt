@@ -8,6 +8,7 @@ import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.transfer.Transfer
+import fr.readonlymain.gitclient.transfer.TransferKind
 import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.DiffSource
@@ -37,6 +38,8 @@ data class WorkspaceUiState(
     val conflict: ConflictViewState? = null,
     /** The fetch, pull or push running on this repository. */
     val transfer: Transfer? = null,
+    /** The transfer that just succeeded, shown for a moment where its progress was. */
+    val transferResult: TransferResult? = null,
     /** The files of [selected] of which only some blocks go into the commit. */
     val blocks: Map<String, BlockSelection> = emptyMap(),
     /** The files picked to be discarded; null outside the discard mode. */
@@ -88,3 +91,6 @@ data class ConflictViewState(
     /** The picked version of a file that is taken whole. */
     val side: ConflictSide? = null
 )
+
+/** [remote] is the remote branch exchanged with, such as origin/main, when it is known. */
+data class TransferResult(val kind: TransferKind, val remote: String?)
