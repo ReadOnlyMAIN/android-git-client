@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
 import fr.readonlymain.gitclient.data.model.FileChange
+import fr.readonlymain.gitclient.data.model.IndexedRows
 
 /** One line of the changed files tree: folders group the files they directly contain. */
 internal sealed interface ChangeRow {
@@ -11,16 +12,21 @@ internal sealed interface ChangeRow {
 }
 
 /** Folders first, then the files at the root of the repository. */
-internal fun changeRows(files: Collection<String>, collapsed: Collection<String>): List<ChangeRow> {
-    val byFolder = files.sorted().groupBy { it.substringBeforeLast('/', "") }
-    return buildList {
-        byFolder.keys.filter { it.isNotEmpty() }.sorted().forEach { folder ->
+internal class ChangesTree(files: Collection<String>) {
+    private val byFolder = files.groupBy { it.substringBeforeLast('/', "") }
+        .mapValues { (_, paths) -> paths.sorted() }
+    private val folders = byFolder.keys.filter { it.isNotEmpty() }.sorted()
+
+    fun rows(collapsed: Set<String>): List<ChangeRow> = IndexedRows<ChangeRow>().apply {
+        for (folder in folders) {
             val content = byFolder.getValue(folder)
             val expanded = folder !in collapsed
-            add(ChangeRow.Folder(folder, content, expanded))
-            if (expanded) content.forEach { add(ChangeRow.File(it, nested = true)) }
+            append(1) { ChangeRow.Folder(folder, content, expanded) }
+            if (expanded) append(content.size) { ChangeRow.File(content[it], nested = true) }
         }
-        byFolder[""]?.forEach { add(ChangeRow.File(it, nested = false)) }
+        byFolder[""]?.let { paths ->
+            append(paths.size) { ChangeRow.File(paths[it], nested = false) }
+        }
     }
 }
 
@@ -31,8 +37,11 @@ internal fun filterChanges(
     kinds: Set<FileChange>,
     changeOf: (String) -> FileChange,
     selectedOnly: Set<String>?
-): List<String> = files.filter { path ->
-    path.contains(query.trim(), ignoreCase = true) &&
-        (kinds.isEmpty() || changeOf(path) in kinds) &&
-        (selectedOnly == null || path in selectedOnly)
+): List<String> {
+    val term = query.trim()
+    return files.filter { path ->
+        (selectedOnly == null || path in selectedOnly) &&
+            (kinds.isEmpty() || changeOf(path) in kinds) &&
+            (term.isEmpty() || path.contains(term, ignoreCase = true))
+    }
 }

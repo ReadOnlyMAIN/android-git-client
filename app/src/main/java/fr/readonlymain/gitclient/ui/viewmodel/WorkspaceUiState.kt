@@ -57,6 +57,7 @@ data class WorkspaceUiState(
     val isPulling: Boolean = false,
     val isSynchronizing: Boolean = false,
     val hasMoreHistory: Boolean = false,
+    val loadingHistory: Boolean = false,
     val discardRequest: DiscardRequest? = null,
     val diff: DiffViewState? = null,
     val commitView: CommitViewState? = null,
@@ -77,7 +78,7 @@ data class WorkspaceUiState(
     val canCommit: Boolean get() = selected.isNotEmpty() || status.operationInProgress
 
     /** Conflicts are resolved or aborted, never discarded one by one. */
-    val discardableFiles: Set<String> get() = status.changedFiles - status.conflicts - lockedFiles
+    val discardableFiles: Set<String> get() = status.discardableFiles
 }
 
 /** The file whose changes are displayed; [diff] is null while it is being read. */
@@ -86,7 +87,11 @@ data class DiffViewState(val filePath: String, val source: DiffSource, val diff:
 data class DiscardRequest(val files: List<String>)
 
 /** The commit whose details are displayed; [details] is null while they are being read. */
-data class CommitViewState(val hash: String, val details: CommitDetails? = null)
+data class CommitViewState(
+    val hash: String,
+    val details: CommitDetails? = null,
+    val summary: CommitInfo? = null
+)
 
 /** [content] is null while it is being read. */
 data class ConflictViewState(

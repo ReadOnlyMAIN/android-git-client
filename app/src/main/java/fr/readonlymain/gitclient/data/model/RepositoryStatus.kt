@@ -14,7 +14,17 @@ data class RepositoryStatus(
     val stagedChanges: Map<String, FileChange> = emptyMap()
 ) {
     /** Every file that differs from the last commit. */
-    val changedFiles: Set<String> get() = conflicts + unstaged + staged
+    val changedFiles: Set<String> = when {
+        conflicts.isEmpty() && staged.isEmpty() -> unstaged
+        conflicts.isEmpty() && unstaged.isEmpty() -> staged
+        else -> conflicts + unstaged + staged
+    }
+
+    val discardableFiles: Set<String> = when {
+        operationInProgress -> unstaged - staged - conflicts
+        conflicts.isEmpty() -> changedFiles
+        else -> changedFiles - conflicts
+    }
 
     /** What committing [path] would record. */
     fun changeOf(path: String): FileChange = when {

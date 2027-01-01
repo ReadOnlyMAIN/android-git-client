@@ -23,7 +23,6 @@ import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
 import fr.readonlymain.gitclient.data.preferences.GitConfigPreferences
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
-import fr.readonlymain.gitclient.data.repository.DEFAULT_HISTORY_LIMIT
 import fr.readonlymain.gitclient.data.repository.GitRepository
 import fr.readonlymain.gitclient.transfer.Transfer
 import fr.readonlymain.gitclient.transfer.TransferKey
@@ -49,6 +48,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+private const val HISTORY_PAGE_SIZE = 24
 private const val RESULT_SHOWN_MILLIS = 2_000L
 
 @HiltViewModel
@@ -70,7 +70,7 @@ class WorkspaceViewModel @Inject constructor(
     val needPull = select { it.needPull }
     val needPush = select { it.needPush }
     val selectedFiles = select { it.selected }
-    val commitsByRepo = select { it.commits }
+    val commitsByRepo = select { if (it.showAllBranches) it.graph else it.commits }
     val isLoadingCommits = select { it.isLoading }
     val isPushing = select { it.isPushing }
     val isPulling = select { it.isPulling }
@@ -95,7 +95,7 @@ class WorkspaceViewModel @Inject constructor(
     private var resumeJob: Job? = null
     private var diffJob: Job? = null
     private var commitViewJob: Job? = null
-    private var historyLimit = DEFAULT_HISTORY_LIMIT
+    private var historyLimit = HISTORY_PAGE_SIZE
 
     init {
         viewModelScope.launch {
@@ -105,7 +105,7 @@ class WorkspaceViewModel @Inject constructor(
             }.distinctUntilChanged().collectLatest { path ->
                 val generation = ++version
                 operations.clear()
-                historyLimit = DEFAULT_HISTORY_LIMIT
+                historyLimit = HISTORY_PAGE_SIZE
                 state.value = WorkspaceUiState(
                     repositoryPath = path?.let(::canonicalRepositoryPath),
                     showAllBranches = state.value.showAllBranches
@@ -154,23 +154,45 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onLoadMoreHistory() {
-        if (!state.value.hasMoreHistory || state.value.isLoading) return
-        state.value = state.value.copy(hasMoreHistory = false)
+        val previous = state.value
+        if (!previous.hasMoreHistory || previous.isLoading || previous.loadingHistory) return
+        state.value = previous.copy(loadingHistory = true)
         action { path, generation ->
-            historyLimit += DEFAULT_HISTORY_LIMIT
-            refresh(path, generation)
+            try {
+                refreshes.withLock {
+                    if (!current(path, generation) || !state.value.loadingHistory) return@withLock
+                    val limit = historyLimit + HISTORY_PAGE_SIZE
+                    val page = if (previous.showAllBranches) {
+                        gitRepository.getGraph(path, limit + 1, previous.hiddenBranches)
+                    } else {
+                        gitRepository.getCommits(path, previous.branchName, limit + 1)
+                    }
+                    if (!current(path, generation) || !state.value.loadingHistory) return@withLock
+                    historyLimit = limit
+                    val visible = page.subList(0, minOf(limit, page.size))
+                    state.value = state.value.copy(
+                        commits = if (previous.showAllBranches) emptyList() else visible,
+                        graph = if (previous.showAllBranches) visible else emptyList(),
+                        hasMoreHistory = page.size > limit
+                    )
+                }
+            } finally {
+                if (current(path, generation)) state.value = state.value.copy(loadingHistory = false)
+            }
         }
     }
 
     fun onShowAllBranches(show: Boolean) {
-        state.value = state.value.copy(showAllBranches = show)
+        historyLimit = HISTORY_PAGE_SIZE
+        state.value = state.value.copy(showAllBranches = show, loadingHistory = false, hasMoreHistory = false)
         // Saved at once: waiting for a running operation would lose the choice if the app closed.
         viewModelScope.launch { safely { repositoriesPreferences.saveShowAllBranches(show) } }
         action { path, generation -> refresh(path, generation) }
     }
 
     fun onHiddenBranchesChange(branches: Set<String>) {
-        state.value = state.value.copy(hiddenBranches = branches)
+        historyLimit = HISTORY_PAGE_SIZE
+        state.value = state.value.copy(hiddenBranches = branches, loadingHistory = false, hasMoreHistory = false)
         action { path, generation ->
             repositoriesPreferences.saveHiddenBranches(path, branches)
             refresh(path, generation)
@@ -268,7 +290,7 @@ class WorkspaceViewModel @Inject constructor(
         if (hash in state.value.mergeFileCounts) return
         viewModelScope.launch {
             val count = try {
-                gitRepository.getCommitDetails(path, hash).files.size
+                gitRepository.getCommitDetails(path, hash, includeStats = false).files.size
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -284,18 +306,26 @@ class WorkspaceViewModel @Inject constructor(
         val path = state.value.repositoryPath ?: return
         val generation = version
         commitViewJob?.cancel()
-        state.value = state.value.copy(commitView = CommitViewState(hash))
+        val summary = commitsByRepo.value.find { it.commitHash == hash }
+        state.value = state.value.copy(commitView = CommitViewState(hash, summary = summary))
         commitViewJob = viewModelScope.launch {
             try {
-                val details = gitRepository.getCommitDetails(path, hash)
-                if (current(path, generation)) {
+                val uiContext = coroutineContext.minusKey(Job)
+                val details = gitRepository.getCommitDetails(path, hash) { preview ->
+                    withContext(uiContext) {
+                        if (isActive && current(path, generation)) {
+                            state.value = state.value.copy(commitView = CommitViewState(hash, preview))
+                        }
+                    }
+                }
+                if (isActive && current(path, generation)) {
                     state.value = state.value.copy(commitView = CommitViewState(hash, details))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!current(path, generation)) return@launch
-                state.value = state.value.copy(commitView = null)
+                if (!isActive || !current(path, generation)) return@launch
+                if (state.value.commitView?.details == null) state.value = state.value.copy(commitView = null)
                 events.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
             }
         }
@@ -395,7 +425,7 @@ class WorkspaceViewModel @Inject constructor(
         // Invalidate in-flight loads immediately, not after the next DataStore emission.
         version++
         val generation = version
-        historyLimit = DEFAULT_HISTORY_LIMIT
+        historyLimit = HISTORY_PAGE_SIZE
         state.value = WorkspaceUiState(repositoryPath = path)
         updateBusy()
         selectionJob = viewModelScope.launch {
@@ -424,7 +454,7 @@ class WorkspaceViewModel @Inject constructor(
             }
             val actualBranch = result.getOrThrow()
             if (!current(path, generation)) return@action
-            historyLimit = DEFAULT_HISTORY_LIMIT
+            historyLimit = HISTORY_PAGE_SIZE
             val nextGeneration = ++version
             state.value = state.value.copy(
                 branchName = actualBranch,
@@ -775,24 +805,26 @@ class WorkspaceViewModel @Inject constructor(
         state.value = state.value.copy(isLoading = true)
         try {
             val limit = historyLimit
-            val snapshot = gitRepository.readWorkspace(path, limit)
-            val status = snapshot.status
             val all = state.value.showAllBranches
+            val snapshot = gitRepository.readWorkspace(path, if (all) 0 else limit + 1)
+            val status = snapshot.status
             val hidden = repositoriesPreferences.hiddenBranchesFlow(path).first()
-            val graph = if (all) gitRepository.getGraph(path, limit, hidden) else emptyList()
+            val page = if (all) gitRepository.getGraph(path, limit + 1, hidden) else snapshot.commits
+            val visible = page.subList(0, minOf(limit, page.size))
             val merge = gitRepository.getMergeState(path)
             if (current(path, generation)) {
                 state.value = state.value.copy(
                     branchName = snapshot.branch,
-                    branches = snapshot.branches, commits = snapshot.commits,
+                    branches = snapshot.branches, commits = if (all) emptyList() else visible,
                     ahead = snapshot.ahead, behind = snapshot.behind,
-                    graph = graph, hiddenBranches = hidden,
+                    graph = if (all) visible else emptyList(), hiddenBranches = hidden,
                     merge = merge,
                     conflictsReviewed = state.value.conflictsReviewed && merge != null,
                     conflict = state.value.conflict?.takeIf { view ->
                         merge?.unresolved.orEmpty().any { it.path == view.path }
                     },
-                    hasMoreHistory = (if (all) graph else snapshot.commits).size >= limit,
+                    hasMoreHistory = page.size > limit,
+                    loadingHistory = false,
                     discardRequest = state.value.discardRequest.takeIf { state.value.branchName == snapshot.branch }
                 ).withStatus(status)
             }
