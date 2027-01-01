@@ -55,7 +55,8 @@ internal fun <T> ChoiceButtons(
                         colors = ToggleButtonDefaults.colors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         ),
-                        modifier = Modifier.weight(1f).semantics {
+                        // Longer labels get more room, so that they stay on one line.
+                        modifier = Modifier.weight(label.length + 4f).semantics {
                             role = Role.RadioButton
                             selected = value == selectedOption
                         }

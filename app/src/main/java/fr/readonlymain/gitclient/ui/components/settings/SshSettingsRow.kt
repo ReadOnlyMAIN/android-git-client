@@ -73,7 +73,8 @@ fun SshSettingsRow(shape: Shape, snackbarHostState: SnackbarHostState, viewModel
         stringResource(R.string.ssh_keys),
         shape,
         Modifier.clickable(role = Role.Button) { open = true },
-        pluralStringResource(R.plurals.keys_count, keys.size, keys.size),
+        if (keys.isEmpty()) stringResource(R.string.no_keys)
+        else pluralStringResource(R.plurals.keys_count, keys.size, keys.size),
         leading = { Icon(painterResource(R.drawable.ic_outlined_computer), null) }
     )
 

@@ -113,7 +113,8 @@ fun SettingsScreen(
                 segmentShape(2, 3),
                 Modifier.clickable(role = Role.Button) { showCredentials = true },
                 listOfNotNull(
-                    pluralStringResource(R.plurals.accounts_count, state.credentials.size, state.credentials.size),
+                    if (state.credentials.isEmpty()) stringResource(R.string.no_accounts)
+                    else pluralStringResource(R.plurals.accounts_count, state.credentials.size, state.credentials.size),
                     hosts.distinct().joinToString().ifEmpty { null }
                 ).joinToString(" · "),
                 leading = { Icon(painterResource(R.drawable.ic_outlined_cloud), null) }

@@ -317,7 +317,7 @@ private fun CommitHeader(
         Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(stringResource(R.string.changes), style = MaterialTheme.typography.titleMedium)
             Text(
-                if (total == 0) pluralStringResource(R.plurals.files_count, 0, 0)
+                if (total == 0) stringResource(R.string.no_files)
                 else if (state.merge != null) stringResource(
                     R.string.files_selected_merge, state.selected.size, total, state.lockedFiles.size
                 ) else stringResource(R.string.files_selected_of, state.selected.size, total),

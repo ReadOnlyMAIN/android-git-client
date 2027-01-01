@@ -435,4 +435,8 @@
     <string name="pulled">Pulled</string>
     <string name="pulled_from">Pulled from %1$s</string>
     <string name="synchronized_done">Synchronized</string>
+    <string name="no_accounts">No accounts</string>
+    <string name="no_keys">No keys</string>
+    <string name="no_files">No files</string>
+    <string name="no_changed_files">No changed files</string>
 </resources>

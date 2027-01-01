@@ -136,7 +136,8 @@ private fun Details(
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(stringResource(R.string.reset_here)) }
                 Text(
-                    pluralStringResource(R.plurals.changed_files_count, files.size, files.size),
+                    if (files.isEmpty()) stringResource(R.string.no_changed_files)
+                    else pluralStringResource(R.plurals.changed_files_count, files.size, files.size),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 8.dp).semantics { heading() }
