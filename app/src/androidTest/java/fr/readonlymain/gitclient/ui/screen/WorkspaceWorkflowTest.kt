@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
 import fr.readonlymain.gitclient.transfer.TransferManager
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.DiffLine
@@ -159,7 +161,9 @@ class WorkspaceWorkflowTest {
                         graph = if (graph) page else emptyList(),
                         hasMoreHistory = count < commits.size
                     ),
-                    isCompact = true, onAbortOperation = {}, onLoadMore = { count += 24 }, onShowCommit = {}
+                    isCompact = true, onAbortOperation = {}, onLoadMore = { count += 24 }, onShowCommit = {},
+                    // A page must overflow the list on any screen, or its footer is visible at once.
+                    modifier = Modifier.height(320.dp)
                 )
             }
         }
