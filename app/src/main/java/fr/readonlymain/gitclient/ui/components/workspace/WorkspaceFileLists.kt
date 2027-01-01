@@ -230,7 +230,7 @@ private fun EmptyFileListPlaceholder(message: String) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_rounded_inventory_2),
+                    painter = painterResource(R.drawable.ic_filled_inventory_2),
                     contentDescription = null,
                     modifier = Modifier.size(32.dp)
                 )

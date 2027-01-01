@@ -54,11 +54,11 @@ Git LFS and submodules are not supported. Decide whether v0.2 needs them for God
 
 ### Interface redesign
 
-A Material 3 Expressive redesign of the whole app for phones and tablets, in portrait and landscape, in light and dark themes. The design mockup is validated; none of the lots below is implemented yet. The redesign ships in v0.2.
+A Material 3 Expressive redesign of the whole app for phones and tablets, in portrait and landscape, in light and dark themes. The design mockup is validated; the table below tracks the lots. The redesign ships in v0.2.
 
 | Lot | Scope | Status |
 |---|---|---|
-| 1. Foundations | Light and dark colors, including the custom file and branch colors; Material Symbols Rounded as the only icon family; shared components | 🔴 Planned |
+| 1. Foundations | Light and dark colors, including the custom file and branch colors; Material Symbols Rounded as the only icon family. Shared components are added with the lot that first uses them | 🟢 Implemented — checked on a Galaxy S22 and a tablet emulator |
 | 2. Workspace | Phone and tablet layouts, toolbar, commit fields, tree view of changed files, filters. Fix the tablet defects: "Unstaged" wrapping letter by letter in portrait, "Settings" clipped in the navigation rail | 🔴 Planned |
 | 3. Branch view | History grouped by day, expandable merges, commits to push and to pull | 🔴 Planned |
 | 4. All branches view | Load every branch, draw the graph, highlight or hide branches, optional compact mode | 🔴 Planned |
