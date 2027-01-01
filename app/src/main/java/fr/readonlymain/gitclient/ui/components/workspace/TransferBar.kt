@@ -25,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import fr.readonlymain.gitclient.data.model.UiText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,12 +88,14 @@ fun TransferBar(transfer: Transfer, actions: TransferActions, modifier: Modifier
 private sealed interface Exchange {
     data object Idle : Exchange
     data class Running(val transfer: Transfer) : Exchange
+    data class Working(val label: String) : Exchange
     data class Done(val result: TransferResult) : Exchange
 }
 
 /**
  * The buttons that start a transfer widen into its progress, then show its result before they come
- * back.
+ * back. Checkouts, merges and deletions show
+ * their progress in the same place.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -102,11 +106,14 @@ fun TransferArea(
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.TopStart,
     barModifier: Modifier = Modifier,
+    working: UiText? = null,
     buttons: @Composable () -> Unit
 ) {
     val motion = MaterialTheme.motionScheme
+    val label = working?.resolve(LocalResources.current)
     val target = when {
         transfer != null -> Exchange.Running(transfer)
+        label != null -> Exchange.Working(label)
         result != null -> Exchange.Done(result)
         else -> Exchange.Idle
     }
@@ -125,7 +132,32 @@ fun TransferArea(
         when (exchange) {
             Exchange.Idle -> buttons()
             is Exchange.Running -> TransferBar(exchange.transfer, actions, barModifier)
+            is Exchange.Working -> WorkingBar(exchange.label, barModifier)
             is Exchange.Done -> ResultBar(exchange.result, barModifier)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun WorkingBar(label: String, modifier: Modifier) {
+    Surface(
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 3.dp
+    ) {
+        Column(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }

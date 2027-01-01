@@ -31,7 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import fr.readonlymain.gitclient.ui.components.workspace.WorkingBar
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -116,6 +118,8 @@ fun CommitScreen(
                     if (scrollsAll) Modifier.verticalScroll(allScroll) else Modifier.fillMaxSize(),
                     verticalArrangement = spacedBy(8.dp)
                 ) {
+                    // This screen covers the toolbar that names the running action elsewhere.
+                    state.working?.let { WorkingBar(it.resolve(LocalResources.current), Modifier) }
                     // A single call site: the panel keeps its filter and focus when the keyboard opens.
                     Box(
                         when {
@@ -149,7 +153,7 @@ fun CommitScreen(
                             DiscardButton(picking?.size ?: 0, onRequestDiscard, bottom)
                         } else {
                             CommitField(
-                                subject, description, state.canCommit, onCommit, bottom,
+                                subject, description, state.canCommit && state.working == null, onCommit, bottom,
                                 onAbortMerge.takeIf { state.merge != null }
                             )
                         }

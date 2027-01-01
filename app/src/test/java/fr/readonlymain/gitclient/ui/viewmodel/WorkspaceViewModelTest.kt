@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.UiText
+import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.transfer.TransferKind
 import kotlinx.coroutines.test.advanceTimeBy
 import fr.readonlymain.gitclient.data.model.BlockChoice
@@ -8,6 +10,7 @@ import fr.readonlymain.gitclient.data.model.ConflictFile
 import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.GitConfig
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import fr.readonlymain.gitclient.transfer.TransferManager
@@ -344,6 +347,88 @@ class WorkspaceViewModelTest {
 
         advanceTimeBy(2_001)
         assertThat(viewModel.uiState.value.transferResult).isNull()
+    }
+
+    @Test
+    fun `a transfer keeps its bar until its result takes its place`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onPush()
+        runCurrent()
+        assertThat(viewModel.uiState.value.transfer?.key?.kind).isEqualTo(TransferKind.PUSH)
+        assertThat(viewModel.uiState.value.transferResult).isNull()
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.transfer).isNull()
+        assertThat(viewModel.uiState.value.transferResult?.kind).isEqualTo(TransferKind.PUSH)
+    }
+
+    @Test
+    fun `a checkout is shown as running until the workspace is read again`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onBranchSelected(Branch("develop", isLocal = true, isRemote = false))
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isEqualTo(UiText.Res(R.string.switching_to, "develop"))
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isNull()
+        assertThat(viewModel.uiState.value.branchName).isEqualTo("develop")
+    }
+
+    @Test
+    fun `a branch deletion is named while it runs`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onBranchDeleted(Branch("old", isLocal = true, isRemote = true), true, false)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isEqualTo(UiText.Res(R.string.deleting_branch, "old"))
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isNull()
+    }
+
+    @Test
+    fun `a discard is named while it runs`() = runTest {
+        openWith("staged" to emptySet(), "unstaged" to setOf("a.gd"))
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onDiscardFile("a.gd")
+        viewModel.confirmDiscard()
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isEqualTo(UiText.Res(R.string.discarding_file, "a.gd"))
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isNull()
+    }
+
+    @Test
+    fun `a refresh during an operation keeps the chosen view`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+        viewModel.onBranchSelected(Branch("develop", isLocal = true, isRemote = false))
+        runCurrent()
+
+        viewModel.onShowAllBranches(true)
+        viewModel.onResume()
+        runCurrent()
+        assertThat(viewModel.uiState.value.showAllBranches).isTrue()
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.showAllBranches).isTrue()
     }
     //endregion
 

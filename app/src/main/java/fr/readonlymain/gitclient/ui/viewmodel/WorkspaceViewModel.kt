@@ -25,6 +25,7 @@ import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
 import fr.readonlymain.gitclient.data.preferences.GitConfigPreferences
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
 import fr.readonlymain.gitclient.data.repository.GitRepository
+import fr.readonlymain.gitclient.transfer.Transfer
 import fr.readonlymain.gitclient.transfer.TransferKey
 import fr.readonlymain.gitclient.transfer.TransferKind
 import fr.readonlymain.gitclient.transfer.TransferManager
@@ -93,6 +94,8 @@ class WorkspaceViewModel @Inject constructor(
     /** Remote actions of this screen, including those still waiting for their turn. */
     private val remoteJobs = mutableMapOf<TransferKey, Job>()
     private var selectionJob: Job? = null
+    /** Long actions of this screen, oldest first, as they are named while they run. */
+    private val operations = linkedMapOf<Job, UiText>()
     private var resumeJob: Job? = null
     private var diffJob: Job? = null
     private var commitViewJob: Job? = null
@@ -105,11 +108,18 @@ class WorkspaceViewModel @Inject constructor(
                 events.send(UiEvent.Error(UiText.Res(R.string.error_read_selection)))
             }.distinctUntilChanged().collectLatest { path ->
                 val generation = ++version
+                operations.clear()
                 draft.value = null
                 historyLimit = HISTORY_PAGE_SIZE
-                state.value = WorkspaceUiState(repositoryPath = path?.let(::canonicalRepositoryPath))
+                state.value = WorkspaceUiState(
+                    repositoryPath = path?.let(::canonicalRepositoryPath),
+                    showAllBranches = state.value.showAllBranches
+                )
                 updateBusy()
                 safely {
+                    val all = repositoriesPreferences.showAllBranchesFlow.first()
+                    if (generation != version) return@safely
+                    state.value = state.value.copy(showAllBranches = all)
                     if (path != null) {
                         val repository = repositoriesPreferences.repositoriesFlow.first().find {
                             canonicalRepositoryPath(it.localPath) == canonicalRepositoryPath(path)
@@ -192,10 +202,9 @@ class WorkspaceViewModel @Inject constructor(
     fun onShowAllBranches(show: Boolean) {
         historyLimit = HISTORY_PAGE_SIZE
         state.value = state.value.copy(showAllBranches = show, loadingHistory = false, hasMoreHistory = false)
-        action { path, generation ->
-            repositoriesPreferences.saveShowAllBranches(show)
-            refresh(path, generation)
-        }
+        // Saved at once: waiting for a running operation would lose the choice if the app closed.
+        viewModelScope.launch { safely { repositoriesPreferences.saveShowAllBranches(show) } }
+        action { path, generation -> refresh(path, generation) }
     }
 
     fun onHiddenBranchesChange(branches: Set<String>) {
@@ -454,7 +463,7 @@ class WorkspaceViewModel @Inject constructor(
 
     fun onBranchSelected(newBranch: Branch) {
         if (branchName.value == newBranch.name) return
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.checkoutBranch(path, newBranch)
             if (result.isFailure) {
                 // A failed checkout can still have changed the repository.
@@ -489,6 +498,7 @@ class WorkspaceViewModel @Inject constructor(
                 events.send(UiEvent.Error(UiText.Res(R.string.error_save_branch, userMessage(preferenceError))))
             }
         }
+        track(job, UiText.Res(R.string.switching_to, newBranch.name))
     }
 
     fun onBranchCreated(branchName: String, sourceBranch: Branch, overwriteExisting: Boolean) {
@@ -500,11 +510,12 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onBranchDeleted(branch: Branch, deleteRemote: Boolean, forceDelete: Boolean) {
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.deleteBranch(path, branch, credentialsPreferences.credentialsFlow.first(), deleteRemote, forceDelete)
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.branch_deleted, branch.name)))
         }
+        track(job, UiText.Res(R.string.deleting_branch, branch.name))
     }
 
     fun onPrepareMerge(branch: Branch) {
@@ -533,7 +544,7 @@ class WorkspaceViewModel @Inject constructor(
     /** [deleteSource] deletes the merged local branch, by force after a squash, which links nothing. */
     fun onMerge(branch: Branch, method: MergeMethod, message: String? = null, deleteSource: Boolean = false) {
         onDismissMerge()
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.merge(
                 path, branch, method, gitConfigPreferences.gitConfigurationFlow.first(), message
             )
@@ -556,11 +567,12 @@ class WorkspaceViewModel @Inject constructor(
                 refreshAfterOperation(deleted) { refresh(path, generation) }
             }
         }
+        track(job, UiText.Res(R.string.merging, branch.name))
     }
 
     /** Deletes local branches, and from the server those that only exist there. */
     fun onBranchesDeleted(branches: List<Branch>, forceDelete: Boolean) {
-        action { path, generation ->
+        val job = action { path, generation ->
             val credentials = credentialsPreferences.credentialsFlow.first()
             val failures = branches.mapNotNull { branch ->
                 gitRepository.deleteBranch(path, branch, credentials, !branch.isLocal, forceDelete)
@@ -572,6 +584,11 @@ class WorkspaceViewModel @Inject constructor(
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.branches_deleted, branches.size)))
         }
+        track(
+            job,
+            branches.singleOrNull()?.let { UiText.Res(R.string.deleting_branch, it.name) }
+                ?: UiText.Res(R.string.deleting_branches, branches.size)
+        )
     }
 
     fun onSynchronize() = toggleRemote(TransferKind.FETCH)
@@ -607,7 +624,12 @@ class WorkspaceViewModel @Inject constructor(
                 }.await()
                 // A failed pull can still change the worktree or enter a conflicted state.
                 refreshAfterOperation(result) { refresh(repository, generation) }
-                if (current(repository, generation)) showTransferResult(kind)
+                if (current(repository, generation)) {
+                    // The result takes the place of the bar, without the buttons in between.
+                    showTransferResult(kind)
+                    remoteJobs.remove(key)
+                    updateBusy()
+                }
             } catch (e: CancellationException) {
                 refreshAfterCancellation(kind, repository, generation)
                 throw e
@@ -662,8 +684,15 @@ class WorkspaceViewModel @Inject constructor(
             isPushing = busy(TransferKind.PUSH),
             transfer = transfers.transfers.value.find {
                 it.key.repositoryPath == path && it.key.kind != TransferKind.CLONE
-            }
+            } ?: pendingTransfer(path)
         )
+    }
+
+    /** Stands for an action of this screen that waits for its turn or refreshes after its transfer. */
+    private fun pendingTransfer(path: String?): Transfer? {
+        val key = remoteJobs.entries.find { it.key.repositoryPath == path && !it.value.isCompleted }?.key
+            ?: return null
+        return Transfer(key, state.value.repositoryName)
     }
 
     /** In the discard mode this picks the files to discard, otherwise the files to commit. */
@@ -715,11 +744,16 @@ class WorkspaceViewModel @Inject constructor(
         val request = state.value.discardRequest ?: return
         onCancelDiscard()
         if (state.value.diff?.filePath in request.files) onCloseDiff()
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.discardFiles(path, request.files)
             refreshAfterOperation(result) { refreshStatus(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.changes_discarded)))
         }
+        track(
+            job,
+            request.files.singleOrNull()?.let { UiText.Res(R.string.discarding_file, it.substringAfterLast('/')) }
+                ?: UiText.Res(R.string.discarding_files, request.files.size)
+        )
     }
 
     fun onPause() {
@@ -754,6 +788,23 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
+    private fun track(job: Job, label: UiText) {
+        operations[job] = label
+        showOperation()
+        job.invokeOnCompletion {
+            operations.remove(job)
+            showOperation()
+        }
+    }
+
+    private fun showOperation() {
+        val label = operations.values.firstOrNull()
+        state.value = state.value.copy(
+            working = label,
+            transferResult = state.value.transferResult.takeIf { label == null }
+        )
+    }
+
     /** Capture the context at invocation, before waiting for a previous mutation. */
     private fun action(block: suspend (String, Long) -> Unit): Job {
         val path = state.value.repositoryPath
@@ -786,7 +837,7 @@ class WorkspaceViewModel @Inject constructor(
         state.value = state.value.copy(isLoading = true)
         try {
             val limit = historyLimit
-            val all = repositoriesPreferences.showAllBranchesFlow.first()
+            val all = state.value.showAllBranches
             val snapshot = gitRepository.readWorkspace(path, if (all) 0 else limit + 1)
             val status = snapshot.status
             val hidden = repositoriesPreferences.hiddenBranchesFlow(path).first()
@@ -798,7 +849,7 @@ class WorkspaceViewModel @Inject constructor(
                     branchName = snapshot.branch,
                     branches = snapshot.branches, commits = if (all) emptyList() else visible,
                     ahead = snapshot.ahead, behind = snapshot.behind,
-                    showAllBranches = all, graph = if (all) visible else emptyList(), hiddenBranches = hidden,
+                    graph = if (all) visible else emptyList(), hiddenBranches = hidden,
                     merge = merge,
                     conflictsReviewed = state.value.conflictsReviewed && merge != null,
                     conflict = state.value.conflict?.takeIf { view ->

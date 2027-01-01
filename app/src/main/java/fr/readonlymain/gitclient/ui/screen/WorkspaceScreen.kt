@@ -127,9 +127,6 @@ fun WorkspaceScreen(
     val transferActions = TransferActions(
         ahead = state.ahead,
         behind = state.behind,
-        isSynchronizing = state.isSynchronizing,
-        isPulling = state.isPulling,
-        isPushing = state.isPushing,
         onSynchronize = viewModel::onSynchronize,
         onPull = viewModel::onPull,
         onPush = viewModel::onPush,
@@ -182,7 +179,8 @@ fun WorkspaceScreen(
                 state.transfer, state.transferResult, transferActions,
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 alignment = Alignment.BottomCenter,
-                barModifier = Modifier.padding(16.dp)
+                barModifier = Modifier.padding(16.dp),
+                working = state.working
             ) {
                 PhoneToolbar(
                     actions = transferActions,
@@ -217,11 +215,12 @@ fun WorkspaceScreen(
                         state.repositoryName, state.branches, state.branchName, branchActions, isCompact = false
                     )
                     TransferArea(
-                        state.transfer, state.transferResult, transferActions, Modifier.fillMaxWidth()
+                        state.transfer, state.transferResult, transferActions, Modifier.fillMaxWidth(),
+                        working = state.working
                     ) { TransferButtons(transferActions) }
                     if (draft != null) CommitField(
                         draft.subject, draft.description,
-                        state.canCommit && state.transfer == null, viewModel::onCommit,
+                        state.canCommit && state.transfer == null && state.working == null, viewModel::onCommit,
                         onAbortMerge = viewModel::onAbortOperation.takeIf { state.merge != null }
                     )
                     history(Modifier.fillMaxSize())

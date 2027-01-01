@@ -455,4 +455,10 @@
     <string name="merge_delete_detail">After the merge</string>
     <string name="merge_delete_squash">By force: a squash does not link the branch</string>
     <string name="merge_delete_conflicts">Not before the conflicts are resolved</string>
+    <string name="switching_to">Switching to %1$s</string>
+    <string name="deleting_branch">Deleting %1$s</string>
+    <string name="deleting_branches">Deleting %1$d branches</string>
+    <string name="merging">Merging %1$s</string>
+    <string name="discarding_file">Discarding %1$s</string>
+    <string name="discarding_files">Discarding %1$d files</string>
 </resources>

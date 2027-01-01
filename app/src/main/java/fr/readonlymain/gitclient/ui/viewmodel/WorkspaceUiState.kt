@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.BlockChoice
@@ -43,6 +44,8 @@ data class WorkspaceUiState(
     val transfer: Transfer? = null,
     /** The transfer that just succeeded, shown for a moment where its progress was. */
     val transferResult: TransferResult? = null,
+    /** What a long action such as a checkout is doing. */
+    val working: UiText? = null,
     /** The files of [selected] of which only some blocks go into the commit. */
     val blocks: Map<String, BlockSelection> = emptyMap(),
     /** The files picked to be discarded; null outside the discard mode. */
