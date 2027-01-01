@@ -37,6 +37,7 @@ import javax.inject.Inject
 import fr.readonlymain.gitclient.data.model.AppDestinations
 import fr.readonlymain.gitclient.ui.components.NavigationSuiteScaffoldCustom
 import fr.readonlymain.gitclient.ui.navigation.AppNavHost
+import fr.readonlymain.gitclient.ui.navigation.switchTo
 import fr.readonlymain.gitclient.ui.theme.GitClientTheme
 import fr.readonlymain.gitclient.ui.theme.ThemeMode
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -101,15 +102,7 @@ class MainActivity : ComponentActivity() {
 
                     NavigationSuiteScaffoldCustom(
                         currentRoute = currentRoute,
-                        onChangeRoute = { destinationLabel ->
-                            navController.navigate(destinationLabel) {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        }
+                        onChangeRoute = navController::switchTo
                     ) {
                         // The compact workspace toolbar floats where snackbars appear by default.
                         val snackbarOffset =

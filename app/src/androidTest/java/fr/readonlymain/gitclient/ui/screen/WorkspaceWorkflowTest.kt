@@ -1,17 +1,15 @@
 package fr.readonlymain.gitclient.ui.screen
 
-import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.transfer.TransferManager
 import fr.readonlymain.gitclient.data.model.CommitInfo
-import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceCommitLists
+import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHistory
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Column
+import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,8 +24,6 @@ import fr.readonlymain.gitclient.data.preferences.*
 import fr.readonlymain.gitclient.data.repository.DefaultGitRepository
 import fr.readonlymain.gitclient.data.repository.RepositoryOperationCoordinator
 import fr.readonlymain.gitclient.data.repository.SerializedGitRepository
-import fr.readonlymain.gitclient.ui.components.workspace.CommitAction
-import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceFileLists
 import fr.readonlymain.gitclient.ui.theme.GitClientTheme
 import fr.readonlymain.gitclient.ui.theme.ThemeMode
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceViewModel
@@ -71,29 +67,23 @@ class WorkspaceWorkflowTest {
 
     @After fun cleanup() { directory?.deleteRecursively() }
 
-    @Test fun stage_unstage_and_commit_update_real_repository_without_navigation() {
-        val vm = workspace()
+    private fun WorkspaceViewModel.changedFiles() = uiState.value.status.changedFiles
+
+    @Test fun wide_workspace_commits_the_checked_files_only() {
+        val vm = workspace(withUntrackedFile = true)
         compose.setContent {
-            val state = vm.uiState.value
             GitClientTheme(ThemeMode.LIGHT) {
-                Column(Modifier.fillMaxSize()) {
-                    WorkspaceFileLists(state, Modifier.weight(1f), vm::discardSelection, vm::stageSelection,
-                        vm::stageAll, vm::unstageSelection, vm::unstageAll, vm::toggleUnstagedFileSelection, vm::toggleStagedFileSelection)
-                    CommitAction(vm::onCommit, rememberTextFieldState(), false)
-                }
+                WorkspaceScreen(remember { SnackbarHostState() }, isCompact = false, viewModel = vm)
             }
         }
-        compose.waitUntil(10_000) { vm.unstagedFiles.value.contains("file.txt") }
-        compose.onNodeWithContentDescription("Stage all files").performClick()
-        compose.waitUntil(10_000) { vm.stagedFiles.value.contains("file.txt") }
-        compose.onNodeWithContentDescription("Unstage all files").performClick()
-        compose.waitUntil(10_000) { vm.stagedFiles.value.isEmpty() }
-        compose.onNodeWithContentDescription("Stage all files").performClick()
-        compose.waitUntil(10_000) { vm.stagedFiles.value.contains("file.txt") }
-        compose.onNodeWithText("Commit message").performTextInput("UI validation commit")
+        compose.waitUntil(10_000) { vm.changedFiles().size == 2 }
+        compose.onNodeWithContentDescription("file.txt").performClick()
+        compose.onNodeWithContentDescription("Commit message").performTextInput("UI validation commit")
+        Espresso.closeSoftKeyboard()
+        compose.waitForIdle()
         compose.onNodeWithText("Commit", useUnmergedTree = true).performClick()
         compose.waitUntil(10_000) { vm.commitsByRepo.value.any { it.commitMessage == "UI validation commit" } }
-        assertThat(vm.stagedFiles.value).isEmpty()
+        assertThat(vm.changedFiles()).containsExactly("untracked.txt")
         Git.open(directory!!).use { git -> assertThat(git.log().call().first().shortMessage).isEqualTo("UI validation commit") }
     }
 
@@ -104,8 +94,8 @@ class WorkspaceWorkflowTest {
         )
         compose.setContent {
             GitClientTheme(ThemeMode.LIGHT) {
-                WorkspaceCommitLists(state, { _, _ -> }, Modifier.fillMaxSize(), rememberTextFieldState(),
-                    isCompact = true, onManageFiles = {}, onNewCommit = {})
+                WorkspaceHistory(state, isCompact = true, onAbortOperation = {}, onLoadMore = {}, onShowCommit = {},
+                    modifier = Modifier.fillMaxSize())
             }
         }
         compose.onNodeWithText("commit 30").assertIsDisplayed()
@@ -113,56 +103,54 @@ class WorkspaceWorkflowTest {
         compose.onNodeWithText("commit 31").assertIsDisplayed()
     }
 
-    @Test fun compact_workspace_opens_and_closes_commit_panel() {
-        val vm = workspace()
+    private fun compactWorkspace(vm: WorkspaceViewModel) {
         compose.setContent {
             GitClientTheme(ThemeMode.LIGHT) {
                 WorkspaceScreen(remember { SnackbarHostState() }, isCompact = true, viewModel = vm)
             }
         }
-        compose.waitUntil(10_000) { vm.unstagedFiles.value.isNotEmpty() }
-        compose.onNodeWithText("New Commit").performClick()
-        compose.onNodeWithText("Review commit").assertExists()
-        compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Review commit").assertDoesNotExist()
     }
 
-    @Test fun compact_commit_panel_closes_after_a_successful_commit() {
+    @Test fun compact_workspace_opens_and_closes_the_commit_screen() {
         val vm = workspace()
-        compose.setContent {
-            GitClientTheme(ThemeMode.LIGHT) {
-                WorkspaceScreen(remember { SnackbarHostState() }, isCompact = true, viewModel = vm)
-            }
-        }
-        compose.waitUntil(10_000) { vm.unstagedFiles.value.contains("file.txt") }
-        compose.runOnUiThread { vm.stageAll() }
-        compose.waitUntil(10_000) { vm.stagedFiles.value.contains("file.txt") }
-        compose.onNodeWithText("New Commit").performClick()
-        compose.onNodeWithText("Commit message").performTextInput("Compact commit")
+        compactWorkspace(vm)
+        compose.waitUntil(10_000) { vm.changedFiles().isNotEmpty() }
+        compose.onNodeWithText("Commit").performClick()
+        compose.onNodeWithText("Changes").assertExists()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Changes").assertDoesNotExist()
+    }
+
+    @Test fun compact_commit_screen_closes_after_a_successful_commit() {
+        val vm = workspace()
+        compactWorkspace(vm)
+        compose.waitUntil(10_000) { vm.changedFiles().contains("file.txt") }
+        compose.onNodeWithText("Commit").performClick()
+        compose.onNodeWithContentDescription("file.txt").performClick()
+        compose.onNodeWithContentDescription("Commit message").performTextInput("Compact commit")
         // The keyboard moves the button while it opens: close it, or the tap can land beside it.
         Espresso.closeSoftKeyboard()
         compose.waitForIdle()
-        compose.onNodeWithText("Commit", useUnmergedTree = true).performScrollTo().performClick()
+        // The toolbar button of the workspace stays behind the dialog: take the enabled one of the field.
+        compose.onAllNodes(hasText("Commit") and hasClickAction() and isEnabled()).onLast().performClick()
         compose.waitUntil(10_000) { vm.commitsByRepo.value.any { it.commitMessage == "Compact commit" } }
         compose.waitForIdle()
-        compose.onNodeWithText("Review commit").assertDoesNotExist()
+        compose.onNodeWithText("Changes").assertDoesNotExist()
     }
 
     @Test fun compact_workspace_summarizes_discard_before_modifying_files() {
         val vm = workspace(withUntrackedFile = true)
         val tracked = File(directory!!, "file.txt")
         val untracked = File(directory!!, "untracked.txt")
-        compose.setContent {
-            GitClientTheme(ThemeMode.LIGHT) {
-                WorkspaceScreen(remember { SnackbarHostState() }, isCompact = true, viewModel = vm)
-            }
-        }
-        compose.waitUntil(10_000) { vm.unstagedFiles.value.size == 2 }
-        compose.onNodeWithContentDescription("More commit options").performClick()
-        compose.onNodeWithText("Changes").performClick()
+        compactWorkspace(vm)
+        compose.waitUntil(10_000) { vm.changedFiles().size == 2 }
+        compose.onNodeWithText("Commit").performClick()
         compose.onNodeWithContentDescription("Discard").performClick()
-        compose.onNodeWithText("Discard all unstaged changes in 2 files.").assertIsDisplayed()
-        compose.onNodeWithText("Untracked files in this list will be permanently deleted.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("file.txt").performClick()
+        compose.onNodeWithContentDescription("untracked.txt").performClick()
+        compose.onNodeWithText("Discard 2 files").performClick()
+        compose.onNodeWithText("Discard the changes in 2 selected files.").assertIsDisplayed()
+        compose.onNodeWithText("New files in this list will be permanently deleted.").assertIsDisplayed()
         assertThat(tracked.readText()).isEqualTo("modified")
         assertThat(untracked.exists()).isTrue()
 
@@ -171,9 +159,9 @@ class WorkspaceWorkflowTest {
         assertThat(tracked.readText()).isEqualTo("modified")
         assertThat(untracked.exists()).isTrue()
 
-        compose.onNodeWithContentDescription("Discard").performClick()
+        compose.onNodeWithText("Discard 2 files").performClick()
         compose.onNodeWithText("Discard", useUnmergedTree = true).performClick()
-        compose.waitUntil(10_000) { vm.unstagedFiles.value.isEmpty() }
+        compose.waitUntil(10_000) { vm.changedFiles().isEmpty() }
         assertThat(tracked.readText()).isEqualTo("initial")
         assertThat(untracked.exists()).isFalse()
     }

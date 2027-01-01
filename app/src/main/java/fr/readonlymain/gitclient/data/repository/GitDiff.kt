@@ -43,6 +43,7 @@ private fun Repository.sidesOf(path: String, source: DiffSource): Pair<AbstractT
             val old = if (conflicted) treeOf(resolve(Constants.HEAD)) else DirCacheIterator(index)
             old to FileTreeIterator(this)
         }
+        DiffSource.Changes -> treeOf(resolve(Constants.HEAD)) to FileTreeIterator(this)
         DiffSource.Staged -> treeOf(resolve(Constants.HEAD)) to DirCacheIterator(readDirCache())
         is DiffSource.Commit -> {
             val id = requireNotNull(resolve(source.hash)) { "Commit not found" }

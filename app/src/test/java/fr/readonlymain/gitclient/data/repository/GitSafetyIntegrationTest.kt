@@ -87,6 +87,46 @@ class GitSafetyIntegrationTest {
         assertThat(File(directory, "keep.txt").readText()).isEqualTo("keep")
     }
 
+    @Test fun `discard also restores staged changes and removes staged new files`() = runTest {
+        val directory = GitTestFixture(temporary.root).repository()
+        File(directory, "file.txt").writeText("staged")
+        File(directory, "new.txt").writeText("new")
+        repository.stageAll(directory.path).getOrThrow()
+        File(directory, "file.txt").writeText("edited again")
+
+        repository.discardFiles(directory.path, listOf("file.txt", "new.txt")).getOrThrow()
+
+        assertThat(File(directory, "file.txt").readLines()).containsExactly("initial")
+        assertThat(File(directory, "new.txt").exists()).isFalse()
+        assertThat(repository.getRepoStatus(directory.path).changedFiles).isEmpty()
+    }
+
+    @Test fun `committing a selection records only those files`() = runTest {
+        val directory = GitTestFixture(temporary.root).repository()
+        val identity = GitConfig(name = "Test", email = "test@example.invalid")
+        File(directory, "file.txt").writeText("changed")
+        File(directory, "staged.txt").writeText("staged elsewhere")
+        File(directory, "new.txt").writeText("new")
+        repository.stageFiles(directory.path, listOf("staged.txt")).getOrThrow()
+
+        repository.commitSelection(directory.path, identity, "selected", setOf("file.txt", "new.txt")).getOrThrow()
+
+        val left = repository.getRepoStatus(directory.path)
+        assertThat(left.changedFiles).containsExactly("staged.txt")
+        assertThat(left.staged).isEmpty()
+        assertThat(repository.commitSelection(directory.path, identity, "nothing", emptySet()).isFailure).isTrue()
+    }
+
+    @Test fun `a commit without identity leaves the index untouched`() = runTest {
+        val directory = GitTestFixture(temporary.root).repository()
+        File(directory, "file.txt").writeText("changed")
+
+        val result = repository.commitSelection(directory.path, GitConfig(), "message", setOf("file.txt"))
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(repository.getRepoStatus(directory.path).staged).isEmpty()
+    }
+
     @Test fun `hard reset preserves ignored files`() = runTest {
         val fixture = GitTestFixture(temporary.root)
         val directory = fixture.repository()

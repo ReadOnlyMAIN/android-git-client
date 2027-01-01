@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.Repository
+import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.UiEvent
 import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
@@ -59,10 +60,7 @@ class WorkspaceViewModel @Inject constructor(
     val branches = select { it.branches }
     val needPull = select { it.needPull }
     val needPush = select { it.needPush }
-    val unstagedFiles = select { it.status.unstaged }
-    val stagedFiles = select { it.status.staged }
-    val selectedUnstagedFiles = select { it.selectedUnstaged }
-    val selectedStagedFiles = select { it.selectedStaged }
+    val selectedFiles = select { it.selected }
     val commitsByRepo = select { it.commits }
     val isLoadingCommits = select { it.isLoading }
     val isPushing = select { it.isPushing }
@@ -263,8 +261,8 @@ class WorkspaceViewModel @Inject constructor(
             val nextGeneration = ++version
             state.value = state.value.copy(
                 branchName = actualBranch,
-                selectedUnstaged = emptySet(),
-                selectedStaged = emptySet(),
+                selected = emptySet(),
+                discardSelection = null,
                 discardRequest = null
             )
             val preferenceError = try {
@@ -375,44 +373,37 @@ class WorkspaceViewModel @Inject constructor(
         )
     }
 
-    fun toggleUnstagedFileSelection(filePath: String) {
-        state.value = state.value.copy(selectedUnstaged = toggle(state.value.selectedUnstaged, filePath))
-    }
-
-    fun toggleStagedFileSelection(filePath: String) {
-        state.value = state.value.copy(selectedStaged = toggle(state.value.selectedStaged, filePath))
-    }
-
-    private fun toggle(selection: Set<String>, path: String) =
-        if (path in selection) selection - path else selection + path
-
-    fun stageSelection() {
-        val files = selectedUnstagedFiles.value.toList()
-        if (files.isEmpty()) return
-        mutate(UiText.Plural(R.plurals.files_staged, files.size)) { gitRepository.stageFiles(it, files) }
-    }
-
-    fun stageAll() {
-        if (unstagedFiles.value.isEmpty()) return
-        mutate(UiText.Res(R.string.all_staged)) { gitRepository.stageAll(it) }
-    }
-
-    fun unstageSelection() {
-        val files = selectedStagedFiles.value.toList()
-        if (files.isEmpty()) return
-        mutate(UiText.Plural(R.plurals.files_unstaged, files.size)) { gitRepository.unstageFiles(it, files) }
-    }
-
-    fun unstageAll() = mutate(UiText.Res(R.string.all_unstaged)) { gitRepository.unstageFiles(it, null) }
-
-    fun discardSelection() {
+    /** In the discard mode this picks the files to discard, otherwise the files to commit. */
+    fun onFilesChecked(files: Collection<String>, checked: Boolean) {
         val workspace = state.value
-        if (workspace.repositoryPath == null) return
-        val selection = workspace.selectedUnstaged
-        // Conflicted files are resolved or aborted, never discarded one by one.
-        val files = (selection.ifEmpty { workspace.status.unstaged } - workspace.status.conflicts).sorted()
-        if (files.isEmpty()) return
-        state.value = workspace.copy(discardRequest = DiscardRequest(files, allUnstaged = selection.isEmpty()))
+        val picking = workspace.discardSelection
+        state.value = if (picking != null) {
+            val changed = files.filterTo(mutableSetOf()) { it in workspace.discardableFiles }
+            workspace.copy(discardSelection = if (checked) picking + changed else picking - changed)
+        } else {
+            val changed = files.filterTo(mutableSetOf()) { it in workspace.status.changedFiles }
+            workspace.copy(
+                selected = if (checked) workspace.selected + changed
+                else workspace.selected - changed + workspace.lockedFiles
+            )
+        }
+    }
+
+    fun onStartDiscard(file: String? = null) {
+        val workspace = state.value
+        if (workspace.discardableFiles.isEmpty()) return
+        state.value = workspace.copy(
+            discardSelection = setOfNotNull(file?.takeIf { it in workspace.discardableFiles })
+        )
+    }
+
+    fun onCancelDiscard() {
+        state.value = state.value.copy(discardSelection = null, discardRequest = null)
+    }
+
+    fun onRequestDiscard() {
+        val files = state.value.discardSelection.orEmpty().sorted()
+        if (files.isNotEmpty()) state.value = state.value.copy(discardRequest = DiscardRequest(files))
     }
 
     fun dismissDiscard() {
@@ -421,30 +412,24 @@ class WorkspaceViewModel @Inject constructor(
 
     fun confirmDiscard() {
         val request = state.value.discardRequest ?: return
-        dismissDiscard()
-        mutate(UiText.Res(R.string.changes_discarded)) {
-            gitRepository.discardFiles(it, request.files)
-        }
-    }
-
-    private fun mutate(message: UiText, mutation: suspend (String) -> Result<Unit>) {
+        onCancelDiscard()
         action { path, generation ->
-            val result = mutation(path)
+            val result = gitRepository.discardFiles(path, request.files)
             refreshAfterOperation(result) { refreshStatus(path, generation) }
-            if (current(path, generation)) {
-                state.value = state.value.copy(selectedUnstaged = emptySet(), selectedStaged = emptySet())
-            }
-            events.send(UiEvent.Success(message))
+            events.send(UiEvent.Success(UiText.Res(R.string.changes_discarded)))
         }
     }
 
     fun onCommit(message: String, onCommitSuccess: () -> Unit) {
-        val status = state.value.status
-        // A resolved merge can have nothing staged and still needs its commit.
-        if (message.isBlank() || stagedFiles.value.isEmpty() && !status.operationInProgress) return
+        if (message.isBlank() || !state.value.canCommit) return
+        // What the screen shows now, not what a queued operation leaves behind.
+        val files = state.value.selected
         action { path, generation ->
-            gitRepository.commit(path, gitConfigPreferences.gitConfigurationFlow.first(), message).getOrThrow()
-            refreshAfterOperation(Result.success(Unit)) { refresh(path, generation) }
+            val result = gitRepository.commitSelection(
+                path, gitConfigPreferences.gitConfigurationFlow.first(), message, files
+            )
+            // A failed commit can still have changed the index.
+            refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.committed)))
             if (current(path, generation)) onCommitSuccess()
         }
@@ -488,12 +473,10 @@ class WorkspaceViewModel @Inject constructor(
                 state.value = state.value.copy(
                     branchName = snapshot.branch,
                     branches = snapshot.branches, commits = snapshot.commits,
-                    needPush = snapshot.ahead > 0, needPull = snapshot.behind > 0, status = status,
-                    selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged + status.conflicts),
-                    selectedStaged = state.value.selectedStaged.intersect(status.staged),
+                    ahead = snapshot.ahead, behind = snapshot.behind,
                     hasMoreHistory = snapshot.commits.size >= limit,
                     discardRequest = state.value.discardRequest.takeIf { state.value.branchName == snapshot.branch }
-                )
+                ).withStatus(status)
             }
         } finally {
             if (current(path, generation)) state.value = state.value.copy(isLoading = false)
@@ -502,10 +485,18 @@ class WorkspaceViewModel @Inject constructor(
 
     private suspend fun refreshStatus(path: String, generation: Long) = refreshes.withLock {
         val status = gitRepository.getRepoStatus(path)
-        if (current(path, generation)) state.value = state.value.copy(
-            status = status,
-            selectedUnstaged = state.value.selectedUnstaged.intersect(status.unstaged + status.conflicts),
-            selectedStaged = state.value.selectedStaged.intersect(status.staged)
+        if (current(path, generation)) state.value = state.value.withStatus(status)
+    }
+
+    /**
+     * Keeps the choices made for files that still have changes. What was staged elsewhere, by
+     * another app or before this screen opened, arrives selected.
+     */
+    private fun WorkspaceUiState.withStatus(new: RepositoryStatus): WorkspaceUiState {
+        val updated = copy(status = new)
+        return updated.copy(
+            selected = selected.intersect(new.changedFiles) + (new.staged - status.staged) + updated.lockedFiles,
+            discardSelection = discardSelection?.intersect(updated.discardableFiles)
         )
     }
 

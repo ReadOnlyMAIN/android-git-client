@@ -53,6 +53,7 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.Repository
+import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import fr.readonlymain.gitclient.data.preferences.DataStoreRepositoriesPreferences
 import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
 import fr.readonlymain.gitclient.ui.components.repositories.CloneRepositoryDialog
@@ -91,7 +92,9 @@ sealed class RepositoryDialogState {
 @Composable
 fun RepositoriesScreen(
     snackbarHostState: SnackbarHostState,
-    viewModel: RepositoriesViewModel = hiltViewModel()
+    viewModel: RepositoriesViewModel = hiltViewModel(),
+    openRepository: String? = null,
+    onOpen: (Repository) -> Unit = {}
 ) {
     val context = LocalContext.current
     val repositories by viewModel.repositories.collectAsStateWithLifecycle()
@@ -189,6 +192,8 @@ fun RepositoriesScreen(
                     RepositoryCard(
                         modifier = Modifier.fillMaxWidth(),
                         repositoryData = repo,
+                        isOpen = openRepository == canonicalRepositoryPath(repo.localPath),
+                        onOpen = { onOpen(repo) },
                         onEdit = {
                             activeDialog = RepositoryDialogState.Edit(repo)
                         },

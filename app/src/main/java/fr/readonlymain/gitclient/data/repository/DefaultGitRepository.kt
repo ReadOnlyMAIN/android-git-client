@@ -815,20 +815,28 @@ class DefaultGitRepository(
         withContext(Dispatchers.IO) {
             try {
                 Git.open(File(repoPath)).use { git ->
-                    val status = git.status().call()
+                    var status = git.status().call()
+                    // While a merge is in progress, what it staged is part of the merge.
+                    val merging = git.repository.repositoryState != RepositoryState.SAFE
+                    val staged = if (merging) emptySet() else status.added + status.changed + status.removed
                     val trackedToCheckout = mutableListOf<String>()
                     val untrackedToDelete = mutableListOf<String>()
 
                     // Validate every path before making any mutation.
-                    val allowed = status.modified + status.missing + status.untracked
+                    val allowed = status.modified + status.missing + status.untracked + staged - status.conflicting
                     filePatterns.forEach { path ->
                         checkedRepositoryFile(repoPath, path)
-                        require(path in allowed) { "File is not an unstaged change: $path" }
+                        require(path in allowed) { "File has no change to discard: $path" }
+                    }
+                    val toUnstage = filePatterns.filter { it in staged }
+                    if (toUnstage.isNotEmpty()) {
+                        unstageFiles(repoPath, toUnstage).getOrThrow()
+                        status = git.status().call()
                     }
                     filePatterns.forEach { path ->
                         if (status.untracked.contains(path)) {
                             untrackedToDelete.add(path)
-                        } else {
+                        } else if (path in status.modified || path in status.missing) {
                             trackedToCheckout.add(path)
                         }
                     }

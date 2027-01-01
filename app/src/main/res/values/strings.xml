@@ -22,14 +22,10 @@
     <string name="transfer_push_failed">Cannot push %s</string>
     <string name="discard_changes_title">Discard changes?</string>
     <string name="discard_changes_action">Discard</string>
-    <string name="discard_changes_warning">Untracked files in this list will be permanently deleted.</string>
-    <plurals name="discard_all_unstaged_summary">
-        <item quantity="one">Discard all unstaged changes in %d file.</item>
-        <item quantity="other">Discard all unstaged changes in %d files.</item>
-    </plurals>
+    <string name="discard_changes_warning">New files in this list will be permanently deleted.</string>
     <plurals name="discard_selected_summary">
-        <item quantity="one">Discard unstaged changes in %d selected file.</item>
-        <item quantity="other">Discard unstaged changes in %d selected files.</item>
+        <item quantity="one">Discard the changes in %d selected file.</item>
+        <item quantity="other">Discard the changes in %d selected files.</item>
     </plurals>
     <string name="file_added">Added</string>
     <string name="file_modified">Modified</string>
@@ -116,7 +112,6 @@
     <string name="add_repository_menu">Add a repository</string>
     <string name="action_import">Import</string>
     <string name="action_clone">Clone</string>
-    <string name="review_commit">Review commit</string>
     <string name="avatars_explanation">From GitHub and Gravatar, which receives a hash of each email address. When off, only saved pictures are shown.</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_light">Light</string>
@@ -148,32 +143,19 @@
     <string name="permission_required">Permission is required</string>
     <string name="permission_explanation">The app needs access to all files in order to clone repositories anywhere you need on your device.</string>
     <string name="permission_allow">Allow permission</string>
-    <string name="select_repository">Select repository</string>
     <string name="select_branch">Select branch</string>
     <string name="synchronize">Synchronize</string>
     <string name="pull">Pull</string>
     <string name="push">Push</string>
-    <string name="staged">Staged</string>
-    <string name="edit_staged">Edit staged files</string>
-    <string name="no_changes_staged">No changes staged</string>
     <string name="commit_message">Commit message</string>
     <string name="commit">Commit</string>
-    <string name="no_changes">No changes detected</string>
-    <string name="unstaged">Unstaged</string>
-    <string name="stage_selected">Stage selected files</string>
-    <string name="stage_all">Stage all files</string>
-    <string name="unstage_selected">Unstage selected files</string>
-    <string name="unstage_all">Unstage all files</string>
-    <string name="history_title">%1$s (%2$s)</string>
+    <string name="no_changes">No changes</string>
     <string name="merge_commit_to_finish">Merge in progress: commit to finish</string>
-    <string name="history_no_repository">Select a repository to see the history</string>
     <string name="load_more">Load more commits</string>
     <string name="abort">Abort</string>
     <string name="abort_merge_title">Abort merge?</string>
     <string name="abort_merge_text">Conflict resolutions and merged changes will be discarded.</string>
     <string name="abort_merge">Abort merge</string>
-    <string name="more_commit_options">More commit options</string>
-    <string name="new_commit">New Commit</string>
     <string name="changes">Changes</string>
     <string name="delete_branch_named">Delete branch %1$s</string>
     <string name="switch_branch">Switch branch</string>
@@ -181,8 +163,6 @@
     <string name="local_branch">local branch</string>
     <string name="remote_branch">remote branch</string>
     <string name="no_branch">No branch found.</string>
-    <string name="switch_repository">Switch repository</string>
-    <string name="no_repository">No repositories found.</string>
     <string name="create_branch_title">Create local branch</string>
     <string name="branch_name">Branch name</string>
     <string name="source_branch">Source branch</string>
@@ -221,9 +201,7 @@
     <string name="branch_created">Branch %1$s created based on branch %2$s</string>
     <string name="branch_deleted">Branch %1$s deleted</string>
     <string name="pull_cancelled">Pull cancelled</string>
-    <string name="all_staged">All changes staged</string>
-    <string name="all_unstaged">All files unstaged</string>
-    <string name="changes_discarded">Unstaged changes discarded</string>
+    <string name="changes_discarded">Changes discarded</string>
     <string name="committed">Successfully committed</string>
     <string name="error_read_saved_credentials">Cannot read saved credentials</string>
     <string name="error_read_git_configuration">Cannot read Git configuration</string>
@@ -246,12 +224,34 @@
         <item quantity="one">Merge in progress: %1$d conflicted file</item>
         <item quantity="other">Merge in progress: %1$d conflicted files</item>
     </plurals>
-    <plurals name="files_staged">
-        <item quantity="one">%1$d file staged</item>
-        <item quantity="other">%1$d files staged</item>
+    <string name="no_repository_open">No repository open</string>
+    <string name="no_repository_open_hint">Open a repository to see its history and changes.</string>
+    <string name="open_repositories">Open Repositories</string>
+    <string name="repository_open">Open in workspace</string>
+    <string name="repository_menu">Actions for %1$s</string>
+    <string name="action_edit">Edit</string>
+    <string name="clear_filter">Clear filter</string>
+    <string name="no_matching_file">No matching file</string>
+    <plurals name="filter_files">
+        <item quantity="one">Filter %d file</item>
+        <item quantity="other">Filter %d files</item>
     </plurals>
-    <plurals name="files_unstaged">
-        <item quantity="one">%1$d file unstaged</item>
-        <item quantity="other">%1$d files unstaged</item>
+    <plurals name="files_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
     </plurals>
+    <string name="files_selected_of">%1$d of %2$d selected</string>
+    <string name="filter_selected">Selected %1$d</string>
+    <string name="filter_kind">%1$s %2$d</string>
+    <string name="select_all_changes">Select all listed changes</string>
+    <string name="select_folder">Select folder %1$s</string>
+    <string name="discard_hint">Select the changes to discard</string>
+    <plurals name="discard_files">
+        <item quantity="one">Discard %d file</item>
+        <item quantity="other">Discard %d files</item>
+    </plurals>
+    <string name="selected_count">%1$d selected</string>
+    <string name="subject_end">subject end</string>
+    <string name="subject_length">%1$d/%2$d</string>
+    <string name="action_with_count">%1$s · %2$d</string>
 </resources>

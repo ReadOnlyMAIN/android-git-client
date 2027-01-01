@@ -23,11 +23,6 @@ fun DiscardChangesDialog(
     onConfirm: () -> Unit
 ) {
     val count = request.files.size
-    val summary = if (request.allUnstaged) {
-        R.plurals.discard_all_unstaged_summary
-    } else {
-        R.plurals.discard_selected_summary
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -37,7 +32,7 @@ fun DiscardChangesDialog(
                 modifier = Modifier.heightIn(max = 280.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item { Text(pluralStringResource(summary, count, count)) }
+                item { Text(pluralStringResource(R.plurals.discard_selected_summary, count, count)) }
                 item { Text(stringResource(R.string.discard_changes_warning)) }
                 items(request.files, key = { it }) { path ->
                     Text(path, style = MaterialTheme.typography.bodyMedium)

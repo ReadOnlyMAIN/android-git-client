@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.GitConfig
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import fr.readonlymain.gitclient.transfer.TransferManager
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
@@ -179,126 +182,67 @@ class WorkspaceViewModelTest {
     }
     //endregion
 
-    //region Staging & Index
-    @Test
-    fun `confirming discard uses only the files shown in the selection summary`() =
-        runTest {
-            val file = "change.kt"
-            val otherFile = "other.kt"
-            fakeRepository.statusToReturn = mapOf("unstaged" to setOf(file, otherFile))
-            fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
-            runCurrent()
-            viewModel.toggleUnstagedFileSelection(file)
-
-            viewModel.discardSelection()
-            assertThat(viewModel.uiState.value.discardRequest).isEqualTo(DiscardRequest(listOf(file), false))
-            assertThat(fakeRepository.lastFilePatterns).isNull()
-
-            viewModel.toggleUnstagedFileSelection(otherFile)
-            viewModel.confirmDiscard()
-            runCurrent()
-
-            assertThat(fakeRepository.lastFilePatterns).containsExactly(file)
-            assertThat(viewModel.selectedUnstagedFiles.value).isEmpty()
-            assertThat(viewModel.uiState.value.discardRequest).isNull()
-        }
-
-    @Test
-    fun `discard without a selection summarizes all unstaged files and can be canceled`() =
-        runTest {
-            val allFiles = setOf("file1.kt", "file2.kt")
-            fakeRepository.statusToReturn = mapOf("unstaged" to allFiles)
-            fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
-            runCurrent()
-
-            viewModel.discardSelection()
-            assertThat(viewModel.uiState.value.discardRequest)
-                .isEqualTo(DiscardRequest(allFiles.sorted(), true))
-
-            viewModel.dismissDiscard()
-            viewModel.confirmDiscard()
-            runCurrent()
-            assertThat(fakeRepository.lastFilePatterns).isNull()
-
-            viewModel.discardSelection()
-            viewModel.confirmDiscard()
-            runCurrent()
-            assertThat(fakeRepository.lastFilePatterns).containsExactlyElementsIn(allFiles)
-        }
-
-    @Test
-    fun `stageSelection should call repository stageFiles and clear selection`() = runTest {
-        // Given
-        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
-        val file = "modified.kt"
-        viewModel.toggleUnstagedFileSelection(file)
-
-        // When
-        viewModel.stageSelection()
-
-        // Then
-        assertThat(fakeRepository.lastActionCalled).isEqualTo("getRepoStatus")
-        assertThat(fakeRepository.lastFilePatterns).contains(file)
-        assertThat(viewModel.selectedUnstagedFiles.value).isEmpty()
+    //region Selection and discard
+    private fun TestScope.openWith(vararg entries: Pair<String, Set<String>>) {
+        fakeRepository.statusToReturn = mapOf(*entries)
+        backgroundScope.launch { fakeRepoPrefs.saveSelectedRepo(testRepo.localPath) }
+        runCurrent()
     }
 
     @Test
-    fun `toggleStagedFileSelection should update selection set`() {
-        val file = "staged.kt"
+    fun `files staged elsewhere arrive selected and others do not`() = runTest {
+        openWith("staged" to setOf("staged.kt"), "unstaged" to setOf("edited.kt"))
 
-        // When
-        viewModel.toggleStagedFileSelection(file)
-        // Then
-        assertThat(viewModel.selectedStagedFiles.value).contains(file)
-
-        // When toggle again
-        viewModel.toggleStagedFileSelection(file)
-        // Then
-        assertThat(viewModel.selectedStagedFiles.value).isEmpty()
+        assertThat(viewModel.selectedFiles.value).containsExactly("staged.kt")
+        viewModel.onFilesChecked(listOf("edited.kt", "unknown.kt"), true)
+        assertThat(viewModel.selectedFiles.value).containsExactly("staged.kt", "edited.kt")
+        viewModel.onFilesChecked(listOf("staged.kt"), false)
+        assertThat(viewModel.selectedFiles.value).containsExactly("edited.kt")
     }
 
     @Test
-    fun `stageAll should call repository stageAll and clear selection`() = runTest {
-        // Given
-        fakeRepository.statusToReturn = mapOf("unstaged" to setOf("file1.kt", "file2.kt"))
-        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+    fun `discard picks its own files and keeps the commit selection`() = runTest {
+        openWith("unstaged" to setOf("change.kt", "other.kt"))
+        viewModel.onFilesChecked(listOf("other.kt"), true)
 
-        // When
-        viewModel.stageAll()
-
-        // Then
-        assertThat(fakeRepository.lastActionCalled).isEqualTo("getRepoStatus")
-        assertThat(viewModel.selectedUnstagedFiles.value).isEmpty()
-    }
-
-    @Test
-    fun `unstageSelection should call repository unstageFiles and clear selection`() = runTest {
-        // Given
-        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
-        val file = "staged.kt"
-        viewModel.toggleStagedFileSelection(file)
-
-        // When
-        viewModel.unstageSelection()
-
-        // Then
-        assertThat(fakeRepository.lastFilePatterns).contains(file)
-        assertThat(viewModel.selectedStagedFiles.value).isEmpty()
-    }
-
-    @Test
-    fun `unstageAll should call repository unstageFiles with null and clear selection`() = runTest {
-        // Given
-        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
-        viewModel.toggleStagedFileSelection("file.kt")
-
-        // When
-        viewModel.unstageAll()
-
-        // Then
-        assertThat(fakeRepository.lastActionCalled).isEqualTo("getRepoStatus")
+        viewModel.onStartDiscard("change.kt")
+        viewModel.onRequestDiscard()
+        assertThat(viewModel.uiState.value.discardRequest).isEqualTo(DiscardRequest(listOf("change.kt")))
         assertThat(fakeRepository.lastFilePatterns).isNull()
-        assertThat(viewModel.selectedStagedFiles.value).isEmpty()
+
+        viewModel.confirmDiscard()
+        runCurrent()
+        assertThat(fakeRepository.lastFilePatterns).containsExactly("change.kt")
+        assertThat(viewModel.selectedFiles.value).containsExactly("other.kt")
+        assertThat(viewModel.uiState.value.discardSelection).isNull()
+    }
+
+    @Test
+    fun `a canceled discard changes nothing`() = runTest {
+        openWith("unstaged" to setOf("change.kt"))
+
+        viewModel.onStartDiscard()
+        viewModel.onRequestDiscard()
+        assertThat(viewModel.uiState.value.discardRequest).isNull()
+        viewModel.onFilesChecked(listOf("change.kt"), true)
+        viewModel.onRequestDiscard()
+        viewModel.onCancelDiscard()
+        viewModel.confirmDiscard()
+        runCurrent()
+
+        assertThat(fakeRepository.lastFilePatterns).isNull()
+        assertThat(viewModel.selectedFiles.value).isEmpty()
+    }
+
+    @Test
+    fun `conflicts and merged files cannot be discarded nor merged files left out`() = runTest {
+        openWith("staged" to setOf("merged.kt"), "conflicts" to setOf("conflict.kt"))
+        // The fake reports a merge only through the status model.
+        val state = viewModel.uiState.value.let { it.copy(status = it.status.copy(operationInProgress = true)) }
+
+        assertThat(state.lockedFiles).containsExactly("merged.kt")
+        assertThat(state.discardableFiles).isEmpty()
+        assertThat(state.canCommit).isTrue()
     }
     //endregion
 
@@ -318,6 +262,7 @@ class WorkspaceViewModelTest {
 
     @Test
     fun `onCommit success should refresh and notify`() = runTest {
+        fakeConfigPrefs.setGitConfig(GitConfig(name = "Test", email = "test@example.invalid"))
         // Given
         // Simulate staged files
         fakeRepository.statusToReturn =
@@ -340,20 +285,4 @@ class WorkspaceViewModelTest {
     }
     //endregion
 
-    //region Selection Management
-    @Test
-    fun `toggleUnstagedFileSelection should update selection set`() {
-        val file = "file.txt"
-
-        // When
-        viewModel.toggleUnstagedFileSelection(file)
-        // Then
-        assertThat(viewModel.selectedUnstagedFiles.value).contains(file)
-
-        // When toggle again
-        viewModel.toggleUnstagedFileSelection(file)
-        // Then
-        assertThat(viewModel.selectedUnstagedFiles.value).isEmpty()
-    }
-    //endregion
 }

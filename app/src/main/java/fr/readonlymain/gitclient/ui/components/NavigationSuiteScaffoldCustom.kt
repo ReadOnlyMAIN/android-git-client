@@ -6,8 +6,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -128,7 +128,7 @@ fun NavigationSuiteScaffoldCustom(
         }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MaterialTheme.colorScheme.surface
     ) {
         NavigationSuiteScaffoldLayout(
             navigationSuiteType = navSuiteType,
@@ -142,13 +142,8 @@ fun NavigationSuiteScaffoldCustom(
                         ),
                         header = { menuButton() }
                     ) {
-                        Column(modifier = Modifier.fillMaxHeight()) {
-                            AppDestinations.entries.forEachIndexed { index, destination ->
-                                if (index == AppDestinations.entries.size - 1) {
-                                    Spacer(
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
+                        Column(modifier = Modifier.fillMaxHeight(), verticalArrangement = spacedBy(16.dp)) {
+                            AppDestinations.entries.forEach { destination ->
                                 WideNavigationRailItem(
                                     icon = {
                                         Icon(
