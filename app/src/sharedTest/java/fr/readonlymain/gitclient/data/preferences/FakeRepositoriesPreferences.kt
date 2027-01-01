@@ -6,6 +6,7 @@ import fr.readonlymain.gitclient.data.model.requireUniqueRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 
 class FakeRepositoriesPreferences : RepositoriesPreferences {
@@ -13,6 +14,14 @@ class FakeRepositoriesPreferences : RepositoriesPreferences {
 
     override suspend fun saveShowAllBranches(show: Boolean) {
         showAllBranchesFlow.value = show
+    }
+
+    private val branchColors = mutableMapOf<String, Map<String, Int>>()
+
+    override fun branchColorsFlow(path: String) = flow { emit(branchColors[path].orEmpty()) }
+
+    override suspend fun saveBranchColors(path: String, colors: Map<String, Int>) {
+        branchColors[path] = colors
     }
 
     private val _repositories = MutableStateFlow<List<Repository>>(emptyList())

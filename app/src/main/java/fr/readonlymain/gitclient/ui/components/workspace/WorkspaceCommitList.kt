@@ -96,7 +96,7 @@ fun WorkspaceHistory(
             if (state.showAllBranches) graphRows(commits, state.branchName, remotes) else emptyList()
         }
         val names = remember(state.branches) { state.branches.map { it.name }.distinct() }
-        val colors = rememberBranchColors(state.branchName, names)
+        val colors = rememberBranchColors(state.branchColors)
         if (state.showAllBranches) {
             val shown = names.filter { it == state.branchName || it !in state.hiddenBranches }
                 .sortedBy { it != state.branchName }

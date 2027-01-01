@@ -87,6 +87,18 @@ class DataStoreRepositoriesPreferences @Inject constructor(
         context.dataStore.edit { it[hiddenKey(path)] = branches }
     }
 
+    private fun colorsKey(path: String) = stringPreferencesKey("branch_colors:" + canonicalRepositoryPath(path))
+
+    // Losing the colors is harmless, so unreadable ones are assigned again.
+    override fun branchColorsFlow(path: String): Flow<Map<String, Int>> = context.dataStore.data.map { preferences ->
+        preferences[colorsKey(path)]?.let { runCatching { Json.decodeFromString<Map<String, Int>>(it) }.getOrNull() }
+            .orEmpty()
+    }
+
+    override suspend fun saveBranchColors(path: String, colors: Map<String, Int>) {
+        context.dataStore.edit { it[colorsKey(path)] = Json.encodeToString(colors) }
+    }
+
     override suspend fun saveCloneDirectory(path: String?) {
         context.dataStore.edit { preferences ->
             if (path == null) preferences.remove(CLONE_DIRECTORY_KEY) else preferences[CLONE_DIRECTORY_KEY] = path

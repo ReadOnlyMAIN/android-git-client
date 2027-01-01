@@ -57,6 +57,7 @@ data class WorkspaceUiState(
     val isPulling: Boolean = false,
     val isSynchronizing: Boolean = false,
     val hasMoreHistory: Boolean = false,
+    val branchColors: Map<String, Int> = emptyMap(),
     val loadingHistory: Boolean = false,
     val discardRequest: DiscardRequest? = null,
     val diff: DiffViewState? = null,

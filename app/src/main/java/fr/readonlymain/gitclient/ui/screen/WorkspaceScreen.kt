@@ -154,7 +154,7 @@ fun WorkspaceScreen(
         MergeSheet(
             draft = draft,
             target = state.branchName,
-            colors = rememberBranchColors(state.branchName, state.branches.map { it.name }.distinct()),
+            colors = rememberBranchColors(state.branchColors),
             onDismiss = viewModel::onDismissMerge,
             onConfirm = { method, message, delete -> viewModel.onMerge(draft.branch, method, message, delete) }
         )

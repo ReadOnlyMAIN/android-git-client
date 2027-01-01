@@ -21,6 +21,7 @@ import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.UiEvent
 import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
+import fr.readonlymain.gitclient.data.model.assignBranchColors
 import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
 import fr.readonlymain.gitclient.data.preferences.GitConfigPreferences
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
@@ -841,6 +842,9 @@ class WorkspaceViewModel @Inject constructor(
             val snapshot = gitRepository.readWorkspace(path, if (all) 0 else limit + 1)
             val status = snapshot.status
             val hidden = repositoriesPreferences.hiddenBranchesFlow(path).first()
+            val savedColors = repositoriesPreferences.branchColorsFlow(path).first()
+            val colors = assignBranchColors(savedColors, snapshot.branches.map { it.name })
+            if (colors != savedColors) repositoriesPreferences.saveBranchColors(path, colors)
             val page = if (all) gitRepository.getGraph(path, limit + 1, hidden) else snapshot.commits
             val visible = page.subList(0, minOf(limit, page.size))
             val merge = gitRepository.getMergeState(path)
@@ -850,6 +854,7 @@ class WorkspaceViewModel @Inject constructor(
                     branches = snapshot.branches, commits = if (all) emptyList() else visible,
                     ahead = snapshot.ahead, behind = snapshot.behind,
                     graph = if (all) visible else emptyList(), hiddenBranches = hidden,
+                    branchColors = colors,
                     merge = merge,
                     conflictsReviewed = state.value.conflictsReviewed && merge != null,
                     conflict = state.value.conflict?.takeIf { view ->
