@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.ConflictSide
+
 import fr.readonlymain.gitclient.data.model.*
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,6 +59,17 @@ class SerializedGitRepository @Inject constructor(
     override suspend fun commit(repoPath: String, gitConfig: GitConfig, message: String) = locked(repoPath) { delegate.commit(repoPath, gitConfig, message) }
     override suspend fun commitSelection(repoPath: String, gitConfig: GitConfig, message: String, files: Set<String>, blocks: Map<String, BlockSelection>) =
         locked(repoPath) { delegate.commitSelection(repoPath, gitConfig, message, files, blocks) }
+    override suspend fun getMergeState(repoPath: String) = locked(repoPath) { delegate.getMergeState(repoPath) }
+    override suspend fun getConflict(repoPath: String, filePath: String) =
+        locked(repoPath) { delegate.getConflict(repoPath, filePath) }
+    override suspend fun resolveBlocks(repoPath: String, filePath: String, version: String, choices: List<BlockChoice>) =
+        locked(repoPath) { delegate.resolveBlocks(repoPath, filePath, version, choices) }
+    override suspend fun resolveWithSide(repoPath: String, filePath: String, side: ConflictSide) =
+        locked(repoPath) { delegate.resolveWithSide(repoPath, filePath, side) }
+    override suspend fun markResolved(repoPath: String, filePath: String) =
+        locked(repoPath) { delegate.markResolved(repoPath, filePath) }
+    override suspend fun undoResolution(repoPath: String, filePath: String) =
+        locked(repoPath) { delegate.undoResolution(repoPath, filePath) }
     override suspend fun stageBlocks(repoPath: String, blocks: Map<String, BlockSelection>) =
         locked(repoPath) { delegate.stageBlocks(repoPath, blocks) }
     override suspend fun editRepository(repo: Repository) = locked(repo.localPath) { delegate.editRepository(repo) }

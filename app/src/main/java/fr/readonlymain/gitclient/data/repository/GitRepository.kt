@@ -6,6 +6,10 @@ import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileDiff
 import fr.readonlymain.gitclient.data.model.BlockSelection
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.ConflictSide
+import fr.readonlymain.gitclient.data.model.FileConflict
+import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitInfo
@@ -200,6 +204,20 @@ interface GitRepository {
      * Creates a new commit with the staged changes.
      */
     suspend fun commit(repoPath: String, gitConfig: GitConfig, message: String): Result<Unit>
+
+    /** The merge in progress and its conflicts, or null when there is none. */
+    suspend fun getMergeState(repoPath: String): MergeState? = null
+    suspend fun getConflict(repoPath: String, filePath: String): FileConflict =
+        throw UnsupportedOperationException("Conflicts are not supported")
+    suspend fun resolveBlocks(
+        repoPath: String, filePath: String, version: String, choices: List<BlockChoice>
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Conflicts are not supported"))
+    suspend fun resolveWithSide(repoPath: String, filePath: String, side: ConflictSide): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Conflicts are not supported"))
+    suspend fun markResolved(repoPath: String, filePath: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Conflicts are not supported"))
+    suspend fun undoResolution(repoPath: String, filePath: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Conflicts are not supported"))
 
     /**
      * Stages only the chosen blocks of each file, without touching the files themselves.

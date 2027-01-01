@@ -76,7 +76,7 @@ private class SoundFacts(val sampleRate: Int?, val channels: Int?, val bits: Int
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AudioVersion(version: FileVersion) {
+internal fun AudioVersion(version: FileVersion) {
     val bytes = version.bytes
     val player = remember(version) {
         bytes?.let {

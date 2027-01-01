@@ -17,8 +17,8 @@ private fun blocked(paths: Iterable<String>) = GitOperationException(
 )
 
 /**
- * Merges [branch] into the checked-out one. A merge that cannot be completed is undone: conflicts
- * are not resolved in the app yet. [abort] restores what the merge touched.
+ * Merges [branch] into the checked-out one. Conflicts leave the merge in progress, to be resolved;
+ * a squash has no merge to keep, so its conflicts undo it. [abort] restores what it touched.
  */
 internal fun Git.mergeBranch(
     branch: Branch,
@@ -80,12 +80,12 @@ internal fun Git.mergeBranch(
         MergeStatus.MERGED -> MergeOutcome.MERGED
         MergeStatus.FAST_FORWARD_SQUASHED, MergeStatus.MERGED_SQUASHED,
         MergeStatus.MERGED_SQUASHED_NOT_COMMITTED -> MergeOutcome.SQUASHED
-        MergeStatus.CONFLICTING -> {
+        MergeStatus.CONFLICTING -> if (method != MergeMethod.SQUASH) MergeOutcome.CONFLICTS else {
             val conflicts = result.conflicts.orEmpty().keys
             abort(this)
             throw GitOperationException(
                 GitFailureKind.CONFLICT,
-                "Merge cancelled, these files conflict: ${conflicts.sorted().joinToString()}"
+                "Squash cancelled, use a merge commit to resolve these conflicts: ${conflicts.sorted().joinToString()}"
             )
         }
 

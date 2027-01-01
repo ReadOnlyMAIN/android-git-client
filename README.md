@@ -136,17 +136,23 @@ In the graph of all branches, tap a branch chip and choose **Merge into current 
 | Fast-forward only | Does nothing if a merge commit would be needed |
 | Squash | Brings the changes in, ready to commit |
 
-A merge that would conflict, or overwrite uncommitted changes, is cancelled and reported.
+A merge that would overwrite uncommitted changes is cancelled and reported; one that conflicts is left in progress (see below).
 
 ### Merge conflicts
 
-If a pull stops on conflicts, a banner shows how many files are affected. The app has no conflict editor:
+When a pull or a merge stops on conflicts, **Resolve conflicts** takes the place of the workspace and lists the files. The merge stays in progress until it is committed or aborted; on a phone, Back leads to the repositories.
 
-1. Edit the conflicted files in another application and remove the conflict markers.
-2. Back in AGit Client, tick those files. Files merged without conflict are already ticked and stay so.
-3. Commit to finish the merge.
+| Conflict | How to resolve it |
+|---|---|
+| Text | Pick **This device**, **Incoming** or **Both** for each block, or one side for all of them, then **Mark as resolved** |
+| Binary file, image or audio | Pick one whole version, then **Use selected version** |
+| Changed on one side, deleted on the other | Pick the file or its deletion |
 
-**Abort** cancels the merge instead, and discards the conflict resolutions and merged changes.
+**Edit in another app** lends the file to the editor you choose. Once it has no conflict marker left, mark it as resolved. **Undo** brings a resolved file back to its conflict.
+
+When every file is resolved, **Continue**, then **Commit merge**. Files brought by the merge are always included; your other changes are committed only if you tick them. **Abort merge** discards the resolutions and the merged changes.
+
+A squash that conflicts is cancelled: merge with a merge commit to resolve it. A rebase in progress cannot be resolved in the app, only aborted.
 
 ## 5. Settings
 
@@ -171,10 +177,10 @@ Clone, fetch, pull and push continue when you leave the app, with a progress not
 
 * **No Git LFS and no submodules:** LFS files are not downloaded and submodules are not cloned. Check this for game projects that store assets with LFS.
 * No creation of a new empty repository, and no adding of remotes.
-* No rebasing, no conflict resolution when merging a chosen branch, no cherry-pick, revert, stash, tags or force push.
-* No conflict editor.
+* No rebasing, no cherry-pick, revert, stash, tags or force push.
+* No line-by-line conflict editor: text conflicts are settled by block, or in another application.
 * Plain `http://` remotes do not work: use HTTPS or SSH.
-* Diffs are not shown for binary files or files over 1 MB, and long diffs are cut after 2,000 lines.
+* Text changes are not shown for files over 1 MB.
 
 # 🔒 Privacy and security
 

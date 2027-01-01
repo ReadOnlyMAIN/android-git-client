@@ -59,7 +59,8 @@ fun CommitScreen(
     onShowDiff: (String, DiffSource) -> Unit,
     onStartDiscard: (String?) -> Unit,
     onCancelDiscard: () -> Unit,
-    onRequestDiscard: () -> Unit
+    onRequestDiscard: () -> Unit,
+    onAbortMerge: () -> Unit = {}
 ) {
     val picking = state.discardSelection
     val back = if (picking != null) onCancelDiscard else onDismiss
@@ -75,7 +76,7 @@ fun CommitScreen(
                     title = {
                         Text(
                             if (picking != null) stringResource(R.string.selected_count, picking.size)
-                            else stringResource(R.string.commit)
+                            else stringResource(if (state.merge == null) R.string.commit else R.string.commit_merge)
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -130,7 +131,10 @@ fun CommitScreen(
                     if (picking != null) {
                         DiscardButton(picking.size, onRequestDiscard, bottom)
                     } else {
-                        CommitField(subject, description, state.canCommit, onCommit, bottom)
+                        CommitField(
+                            subject, description, state.canCommit, onCommit, bottom,
+                            onAbortMerge.takeIf { state.merge != null }
+                        )
                     }
                 }
             }

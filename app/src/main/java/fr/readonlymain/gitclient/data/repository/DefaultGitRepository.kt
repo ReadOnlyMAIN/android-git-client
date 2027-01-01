@@ -7,6 +7,10 @@ import org.eclipse.jgit.api.TransportConfigCallback
 import fr.readonlymain.gitclient.data.model.ResetMode
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.BlockSelection
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.ConflictSide
+import fr.readonlymain.gitclient.data.model.FileConflict
+import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -820,6 +824,34 @@ class DefaultGitRepository(
                 Result.failure(e)
             }
         }
+
+    private suspend fun <T> withGit(repoPath: String, block: Git.() -> T): T =
+        withContext(Dispatchers.IO) { Git.open(File(repoPath)).use(block) }
+
+    private suspend fun change(repoPath: String, block: Git.() -> Unit): Result<Unit> = try {
+        Result.success(withGit(repoPath, block))
+    } catch (e: Exception) {
+        e.preserveCancellation()
+        Result.failure(e)
+    }
+
+    override suspend fun getMergeState(repoPath: String): MergeState? = withGit(repoPath) { readMergeState() }
+
+    override suspend fun getConflict(repoPath: String, filePath: String): FileConflict =
+        withGit(repoPath) { readConflict(filePath) }
+
+    override suspend fun resolveBlocks(
+        repoPath: String, filePath: String, version: String, choices: List<BlockChoice>
+    ) = change(repoPath) { resolveBlocks(filePath, version, choices) }
+
+    override suspend fun resolveWithSide(repoPath: String, filePath: String, side: ConflictSide) =
+        change(repoPath) { resolveWithSide(filePath, side) }
+
+    override suspend fun markResolved(repoPath: String, filePath: String) =
+        change(repoPath) { markResolved(filePath) }
+
+    override suspend fun undoResolution(repoPath: String, filePath: String) =
+        change(repoPath) { undoResolution(filePath) }
 
     override suspend fun abortOperation(repoPath: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
