@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import kotlinx.coroutines.CompletableDeferred
 import fr.readonlymain.gitclient.data.model.BlockChoice
 import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
@@ -20,6 +21,9 @@ import fr.readonlymain.gitclient.data.model.RepositoryStatus
 
 class FakeGitRepository : GitRepository {
     var currentBranch = "main"
+    /** Keeps a checkout or a push running until completed. */
+    var hold: CompletableDeferred<Unit>? = null
+
     override suspend fun getCurrentBranch(repoPath: String): Result<String> = handleResult(currentBranch)
     val deletions = mutableListOf<Pair<String, Boolean>>()
     var commitsToReturn = listOf<CommitInfo>()
@@ -85,6 +89,7 @@ class FakeGitRepository : GitRepository {
 
     override suspend fun checkoutBranch(repoPath: String, branch: Branch): Result<String> {
         lastActionCalled = "checkoutBranch"
+        hold?.await()
         if (!shouldFail) currentBranch = branch.name
         return handleResult(branch.name)
     }
@@ -131,6 +136,7 @@ class FakeGitRepository : GitRepository {
 
     override suspend fun push(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit): Result<Unit> {
         lastActionCalled = "push"
+        hold?.await()
         return handleResult(Unit)
     }
 

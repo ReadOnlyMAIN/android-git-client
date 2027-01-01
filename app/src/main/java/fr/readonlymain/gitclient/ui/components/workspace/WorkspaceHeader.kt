@@ -16,7 +16,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -45,9 +44,6 @@ import fr.readonlymain.gitclient.data.model.Branch
 data class TransferActions(
     val ahead: Int,
     val behind: Int,
-    val isSynchronizing: Boolean,
-    val isPulling: Boolean,
-    val isPushing: Boolean,
     val onSynchronize: () -> Unit,
     val onPull: () -> Unit,
     val onPush: () -> Unit,
@@ -198,19 +194,9 @@ private fun BranchButton(branches: List<Branch>, selectedBranch: String, actions
 }
 
 @Composable
-private fun TransferIcon(icon: Int, running: Boolean, description: String, count: Int = 0) {
-    if (running) {
-        Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(Modifier.size(24.dp))
-            Icon(
-                painterResource(R.drawable.ic_filled_close_small),
-                contentDescription = stringResource(R.string.cancel)
-            )
-        }
-    } else {
-        BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
-            Icon(painterResource(icon), contentDescription = description)
-        }
+private fun TransferIcon(icon: Int, description: String, count: Int = 0) {
+    BadgedBox(badge = { if (count > 0) Badge { Text(count.toString()) } }) {
+        Icon(painterResource(icon), contentDescription = description)
     }
 }
 
@@ -222,18 +208,17 @@ fun PhoneToolbar(actions: TransferActions, canOpenCommit: Boolean, onCommit: () 
         HorizontalFloatingToolbar(expanded = true) {
             IconButton(onClick = actions.onSynchronize) {
                 TransferIcon(
-                    R.drawable.ic_outlined_sync, actions.isSynchronizing, stringResource(R.string.synchronize)
+                    R.drawable.ic_outlined_sync, stringResource(R.string.synchronize)
                 )
             }
             IconButton(onClick = actions.onPull, enabled = actions.canExchange) {
                 TransferIcon(
-                    R.drawable.ic_outlined_download, actions.isPulling,
-                    stringResource(R.string.pull), actions.behind
+                    R.drawable.ic_outlined_download, stringResource(R.string.pull), actions.behind
                 )
             }
             IconButton(onClick = actions.onPush, enabled = actions.canExchange) {
                 TransferIcon(
-                    R.drawable.ic_outlined_upload, actions.isPushing, stringResource(R.string.push), actions.ahead
+                    R.drawable.ic_outlined_upload, stringResource(R.string.push), actions.ahead
                 )
             }
         }
@@ -257,9 +242,9 @@ fun PhoneToolbar(actions: TransferActions, canOpenCommit: Boolean, onCommit: () 
 fun TransferButtons(actions: TransferActions, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = spacedBy(8.dp)) {
         @Composable
-        fun action(icon: Int, running: Boolean, text: String, onClick: () -> Unit, enabled: Boolean = true) {
+        fun action(icon: Int, text: String, onClick: () -> Unit, enabled: Boolean = true) {
             FilledTonalButton(onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes()) {
-                TransferIcon(icon, running, text)
+                TransferIcon(icon, text)
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(text)
             }
@@ -270,16 +255,13 @@ fun TransferButtons(actions: TransferActions, modifier: Modifier = Modifier) {
             if (count > 0) stringResource(R.string.action_with_count, name, count) else name
 
         action(
-            R.drawable.ic_outlined_sync, actions.isSynchronizing,
-            stringResource(R.string.synchronize), actions.onSynchronize
+            R.drawable.ic_outlined_sync, stringResource(R.string.synchronize), actions.onSynchronize
         )
         action(
-            R.drawable.ic_outlined_download, actions.isPulling,
-            counted(stringResource(R.string.pull), actions.behind), actions.onPull, actions.canExchange
+            R.drawable.ic_outlined_download, counted(stringResource(R.string.pull), actions.behind), actions.onPull, actions.canExchange
         )
         action(
-            R.drawable.ic_outlined_upload, actions.isPushing,
-            counted(stringResource(R.string.push), actions.ahead), actions.onPush, actions.canExchange
+            R.drawable.ic_outlined_upload, counted(stringResource(R.string.push), actions.ahead), actions.onPush, actions.canExchange
         )
     }
 }

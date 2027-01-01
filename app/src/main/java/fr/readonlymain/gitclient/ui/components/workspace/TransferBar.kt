@@ -86,12 +86,13 @@ fun TransferBar(transfer: Transfer, actions: TransferActions, modifier: Modifier
 private sealed interface Exchange {
     data object Idle : Exchange
     data class Running(val transfer: Transfer) : Exchange
+    data class Switching(val branch: String) : Exchange
     data class Done(val result: TransferResult) : Exchange
 }
 
 /**
  * The buttons that start a transfer widen into its progress, then show its result before they come
- * back.
+ * back. A checkout shows its progress in the same place.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -102,10 +103,12 @@ fun TransferArea(
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.TopStart,
     barModifier: Modifier = Modifier,
+    switchingTo: String? = null,
     buttons: @Composable () -> Unit
 ) {
     val motion = MaterialTheme.motionScheme
     val target = when {
+        switchingTo != null -> Exchange.Switching(switchingTo)
         transfer != null -> Exchange.Running(transfer)
         result != null -> Exchange.Done(result)
         else -> Exchange.Idle
@@ -125,7 +128,32 @@ fun TransferArea(
         when (exchange) {
             Exchange.Idle -> buttons()
             is Exchange.Running -> TransferBar(exchange.transfer, actions, barModifier)
+            is Exchange.Switching -> SwitchingBar(exchange.branch, barModifier)
             is Exchange.Done -> ResultBar(exchange.result, barModifier)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SwitchingBar(branch: String, modifier: Modifier) {
+    Surface(
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 3.dp
+    ) {
+        Column(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = spacedBy(8.dp, Alignment.CenterVertically)
+        ) {
+            Text(
+                stringResource(R.string.switching_to, branch),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         }
     }
 }

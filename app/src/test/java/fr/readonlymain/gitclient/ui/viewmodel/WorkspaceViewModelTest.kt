@@ -8,6 +8,7 @@ import fr.readonlymain.gitclient.data.model.ConflictFile
 import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.GitConfig
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import fr.readonlymain.gitclient.transfer.TransferManager
@@ -344,6 +345,57 @@ class WorkspaceViewModelTest {
 
         advanceTimeBy(2_001)
         assertThat(viewModel.uiState.value.transferResult).isNull()
+    }
+
+    @Test
+    fun `a transfer keeps its bar until its result takes its place`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onPush()
+        runCurrent()
+        assertThat(viewModel.uiState.value.transfer?.key?.kind).isEqualTo(TransferKind.PUSH)
+        assertThat(viewModel.uiState.value.transferResult).isNull()
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.transfer).isNull()
+        assertThat(viewModel.uiState.value.transferResult?.kind).isEqualTo(TransferKind.PUSH)
+    }
+
+    @Test
+    fun `a checkout is shown as running until the workspace is read again`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onBranchSelected(Branch("develop", isLocal = true, isRemote = false))
+        runCurrent()
+        assertThat(viewModel.uiState.value.switchingTo).isEqualTo("develop")
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.switchingTo).isNull()
+        assertThat(viewModel.uiState.value.branchName).isEqualTo("develop")
+    }
+
+    @Test
+    fun `a refresh during an operation keeps the chosen view`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+        viewModel.onBranchSelected(Branch("develop", isLocal = true, isRemote = false))
+        runCurrent()
+
+        viewModel.onShowAllBranches(true)
+        viewModel.onResume()
+        runCurrent()
+        assertThat(viewModel.uiState.value.showAllBranches).isTrue()
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.showAllBranches).isTrue()
     }
     //endregion
 

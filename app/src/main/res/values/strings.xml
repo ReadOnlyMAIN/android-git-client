@@ -455,4 +455,5 @@
     <string name="merge_delete_detail">After the merge</string>
     <string name="merge_delete_squash">By force: a squash does not link the branch</string>
     <string name="merge_delete_conflicts">Not before the conflicts are resolved</string>
+    <string name="switching_to">Switching to %1$s</string>
 </resources>

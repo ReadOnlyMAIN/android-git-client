@@ -43,6 +43,8 @@ data class WorkspaceUiState(
     val transfer: Transfer? = null,
     /** The transfer that just succeeded, shown for a moment where its progress was. */
     val transferResult: TransferResult? = null,
+    /** The branch being checked out. */
+    val switchingTo: String? = null,
     /** The files of [selected] of which only some blocks go into the commit. */
     val blocks: Map<String, BlockSelection> = emptyMap(),
     /** The files picked to be discarded; null outside the discard mode. */
