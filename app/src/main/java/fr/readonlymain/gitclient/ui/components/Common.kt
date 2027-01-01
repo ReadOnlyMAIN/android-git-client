@@ -1,5 +1,12 @@
 package fr.readonlymain.gitclient.ui.components
 
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -95,28 +102,79 @@ fun EmptyPage(
     }
 }
 
-/**
- * A bottom sheet with a title, closed by its cross or Back. [secure] keeps it out of screenshots,
- * for what holds secrets.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Whether the window is large enough for dialogs rather than bottom sheets. */
+val LocalWideWindow = staticCompositionLocalOf { false }
+
+/** How an [AppSheet] is shown. A list dialog keeps its adding button beside "Done". */
+enum class SheetStyle { SHEET, DIALOG, LIST_DIALOG }
+
+val LocalSheetStyle = staticCompositionLocalOf { SheetStyle.SHEET }
+
+/** A form or a list: a bottom sheet on phones, a centred dialog on larger screens. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppSheet(
     title: String,
     onDismiss: () -> Unit,
     subtitle: String? = null,
     secure: Boolean = false,
+    isList: Boolean = false,
     footer: @Composable () -> Unit,
     content: @Composable () -> Unit
 ) {
+    val policy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
+    val body = @Composable { modifier: Modifier ->
+        Column(
+            modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = spacedBy(12.dp)
+        ) { content() }
+    }
+    if (LocalWideWindow.current) {
+        val style = if (isList) SheetStyle.LIST_DIALOG else SheetStyle.DIALOG
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(securePolicy = policy)) {
+            CompositionLocalProvider(LocalSheetStyle provides style) {
+                Surface(
+                    Modifier.widthIn(min = 280.dp, max = 560.dp).fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
+                    Column(Modifier.padding(24.dp), verticalArrangement = spacedBy(16.dp)) {
+                        Column {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        body(Modifier.weight(1f, fill = false))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isList) {
+                                footer()
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+                            } else {
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                                footer()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         sheetGesturesEnabled = false,
         dragHandle = null,
-        properties = ModalBottomSheetProperties(
-            securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
-        )
+        properties = ModalBottomSheetProperties(securePolicy = policy)
     ) {
         Column(
             Modifier.fillMaxWidth().imePadding().padding(16.dp),
@@ -135,29 +193,34 @@ fun AppSheet(
                     Icon(painterResource(R.drawable.ic_filled_close), stringResource(R.string.close))
                 }
             }
-            Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = spacedBy(12.dp)
-            ) { content() }
+            body(Modifier.weight(1f, fill = false))
             footer()
         }
     }
 }
 
-/** The main action of a sheet, across its width. */
+/** The main action of a sheet: across its width, or among the buttons of the dialog. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SheetButton(text: String, onClick: () -> Unit, enabled: Boolean = true, icon: Int? = null) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight)
-    ) {
+    val label = @Composable {
         if (icon != null) {
             Icon(painterResource(icon), null, Modifier.padding(end = ButtonDefaults.IconSpacing).size(20.dp))
         }
         Text(text)
+    }
+    when (LocalSheetStyle.current) {
+        SheetStyle.SHEET -> Button(
+            onClick = onClick,
+            enabled = enabled,
+            shapes = ButtonDefaults.shapes(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight)
+        ) { label() }
+
+        SheetStyle.DIALOG -> TextButton(onClick = onClick, enabled = enabled) { Text(text) }
+        SheetStyle.LIST_DIALOG -> FilledTonalButton(
+            onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes()
+        ) { label() }
     }
 }
 

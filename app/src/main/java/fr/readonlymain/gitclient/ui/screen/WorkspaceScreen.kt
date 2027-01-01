@@ -11,6 +11,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import fr.readonlymain.gitclient.ui.components.workspace.ConflictList
+import fr.readonlymain.gitclient.ui.components.workspace.MergeSheet
+import fr.readonlymain.gitclient.ui.components.workspace.rememberBranchColors
 import fr.readonlymain.gitclient.ui.components.workspace.ConflictPane
 import fr.readonlymain.gitclient.ui.components.workspace.ConflictSheet
 import fr.readonlymain.gitclient.ui.components.workspace.ResolverActions
@@ -167,9 +169,19 @@ fun WorkspaceScreen(
             onCheckoutBranch = viewModel::onBranchSelected,
             onHiddenChange = viewModel::onHiddenBranchesChange,
             onExpandMerge = viewModel::onExpandMerge,
-            onMerge = viewModel::onMerge,
+            onMerge = viewModel::onPrepareMerge,
             selectedCommit = state.commitView?.hash.takeIf { !isCompact },
             modifier = modifier
+        )
+    }
+
+    state.mergeDraft?.let { draft ->
+        MergeSheet(
+            draft = draft,
+            target = state.branchName,
+            colors = rememberBranchColors(state.branchName, state.branches.map { it.name }.distinct()),
+            onDismiss = viewModel::onDismissMerge,
+            onConfirm = { method, message, delete -> viewModel.onMerge(draft.branch, method, message, delete) }
         )
     }
 

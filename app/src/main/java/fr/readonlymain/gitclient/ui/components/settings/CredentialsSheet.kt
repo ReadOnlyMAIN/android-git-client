@@ -51,6 +51,7 @@ fun CredentialsSheet(
     when (val current = page) {
         Page.Accounts -> AppSheet(
             title = stringResource(R.string.settings_credentials),
+            isList = true,
             subtitle = stringResource(R.string.credentials_subtitle),
             onDismiss = onDismiss,
             secure = true,

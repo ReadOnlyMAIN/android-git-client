@@ -81,6 +81,7 @@ fun SshSettingsRow(shape: Shape, snackbarHostState: SnackbarHostState, viewModel
     if (open && !adding) {
         AppSheet(
             title = stringResource(R.string.ssh_keys),
+            isList = true,
             onDismiss = { open = false },
             footer = {
                 SheetButton(

@@ -20,6 +20,7 @@ import org.eclipse.jgit.lib.FileMode
 import org.eclipse.jgit.lib.ObjectId
 import org.eclipse.jgit.lib.ObjectInserter
 import org.eclipse.jgit.lib.Repository
+import org.eclipse.jgit.lib.Repository.shortenRefName
 import org.eclipse.jgit.lib.RepositoryState
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -145,6 +146,10 @@ private fun blockCount(file: File) =
 
 private val QuotedName = Regex("'([^']+)'")
 
+private fun Repository.branchAt(commit: String): String =
+    (refDatabase.getRefsByPrefix(Constants.R_HEADS) + refDatabase.getRefsByPrefix(Constants.R_REMOTES))
+        .firstOrNull { it.objectId?.name == commit }?.let { shortenRefName(it.name) }.orEmpty()
+
 /** Null unless a merge is in progress. */
 internal fun Git.readMergeState(): MergeState? {
     val repo = repository
@@ -168,7 +173,8 @@ internal fun Git.readMergeState(): MergeState? {
         unresolved = unresolved,
         resolved = repo.journal().files.filter { it.path !in open }.map { ResolvedFile(it.path, it.resolution) },
         current = repo.branch.orEmpty(),
-        incoming = QuotedName.find(message.substringBefore('\n'))?.groupValues?.get(1).orEmpty(),
+        incoming = QuotedName.find(message.substringBefore('\n'))?.groupValues?.get(1)
+            ?: repo.branchAt(repo.mergeHead()),
         message = message
     )
 }

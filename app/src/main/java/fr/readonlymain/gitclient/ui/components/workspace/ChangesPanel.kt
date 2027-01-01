@@ -124,7 +124,7 @@ fun ChangesPanel(
             Column(Modifier.padding(8.dp)) {
                 Crossfade(picking == null, animationSpec = motion.defaultEffectsSpec(), label = "header") {
                     if (it) CommitHeader(state, visible, onFilesChecked, onStartDiscard)
-                    else DiscardHeader(standalone, onCancelDiscard)
+                    else DiscardHeader(standalone, picking?.size ?: 0, onCancelDiscard)
                 }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -337,18 +337,23 @@ private fun CommitHeader(
 }
 
 @Composable
-private fun DiscardHeader(closable: Boolean, onCancel: () -> Unit) {
+private fun DiscardHeader(closable: Boolean, count: Int, onCancel: () -> Unit) {
     Row(Modifier.heightIn(min = 56.dp).padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.discard_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
-        )
+        // Phones show the count and the way out in their top bar.
         if (closable) {
             IconButton(onClick = onCancel) {
                 Icon(painterResource(R.drawable.ic_filled_close), stringResource(R.string.cancel))
             }
+        }
+        Column(Modifier.weight(1f).padding(horizontal = if (closable) 4.dp else 12.dp)) {
+            if (closable) {
+                Text(stringResource(R.string.selected_count, count), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                stringResource(R.string.discard_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

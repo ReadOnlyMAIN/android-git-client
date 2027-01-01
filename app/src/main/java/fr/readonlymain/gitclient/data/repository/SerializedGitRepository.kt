@@ -26,8 +26,11 @@ class SerializedGitRepository @Inject constructor(
         locked(repoPath) { delegate.createBranch(repoPath, newBranchName, sourceBranch, force) }
     override suspend fun deleteBranch(repoPath: String, branch: Branch, credentials: List<GitCredential>, deleteRemote: Boolean, forceDelete: Boolean) =
         locked(repoPath) { delegate.deleteBranch(repoPath, branch, credentials, deleteRemote, forceDelete) }
-    override suspend fun merge(repoPath: String, branch: Branch, method: MergeMethod, identity: GitConfig) =
-        locked(repoPath) { delegate.merge(repoPath, branch, method, identity) }
+    override suspend fun merge(
+        repoPath: String, branch: Branch, method: MergeMethod, identity: GitConfig, message: String?
+    ) = locked(repoPath) { delegate.merge(repoPath, branch, method, identity, message) }
+    override suspend fun previewMerge(repoPath: String, branch: Branch) =
+        locked(repoPath) { delegate.previewMerge(repoPath, branch) }
     override suspend fun getTrackingStatus(repoPath: String, branchName: String) = locked(repoPath) { delegate.getTrackingStatus(repoPath, branchName) }
     override suspend fun fetch(repoPath: String, credentials: List<GitCredential>, onProgress: (String, Float) -> Unit) =
         locked(repoPath) { delegate.fetch(repoPath, credentials, onProgress) }

@@ -5,12 +5,58 @@ import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.MergeMethod
 import fr.readonlymain.gitclient.data.model.MergeOutcome
 import org.eclipse.jgit.api.Git
+import fr.readonlymain.gitclient.data.model.MergePreview
+import org.eclipse.jgit.diff.DiffFormatter
+import org.eclipse.jgit.lib.Ref
+import org.eclipse.jgit.merge.MergeStrategy
+import org.eclipse.jgit.merge.ResolveMerger
+import org.eclipse.jgit.revwalk.filter.RevFilter
+import org.eclipse.jgit.treewalk.CanonicalTreeParser
+import org.eclipse.jgit.treewalk.EmptyTreeIterator
+import org.eclipse.jgit.util.io.NullOutputStream
 import org.eclipse.jgit.api.MergeCommand.FastForwardMode
 import org.eclipse.jgit.api.MergeResult.MergeStatus
 import org.eclipse.jgit.api.errors.CheckoutConflictException
 import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.lib.RepositoryState
 import org.eclipse.jgit.revwalk.RevWalk
+
+private fun Git.refOf(branch: Branch): Ref {
+    val source = branch.localRef ?: branch.remoteRef ?: (Constants.R_HEADS + branch.name)
+    return requireNotNull(repository.exactRef(source)) { "Branch not found: ${branch.name}" }
+}
+
+/** Merges in memory only, to tell what would happen. */
+internal fun Git.previewMerge(branch: Branch): MergePreview {
+    val repo = repository
+    val ref = refOf(branch)
+    val head = requireNotNull(repo.resolve(Constants.HEAD)) { "Nothing to merge into yet" }
+    RevWalk(repo).use { walk ->
+        val current = walk.parseCommit(head)
+        val other = walk.parseCommit(ref.objectId)
+        val upToDate = walk.isMergedInto(other, current)
+        walk.reset()
+        val forward = walk.isMergedInto(current, other)
+        walk.reset()
+        walk.revFilter = RevFilter.MERGE_BASE
+        walk.markStart(current)
+        walk.markStart(other)
+        val base = walk.next()?.also { walk.parseHeaders(it) }
+        val files = repo.newObjectReader().use { reader ->
+            DiffFormatter(NullOutputStream.INSTANCE).use { formatter ->
+                formatter.setRepository(repo)
+                val before = base?.let { CanonicalTreeParser(null, reader, it.tree) } ?: EmptyTreeIterator()
+                formatter.scan(before, CanonicalTreeParser(null, reader, other.tree)).size
+            }
+        }
+        val conflicts = if (upToDate || forward) 0 else {
+            val merger = MergeStrategy.RECURSIVE.newMerger(repo, true) as ResolveMerger
+            if (merger.merge(current, other)) 0 else merger.unmergedPaths.size.coerceAtLeast(1)
+        }
+        val commits = log().addRange(head, other).call().count()
+        return MergePreview(commits, files, conflicts, forward, upToDate)
+    }
+}
 
 private fun blocked(paths: Iterable<String>) = GitOperationException(
     GitFailureKind.REJECTED, "Local changes would be overwritten: ${paths.sorted().joinToString()}"
@@ -24,13 +70,13 @@ internal fun Git.mergeBranch(
     branch: Branch,
     method: MergeMethod,
     identity: GitConfig,
-    abort: (Git) -> Unit
+    abort: (Git) -> Unit,
+    message: String? = null
 ): MergeOutcome {
     val repo = repository
     check(repo.repositoryState == RepositoryState.SAFE) { "Finish or abort the current operation first" }
     check(repo.fullBranch?.startsWith(Constants.R_HEADS) == true) { "Check out a branch first" }
-    val source = branch.localRef ?: branch.remoteRef ?: (Constants.R_HEADS + branch.name)
-    val ref = requireNotNull(repo.exactRef(source)) { "Branch not found: ${branch.name}" }
+    val ref = refOf(branch)
     val head = requireNotNull(repo.resolve(Constants.HEAD)) { "Nothing to merge into yet" }
     val (upToDate, forward) = RevWalk(repo).use { walk ->
         val current = walk.parseCommit(head)
@@ -63,6 +109,7 @@ internal fun Git.mergeBranch(
     }
 
     val command = merge().include(ref)
+    if (!message.isNullOrBlank() && method != MergeMethod.SQUASH) command.setMessage(message)
     when (method) {
         MergeMethod.FAST_FORWARD -> command.setFastForward(FastForwardMode.FF)
         MergeMethod.MERGE_COMMIT -> command.setFastForward(FastForwardMode.NO_FF)

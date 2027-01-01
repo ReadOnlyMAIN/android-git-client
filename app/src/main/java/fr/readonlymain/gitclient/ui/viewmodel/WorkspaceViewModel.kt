@@ -424,6 +424,7 @@ class WorkspaceViewModel @Inject constructor(
                 merge = null,
                 conflictsReviewed = false,
                 conflict = null,
+                mergeDraft = null,
                 transferResult = null,
                 discardSelection = null,
                 discardRequest = null
@@ -459,9 +460,36 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
-    fun onMerge(branch: Branch, method: MergeMethod) {
+    fun onPrepareMerge(branch: Branch) {
+        val path = state.value.repositoryPath ?: return
+        val generation = version
+        state.value = state.value.copy(mergeDraft = MergeDraft(branch))
+        viewModelScope.launch {
+            try {
+                val preview = gitRepository.previewMerge(path, branch)
+                if (current(path, generation) && state.value.mergeDraft?.branch == branch) {
+                    state.value = state.value.copy(mergeDraft = MergeDraft(branch, preview))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onDismissMerge()
+                events.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
+            }
+        }
+    }
+
+    fun onDismissMerge() {
+        state.value = state.value.copy(mergeDraft = null)
+    }
+
+    /** [deleteSource] deletes the merged local branch, by force after a squash, which links nothing. */
+    fun onMerge(branch: Branch, method: MergeMethod, message: String? = null, deleteSource: Boolean = false) {
+        onDismissMerge()
         action { path, generation ->
-            val result = gitRepository.merge(path, branch, method, gitConfigPreferences.gitConfigurationFlow.first())
+            val result = gitRepository.merge(
+                path, branch, method, gitConfigPreferences.gitConfigurationFlow.first(), message
+            )
             // A merge that was undone can still have left the index changed.
             refreshAfterOperation(result.map { }) { refresh(path, generation) }
             val current = state.value.branchName
@@ -473,6 +501,13 @@ class WorkspaceViewModel @Inject constructor(
                     else -> UiEvent.Success(UiText.Res(R.string.merged, branch.name, current))
                 }
             )
+            val outcome = result.getOrThrow()
+            if (deleteSource && branch.isLocal && outcome != MergeOutcome.CONFLICTS) {
+                val deleted = gitRepository.deleteBranch(
+                    path, branch, emptyList(), false, outcome == MergeOutcome.SQUASHED
+                )
+                refreshAfterOperation(deleted) { refresh(path, generation) }
+            }
         }
     }
 

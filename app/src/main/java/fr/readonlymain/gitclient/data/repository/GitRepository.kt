@@ -10,6 +10,7 @@ import fr.readonlymain.gitclient.data.model.BlockChoice
 import fr.readonlymain.gitclient.data.model.ConflictSide
 import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
+import fr.readonlymain.gitclient.data.model.MergePreview
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitInfo
@@ -102,7 +103,9 @@ interface GitRepository {
      * Merges [branch] into the checked-out one. A merge with conflicts is undone and reported.
      * [identity] signs the merge commit, when there is one.
      */
-    suspend fun merge(repoPath: String, branch: Branch, method: MergeMethod, identity: GitConfig): Result<MergeOutcome> =
+    suspend fun merge(
+        repoPath: String, branch: Branch, method: MergeMethod, identity: GitConfig, message: String? = null
+    ): Result<MergeOutcome> =
         Result.failure(UnsupportedOperationException("Merging is not supported"))
 
     /**
@@ -204,6 +207,9 @@ interface GitRepository {
      * Creates a new commit with the staged changes.
      */
     suspend fun commit(repoPath: String, gitConfig: GitConfig, message: String): Result<Unit>
+
+    suspend fun previewMerge(repoPath: String, branch: Branch): MergePreview =
+        throw UnsupportedOperationException("Merging is not supported")
 
     /** The merge in progress and its conflicts, or null when there is none. */
     suspend fun getMergeState(repoPath: String): MergeState? = null
