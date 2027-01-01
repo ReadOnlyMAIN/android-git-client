@@ -202,7 +202,7 @@ fun WorkspaceScreen(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 alignment = Alignment.BottomCenter,
                 barModifier = Modifier.padding(16.dp),
-                switchingTo = state.switchingTo
+                working = state.working
             ) {
                 PhoneToolbar(
                     actions = transferActions,
@@ -238,11 +238,11 @@ fun WorkspaceScreen(
                     )
                     TransferArea(
                         state.transfer, state.transferResult, transferActions, Modifier.fillMaxWidth(),
-                        switchingTo = state.switchingTo
+                        working = state.working
                     ) { TransferButtons(transferActions) }
                     CommitField(
                         commitMessageState, commitDescriptionState,
-                        state.canCommit && state.transfer == null && state.switchingTo == null, viewModel::onCommit,
+                        state.canCommit && state.transfer == null && state.working == null, viewModel::onCommit,
                         onAbortMerge = viewModel::onAbortOperation.takeIf { state.merge != null }
                     )
                     history(Modifier.fillMaxSize())

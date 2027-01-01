@@ -90,6 +90,8 @@ class WorkspaceViewModel @Inject constructor(
     /** Remote actions of this screen, including those still waiting for their turn. */
     private val remoteJobs = mutableMapOf<TransferKey, Job>()
     private var selectionJob: Job? = null
+    /** Long actions of this screen, oldest first, as they are named while they run. */
+    private val operations = linkedMapOf<Job, UiText>()
     private var resumeJob: Job? = null
     private var diffJob: Job? = null
     private var commitViewJob: Job? = null
@@ -102,6 +104,7 @@ class WorkspaceViewModel @Inject constructor(
                 events.send(UiEvent.Error(UiText.Res(R.string.error_read_selection)))
             }.distinctUntilChanged().collectLatest { path ->
                 val generation = ++version
+                operations.clear()
                 historyLimit = DEFAULT_HISTORY_LIMIT
                 state.value = WorkspaceUiState(
                     repositoryPath = path?.let(::canonicalRepositoryPath),
@@ -412,8 +415,7 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onBranchSelected(newBranch: Branch) {
-        if (branchName.value == newBranch.name || state.value.switchingTo != null) return
-        state.value = state.value.copy(switchingTo = newBranch.name, transferResult = null)
+        if (branchName.value == newBranch.name) return
         val job = action { path, generation ->
             val result = gitRepository.checkoutBranch(path, newBranch)
             if (result.isFailure) {
@@ -449,7 +451,7 @@ class WorkspaceViewModel @Inject constructor(
                 events.send(UiEvent.Error(UiText.Res(R.string.error_save_branch, userMessage(preferenceError))))
             }
         }
-        job.invokeOnCompletion { state.value = state.value.copy(switchingTo = null) }
+        track(job, UiText.Res(R.string.switching_to, newBranch.name))
     }
 
     fun onBranchCreated(branchName: String, sourceBranch: Branch, overwriteExisting: Boolean) {
@@ -461,11 +463,12 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onBranchDeleted(branch: Branch, deleteRemote: Boolean, forceDelete: Boolean) {
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.deleteBranch(path, branch, credentialsPreferences.credentialsFlow.first(), deleteRemote, forceDelete)
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.branch_deleted, branch.name)))
         }
+        track(job, UiText.Res(R.string.deleting_branch, branch.name))
     }
 
     fun onPrepareMerge(branch: Branch) {
@@ -494,7 +497,7 @@ class WorkspaceViewModel @Inject constructor(
     /** [deleteSource] deletes the merged local branch, by force after a squash, which links nothing. */
     fun onMerge(branch: Branch, method: MergeMethod, message: String? = null, deleteSource: Boolean = false) {
         onDismissMerge()
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.merge(
                 path, branch, method, gitConfigPreferences.gitConfigurationFlow.first(), message
             )
@@ -517,11 +520,12 @@ class WorkspaceViewModel @Inject constructor(
                 refreshAfterOperation(deleted) { refresh(path, generation) }
             }
         }
+        track(job, UiText.Res(R.string.merging, branch.name))
     }
 
     /** Deletes local branches, and from the server those that only exist there. */
     fun onBranchesDeleted(branches: List<Branch>, forceDelete: Boolean) {
-        action { path, generation ->
+        val job = action { path, generation ->
             val credentials = credentialsPreferences.credentialsFlow.first()
             val failures = branches.mapNotNull { branch ->
                 gitRepository.deleteBranch(path, branch, credentials, !branch.isLocal, forceDelete)
@@ -533,6 +537,11 @@ class WorkspaceViewModel @Inject constructor(
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.branches_deleted, branches.size)))
         }
+        track(
+            job,
+            branches.singleOrNull()?.let { UiText.Res(R.string.deleting_branch, it.name) }
+                ?: UiText.Res(R.string.deleting_branches, branches.size)
+        )
     }
 
     fun onSynchronize() = toggleRemote(TransferKind.FETCH)
@@ -715,6 +724,23 @@ class WorkspaceViewModel @Inject constructor(
             events.send(UiEvent.Success(UiText.Res(R.string.committed)))
             if (current(path, generation)) onCommitSuccess()
         }
+    }
+
+    private fun track(job: Job, label: UiText) {
+        operations[job] = label
+        showOperation()
+        job.invokeOnCompletion {
+            operations.remove(job)
+            showOperation()
+        }
+    }
+
+    private fun showOperation() {
+        val label = operations.values.firstOrNull()
+        state.value = state.value.copy(
+            working = label,
+            transferResult = state.value.transferResult.takeIf { label == null }
+        )
     }
 
     /** Capture the context at invocation, before waiting for a previous mutation. */

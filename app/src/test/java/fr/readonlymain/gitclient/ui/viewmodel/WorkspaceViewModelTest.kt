@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.UiText
+import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.transfer.TransferKind
 import kotlinx.coroutines.test.advanceTimeBy
 import fr.readonlymain.gitclient.data.model.BlockChoice
@@ -372,12 +374,27 @@ class WorkspaceViewModelTest {
 
         viewModel.onBranchSelected(Branch("develop", isLocal = true, isRemote = false))
         runCurrent()
-        assertThat(viewModel.uiState.value.switchingTo).isEqualTo("develop")
+        assertThat(viewModel.uiState.value.working).isEqualTo(UiText.Res(R.string.switching_to, "develop"))
 
         hold.complete(Unit)
         runCurrent()
-        assertThat(viewModel.uiState.value.switchingTo).isNull()
+        assertThat(viewModel.uiState.value.working).isNull()
         assertThat(viewModel.uiState.value.branchName).isEqualTo("develop")
+    }
+
+    @Test
+    fun `a branch deletion is named while it runs`() = runTest {
+        openWith("staged" to emptySet())
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onBranchDeleted(Branch("old", isLocal = true, isRemote = true), true, false)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isEqualTo(UiText.Res(R.string.deleting_branch, "old"))
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isNull()
     }
 
     @Test

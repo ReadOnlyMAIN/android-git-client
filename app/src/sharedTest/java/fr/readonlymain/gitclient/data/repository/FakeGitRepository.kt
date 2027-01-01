@@ -112,6 +112,7 @@ class FakeGitRepository : GitRepository {
         forceDelete: Boolean
     ): Result<Unit> {
         lastActionCalled = "deleteBranch"
+        hold?.await()
         deletions += branch.name to deleteRemote
         return handleResult(Unit)
     }

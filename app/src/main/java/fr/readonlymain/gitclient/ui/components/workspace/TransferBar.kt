@@ -25,7 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import fr.readonlymain.gitclient.data.model.UiText
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,13 +88,14 @@ fun TransferBar(transfer: Transfer, actions: TransferActions, modifier: Modifier
 private sealed interface Exchange {
     data object Idle : Exchange
     data class Running(val transfer: Transfer) : Exchange
-    data class Switching(val branch: String) : Exchange
+    data class Working(val label: String) : Exchange
     data class Done(val result: TransferResult) : Exchange
 }
 
 /**
  * The buttons that start a transfer widen into its progress, then show its result before they come
- * back. A checkout shows its progress in the same place.
+ * back. Checkouts, merges and deletions show
+ * their progress in the same place.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -103,13 +106,14 @@ fun TransferArea(
     modifier: Modifier = Modifier,
     alignment: Alignment = Alignment.TopStart,
     barModifier: Modifier = Modifier,
-    switchingTo: String? = null,
+    working: UiText? = null,
     buttons: @Composable () -> Unit
 ) {
     val motion = MaterialTheme.motionScheme
+    val label = working?.resolve(LocalResources.current)
     val target = when {
-        switchingTo != null -> Exchange.Switching(switchingTo)
         transfer != null -> Exchange.Running(transfer)
+        label != null -> Exchange.Working(label)
         result != null -> Exchange.Done(result)
         else -> Exchange.Idle
     }
@@ -128,7 +132,7 @@ fun TransferArea(
         when (exchange) {
             Exchange.Idle -> buttons()
             is Exchange.Running -> TransferBar(exchange.transfer, actions, barModifier)
-            is Exchange.Switching -> SwitchingBar(exchange.branch, barModifier)
+            is Exchange.Working -> WorkingBar(exchange.label, barModifier)
             is Exchange.Done -> ResultBar(exchange.result, barModifier)
         }
     }
@@ -136,7 +140,7 @@ fun TransferArea(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SwitchingBar(branch: String, modifier: Modifier) {
+private fun WorkingBar(label: String, modifier: Modifier) {
     Surface(
         modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.extraLarge,
@@ -148,7 +152,7 @@ private fun SwitchingBar(branch: String, modifier: Modifier) {
             verticalArrangement = spacedBy(8.dp, Alignment.CenterVertically)
         ) {
             Text(
-                stringResource(R.string.switching_to, branch),
+                label,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
