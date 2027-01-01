@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.data.preferences
 
 import kotlinx.coroutines.flow.flowOf
+import fr.readonlymain.gitclient.data.model.CommitDraft
 import fr.readonlymain.gitclient.data.model.Repository
 import kotlinx.coroutines.flow.Flow
 
@@ -10,6 +11,9 @@ interface RepositoriesPreferences {
     val selectedBranchFlow: Flow<String?>
     /** Parent folder proposed for new clones. */
     val cloneDirectoryFlow: Flow<String?>
+
+    suspend fun readCommitDraft(id: String): CommitDraft
+    suspend fun saveCommitDraft(id: String, draft: CommitDraft)
 
     suspend fun addRepository(repository: Repository)
     suspend fun updateRepository(repository: Repository)

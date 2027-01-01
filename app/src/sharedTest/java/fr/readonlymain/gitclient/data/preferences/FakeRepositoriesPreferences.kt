@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.preferences
 
+import fr.readonlymain.gitclient.data.model.CommitDraft
 import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.requireUniqueRepository
 import kotlinx.coroutines.flow.Flow
@@ -43,7 +44,16 @@ class FakeRepositoriesPreferences : RepositoriesPreferences {
         }
     }
 
+    private val drafts = mutableMapOf<String, CommitDraft>()
+
+    override suspend fun readCommitDraft(id: String) = drafts[id] ?: CommitDraft()
+
+    override suspend fun saveCommitDraft(id: String, draft: CommitDraft) {
+        if (_repositories.value.any { it.id == id }) drafts[id] = draft
+    }
+
     override suspend fun deleteRepository(id: String) {
+        drafts.remove(id)
         _repositories.update { list -> list.filter { it.id != id } }
     }
 
