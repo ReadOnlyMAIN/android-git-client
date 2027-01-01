@@ -140,7 +140,7 @@ fun TransferArea(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WorkingBar(label: String, modifier: Modifier) {
+fun WorkingBar(label: String, modifier: Modifier) {
     Surface(
         modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.extraLarge,

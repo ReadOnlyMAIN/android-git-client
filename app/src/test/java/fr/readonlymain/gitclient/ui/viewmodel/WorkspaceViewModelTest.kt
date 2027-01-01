@@ -398,6 +398,22 @@ class WorkspaceViewModelTest {
     }
 
     @Test
+    fun `a discard is named while it runs`() = runTest {
+        openWith("staged" to emptySet(), "unstaged" to setOf("a.gd"))
+        val hold = CompletableDeferred<Unit>()
+        fakeRepository.hold = hold
+
+        viewModel.onDiscardFile("a.gd")
+        viewModel.confirmDiscard()
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isEqualTo(UiText.Res(R.string.discarding_file, "a.gd"))
+
+        hold.complete(Unit)
+        runCurrent()
+        assertThat(viewModel.uiState.value.working).isNull()
+    }
+
+    @Test
     fun `a refresh during an operation keeps the chosen view`() = runTest {
         openWith("staged" to emptySet())
         val hold = CompletableDeferred<Unit>()

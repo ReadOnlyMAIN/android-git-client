@@ -191,6 +191,7 @@ class FakeGitRepository : GitRepository {
 
     override suspend fun discardFiles(repoPath: String, filePatterns: List<String>): Result<Unit> {
         lastActionCalled = "discardFiles"
+        hold?.await()
         lastFilePatterns = filePatterns
         return handleResult(Unit)
     }

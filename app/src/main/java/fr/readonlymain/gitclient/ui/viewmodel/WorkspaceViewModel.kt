@@ -727,11 +727,16 @@ class WorkspaceViewModel @Inject constructor(
         val request = state.value.discardRequest ?: return
         onCancelDiscard()
         if (state.value.diff?.filePath in request.files) onCloseDiff()
-        action { path, generation ->
+        val job = action { path, generation ->
             val result = gitRepository.discardFiles(path, request.files)
             refreshAfterOperation(result) { refreshStatus(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.changes_discarded)))
         }
+        track(
+            job,
+            request.files.singleOrNull()?.let { UiText.Res(R.string.discarding_file, it.substringAfterLast('/')) }
+                ?: UiText.Res(R.string.discarding_files, request.files.size)
+        )
     }
 
     fun onCommit(message: String, onCommitSuccess: () -> Unit) {

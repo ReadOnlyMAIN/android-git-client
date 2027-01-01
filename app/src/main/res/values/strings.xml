@@ -459,4 +459,6 @@
     <string name="deleting_branch">Deleting %1$s</string>
     <string name="deleting_branches">Deleting %1$d branches</string>
     <string name="merging">Merging %1$s</string>
+    <string name="discarding_file">Discarding %1$s</string>
+    <string name="discarding_files">Discarding %1$d files</string>
 </resources>
