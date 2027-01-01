@@ -49,7 +49,14 @@ class GitDiffTest {
         assertThat(binary.after!!.bytes).isEqualTo(byteArrayOf(0, 1, 2, 0, 3))
 
         File(directory, "long.txt").writeText("line\n".repeat(5_000))
-        assertThat(repository.getDiff(directory.path, "long.txt", DiffSource.Unstaged).lines).hasSize(5_001)
+        val diff = repository.getDiff(directory.path, "long.txt", DiffSource.Unstaged)
+        assertThat(diff.lines).hasSize(5_001)
+        assertThat(diff.blockCount).isEqualTo(1)
+        assertThat(diff.lineStats.added).isEqualTo(5_000)
+        assertThat(diff.lineStats.removed).isEqualTo(0)
+        assertThat(diff.lines.last().newNumber).isEqualTo(5_000)
+        assertThat(diff.lines[42].newNumber).isEqualTo(42)
+        assertThat(diff.lines.first().kind).isEqualTo(DiffLineKind.HUNK)
 
         File(directory, "huge.txt").writeText("line\n".repeat(300_000))
         val huge = repository.getDiff(directory.path, "huge.txt", DiffSource.Unstaged)

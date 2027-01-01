@@ -13,6 +13,33 @@ class DefaultGitRepositoryIntegrationTest {
     @get:Rule val temporary = TemporaryFolder()
     private val repository = DefaultGitRepository()
 
+    @Test fun `paged history resumes across a merge and invalidates after refs move`() = runTest {
+        val fixture = GitTestFixture(temporary.root)
+        val root = fixture.repository()
+        val expected = Git.open(root).use { git ->
+            git.checkout().setCreateBranch(true).setName("topic").call()
+            File(root, "topic.txt").writeText("topic")
+            fixture.commit(git, "topic")
+            git.checkout().setName("trunk").call()
+            File(root, "other.txt").writeText("other")
+            fixture.commit(git, "other")
+            git.merge().include(git.repository.findRef("topic")).call()
+            git.log().call().map { it.name }
+        }
+        val first = repository.getCommits(root.path, "trunk", 1)
+        val second = repository.getCommits(root.path, "trunk", 2)
+        assertThat(second.first()).isSameInstanceAs(first.first())
+        assertThat(repository.getCommits(root.path, "trunk", 10).map { it.commitHash }).isEqualTo(expected)
+        assertThat(repository.getGraph(root.path, 2, emptySet())).isEqualTo(second)
+        assertThat(repository.getGraph(root.path, 10, emptySet()).map { it.commitHash }).isEqualTo(expected)
+        assertThat(repository.readWorkspace(root.path, 0).commits).isEmpty()
+        Git.open(root).use { git ->
+            File(root, "other.txt").writeText("updated")
+            fixture.commit(git, "updated")
+        }
+        assertThat(repository.getGraph(root.path, 2, emptySet()).first().commitMessage).isEqualTo("updated")
+    }
+
     @Test fun `cancelled clone callback removes its owned partial directory`() = runTest {
         val fixture = GitTestFixture(temporary.root)
         val (remote) = fixture.remoteWithSeed()

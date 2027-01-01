@@ -48,6 +48,7 @@ import org.eclipse.jgit.lib.ObjectId
 import org.eclipse.jgit.lib.ProgressMonitor
 import org.eclipse.jgit.lib.Repository
 import org.eclipse.jgit.lib.RepositoryState
+import org.eclipse.jgit.revwalk.DateRevQueue
 import org.eclipse.jgit.revwalk.RevCommit
 import org.eclipse.jgit.revwalk.RevWalk
 import org.eclipse.jgit.transport.RefSpec
@@ -606,13 +607,16 @@ class DefaultGitRepository(
         val localRefs: Map<String, ObjectId>,
         val remoteRefs: Map<String, ObjectId>,
         val shallowCommits: Set<ObjectId>,
-        val limit: Int,
         val hidden: Set<String>?,
         val locale: Locale,
         val timeZone: TimeZone
     )
 
-    private data class CachedHistory(val key: HistoryKey, val commits: List<CommitInfo>)
+    private data class CachedHistory(
+        val key: HistoryKey,
+        val commits: List<CommitInfo>,
+        val pending: List<ObjectId>
+    )
 
     // Keep only the last branch history and the last graph, to bound retention across repositories.
     private val cachedHistory = ConcurrentHashMap<Boolean, CachedHistory>()
@@ -650,10 +654,6 @@ class DefaultGitRepository(
             }
         }
 
-    /**
-     * Reads one page of the log, then finds which of its commits local and remote refs contain.
-     * Both walks stop early, so the cost follows the page size rather than the whole history.
-     */
     /** With [hidden] null, only [branch] is logged; otherwise every branch but the hidden ones. */
     private suspend fun historyOf(
         repo: Repository,
@@ -661,6 +661,7 @@ class DefaultGitRepository(
         limit: Int,
         hidden: Set<String>? = null
     ): List<CommitInfo> {
+        if (limit <= 0) return emptyList()
         val context = currentCoroutineContext()
         val locale = Locale.getDefault()
         val formatter = SimpleDateFormat("dd/MM/yyyy HH:mm", locale)
@@ -678,54 +679,75 @@ class DefaultGitRepository(
             localRefs = refs(Constants.R_HEADS),
             remoteRefs = refs(Constants.R_REMOTES),
             shallowCommits = repo.objectDatabase.shallowCommits.toSet(),
-            limit = limit,
             hidden = hidden,
             locale = locale,
             timeZone = formatter.timeZone
         )
-        cachedHistory[hidden != null]?.takeIf { it.key == key }?.let { return it.commits }
+        val cached = cachedHistory[hidden != null]?.takeIf { it.key == key }
+        val prefix = cached?.commits.orEmpty()
+        if (prefix.size > limit) return prefix.subList(0, limit)
+        if (prefix.size == limit || cached?.pending?.isEmpty() == true) return prefix
 
-        val page = RevWalk(repo).use { walk ->
-            fun shown(name: String) =
-                if (hidden == null) name == branch else name == branch || name !in hidden
-            val tips = buildList {
-                key.localRefs.filterKeys { shown(it.removePrefix(Constants.R_HEADS)) }.values.forEach { add(it) }
-                key.remoteRefs
-                    .filterKeys {
-                        !it.endsWith("/" + Constants.HEAD) &&
-                            shown(it.removePrefix(Constants.R_REMOTES).substringAfter('/'))
-                    }
-                    .values.forEach { add(it) }
-                if (isEmpty()) key.head?.let { add(it) }
-            }
-            tips.forEach { walk.markStart(walk.parseCommit(it)) }
-            buildList {
-                for (commit in walk) {
-                    context.ensureActive()
-                    add(commit)
-                    if (size >= limit) break
-                }
-            }
+        fun shown(name: String) =
+            if (hidden == null) name == branch else name == branch || name !in hidden
+        val tips = buildList {
+            key.localRefs.filterKeys { shown(it.removePrefix(Constants.R_HEADS)) }.values.forEach { add(it) }
+            key.remoteRefs.filterKeys {
+                !it.endsWith("/" + Constants.HEAD) &&
+                    shown(it.removePrefix(Constants.R_REMOTES).substringAfter('/'))
+            }.values.forEach { add(it) }
+            if (isEmpty()) key.head?.let { add(it) }
         }
-        if (page.isEmpty()) return emptyList()
+        // Save only the IDs at the page boundary. Never hold an open reader between scrolls.
+        val pending = mutableListOf<ObjectId>()
+        val page = RevWalk(repo).use { walk ->
+            val queue = DateRevQueue()
+            val seen = prefix.mapTo(HashSet()) { it.commitHash }
+            fun enqueue(id: ObjectId) {
+                if (seen.add(id.name)) queue.add(walk.parseCommit(id))
+            }
+            (cached?.pending ?: tips).forEach(::enqueue)
+            val result = mutableListOf<RevCommit>()
+            while (prefix.size + result.size < limit) {
+                context.ensureActive()
+                val commit = queue.next() ?: break
+                result.add(commit)
+                commit.parents.forEach(::enqueue)
+            }
+            while (true) pending.add(queue.next()?.copy() ?: break)
+            result
+        }
+        if (page.isEmpty()) return prefix
 
+        // If every starting point has the same known reachability, so do all its parents.
+        val locals = key.localRefs.values.toSet()
+        val remotes = key.remoteRefs.values.toSet()
+        val commonStatus = when {
+            tips.all { it in locals && it in remotes } -> CommitStatus.SYNCED
+            remotes.isEmpty() && tips.all { it in locals } -> CommitStatus.LOCAL_ONLY
+            locals.isEmpty() && tips.all { it in remotes } -> CommitStatus.REMOTE_ONLY
+            else -> null
+        }
         RevWalk(repo).use { walk ->
             val local = walk.newFlag("local")
             val remote = walk.newFlag("remote")
-            walk.carry(local)
-            walk.carry(remote)
-            for ((tips, flag) in listOf(key.localRefs.values to local, key.remoteRefs.values to remote)) {
-                tips.forEach { id ->
-                    val commit = walk.parseCommit(id)
-                    commit.add(flag)
-                    walk.markStart(commit)
+            if (commonStatus == null) {
+                walk.isRetainBody = false
+                walk.carry(local)
+                walk.carry(remote)
+                for ((ids, flag) in listOf(locals to local, remotes to remote)) {
+                    ids.forEach { id ->
+                        val commit = walk.parseCommit(id)
+                        commit.add(flag)
+                        walk.markStart(commit)
+                    }
                 }
-            }
-            // Commits much older than the page cannot lead to it, short of badly skewed clocks.
-            val oldest = page.minOf { it.commitTime } - CLOCK_SKEW_SECONDS
-            for (commit in walk) {
-                context.ensureActive()
-                if (commit.commitTime < oldest) break
+                // Allow for skewed clocks on other branches.
+                val oldest = page.minOf { it.commitTime } - CLOCK_SKEW_SECONDS
+                for (commit in walk) {
+                    context.ensureActive()
+                    if (commit.commitTime < oldest) break
+                }
             }
 
             val branchTips = (key.localRefs.map { it.key.removePrefix(Constants.R_HEADS) to it.value } +
@@ -733,7 +755,14 @@ class DefaultGitRepository(
                     .map { it.key.removePrefix(Constants.R_REMOTES) to it.value })
                 .groupBy({ it.second.name }, { it.first })
             val commits = page.map { rev ->
-                val flagged = walk.lookupCommit(rev)
+                val status = commonStatus ?: walk.lookupCommit(rev).let { flagged ->
+                    when {
+                        flagged.has(local) && flagged.has(remote) -> CommitStatus.SYNCED
+                        flagged.has(local) -> CommitStatus.LOCAL_ONLY
+                        flagged.has(remote) -> CommitStatus.REMOTE_ONLY
+                        else -> CommitStatus.UNKNOWN
+                    }
+                }
                 val author = rev.authorIdent
                 CommitInfo(
                     commitHash = rev.name,
@@ -741,20 +770,15 @@ class DefaultGitRepository(
                     authorEmail = author.emailAddress ?: "",
                     commitMessage = rev.shortMessage,
                     commitDate = formatter.format(Date(rev.commitTime.toLong() * 1000)),
-                    status = when {
-                        flagged.has(local) && flagged.has(remote) -> CommitStatus.SYNCED
-                        flagged.has(local) -> CommitStatus.LOCAL_ONLY
-                        flagged.has(remote) -> CommitStatus.REMOTE_ONLY
-                        else -> CommitStatus.UNKNOWN
-                    },
+                    status = status,
                     commitTime = rev.commitTime.toLong(),
                     parents = rev.parents.map { it.name },
                     branches = branchTips[rev.name].orEmpty()
                 )
             }
             context.ensureActive()
-            return Collections.unmodifiableList(commits)
-                .also { cachedHistory[hidden != null] = CachedHistory(key, it) }
+            return Collections.unmodifiableList(prefix + commits)
+                .also { cachedHistory[hidden != null] = CachedHistory(key, it, pending) }
         }
     }
     //endregion
@@ -790,10 +814,14 @@ class DefaultGitRepository(
         )
     }
 
-    /** Equivalent of merge/rebase --abort: unrelated local changes are kept. */
-    override suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails =
+    override suspend fun getCommitDetails(
+        repoPath: String,
+        hash: String,
+        includeStats: Boolean,
+        onFilesReady: (suspend (CommitDetails) -> Unit)?
+    ): CommitDetails =
         withContext(Dispatchers.IO) {
-            Git.open(File(repoPath)).use { git -> git.readCommitDetails(hash) }
+            Git.open(File(repoPath)).use { git -> git.readCommitDetails(hash, includeStats, onFilesReady) }
         }
 
     override suspend fun getResetPreview(repoPath: String, hash: String): ResetPreview =

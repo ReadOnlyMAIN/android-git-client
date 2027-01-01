@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,7 +59,7 @@ fun CommitDetailsDialog(
     onReset: () -> Unit
 ) {
     FullScreenDialog(title = stringResource(R.string.commit_details), onDismiss = onDismiss) { modifier ->
-        Details(view.details, onShowDiff, onReset, modifier, onClose = null)
+        Details(view, onShowDiff, onReset, modifier, onClose = null)
     }
 }
 
@@ -72,7 +73,7 @@ fun CommitDetailsPane(
     modifier: Modifier = Modifier
 ) {
     Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Details(view.details, onShowDiff, onReset, Modifier, onClose)
+        Details(view, onShowDiff, onReset, Modifier, onClose)
     }
 }
 
@@ -80,7 +81,7 @@ fun CommitDetailsPane(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Details(
-    details: CommitDetails?,
+    view: CommitViewState,
     onShowDiff: (String) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier,
@@ -93,15 +94,23 @@ private fun Details(
             }
         }
     }
+    val details = view.details
     if (details == null) {
         Box(modifier.fillMaxSize()) {
+            view.summary?.let { summary ->
+                Column(Modifier.padding(start = 20.dp, top = 12.dp, end = 68.dp), verticalArrangement = spacedBy(8.dp)) {
+                    Text(summary.commitMessage, style = MaterialTheme.typography.titleMedium)
+                    Text(summary.authorName, style = MaterialTheme.typography.titleSmall)
+                    Text(summary.commitHash.take(7), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             CircularProgressIndicator(Modifier.align(Alignment.Center))
             close?.let { Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) { it() } }
         }
         return
     }
 
-    val files = details.files.keys.sorted()
+    val files = remember(details.files) { details.files.keys.sorted() }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             Column(Modifier.padding(bottom = 12.dp), verticalArrangement = spacedBy(12.dp)) {

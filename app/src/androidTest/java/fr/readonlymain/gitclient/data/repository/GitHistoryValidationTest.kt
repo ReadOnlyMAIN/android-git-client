@@ -24,12 +24,25 @@ class GitHistoryValidationTest {
             }
             val repository = DefaultGitRepository()
             val start = SystemClock.elapsedRealtime()
+            val page = repository.getCommits(root.path, "main", 25)
+            val pageMs = SystemClock.elapsedRealtime() - start
+            assertThat(page).hasSize(25)
+            val detailsStart = SystemClock.elapsedRealtime()
+            var filesMs = -1L
+            val details = repository.getCommitDetails(root.path, page.first().commitHash) { preview ->
+                filesMs = SystemClock.elapsedRealtime() - detailsStart
+                assertThat(preview.files).containsKey("file.txt")
+            }
+            val detailsMs = SystemClock.elapsedRealtime() - detailsStart
+            assertThat(details.lineStats).containsKey("file.txt")
+            Log.i("AGitValidation", "First 25: ${pageMs}ms files=${filesMs}ms details=${detailsMs}ms")
+            val fullStart = SystemClock.elapsedRealtime()
             val first = repository.getCommits(root.path, "main")
-            val coldMs = SystemClock.elapsedRealtime() - start
+            val remainingMs = SystemClock.elapsedRealtime() - fullStart
             val warmStart = SystemClock.elapsedRealtime()
             val second = repository.getCommits(root.path, "main")
             val warmMs = SystemClock.elapsedRealtime() - warmStart
-            Log.i("AGitValidation", "200-commit history: first=${coldMs}ms repeat=${warmMs}ms")
+            Log.i("AGitValidation", "200-commit history: remaining=${remainingMs}ms repeat=${warmMs}ms")
             assertThat(first).hasSize(200)
             assertThat(first.first().commitMessage).isEqualTo("revision 199")
             assertThat(second).isSameInstanceAs(first)

@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
-import fr.readonlymain.gitclient.data.model.DiffLineKind
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileChange
 import fr.readonlymain.gitclient.data.model.FileDiff
@@ -158,8 +157,8 @@ private fun Header(view: DiffViewState, change: FileChange?, diff: FileDiff?, on
     val path = view.filePath
     val folder = path.substringBeforeLast('/', "")
     val commit = view.source as? DiffSource.Commit
-    val added = diff?.lines?.count { it.kind == DiffLineKind.ADDED } ?: 0
-    val removed = diff?.lines?.count { it.kind == DiffLineKind.REMOVED } ?: 0
+    val added = diff?.lineStats?.added ?: 0
+    val removed = diff?.lineStats?.removed ?: 0
     val details = listOfNotNull(
         commit?.hash?.take(7),
         folder.ifEmpty { null }.takeIf { commit == null },

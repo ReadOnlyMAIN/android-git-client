@@ -4,7 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import fr.readonlymain.gitclient.data.model.FileChange
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.ui.components.workspace.ChangeRow
-import fr.readonlymain.gitclient.ui.components.workspace.changeRows
+import fr.readonlymain.gitclient.ui.components.workspace.ChangesTree
 import fr.readonlymain.gitclient.ui.components.workspace.filterChanges
 import org.junit.Test
 
@@ -12,7 +12,7 @@ class ChangesTreeTest {
     private val files = listOf("project.godot", "scenes/player/body.tscn", "characters/player.gd")
 
     @Test fun `folders come first and hide their files once collapsed`() {
-        assertThat(changeRows(files, collapsed = setOf("scenes/player"))).containsExactly(
+        assertThat(ChangesTree(files).rows(collapsed = setOf("scenes/player"))).containsExactly(
             ChangeRow.Folder("characters", listOf("characters/player.gd"), expanded = true),
             ChangeRow.File("characters/player.gd", nested = true),
             ChangeRow.Folder("scenes/player", listOf("scenes/player/body.tscn"), expanded = false),

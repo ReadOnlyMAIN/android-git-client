@@ -32,7 +32,12 @@ class FakeGitRepository : GitRepository {
     var lastActionCalled: String? = null
 
     var detailsToReturn: CommitDetails? = null
-    override suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails {
+    override suspend fun getCommitDetails(
+        repoPath: String,
+        hash: String,
+        includeStats: Boolean,
+        onFilesReady: (suspend (CommitDetails) -> Unit)?
+    ): CommitDetails {
         lastActionCalled = "getCommitDetails"
         check(!shouldFail) { lastError }
         return requireNotNull(detailsToReturn)

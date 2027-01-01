@@ -6,6 +6,8 @@ import fr.readonlymain.gitclient.data.model.DiffLineKind
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileDiff
 import fr.readonlymain.gitclient.data.model.FileVersion
+import fr.readonlymain.gitclient.data.model.IndexedRows
+import fr.readonlymain.gitclient.data.model.LineStats
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.diff.DiffAlgorithm
 import org.eclipse.jgit.diff.Edit
@@ -47,11 +49,17 @@ internal fun Git.readDiff(path: String, source: DiffSource): FileDiff {
 
     val before = RawText(oldBytes ?: ByteArray(0))
     val after = RawText(newBytes ?: ByteArray(0))
-    val blocks = hunks(edits(before, after))
+    val edits = edits(before, after)
+    val blocks = hunks(edits)
     val version = if (source == DiffSource.Changes && blocks.isNotEmpty() && canSplit(path, old, new)) {
         versionOf(oldBytes!!, newBytes!!)
     } else null
-    return FileDiff(diffLines(before, after, blocks), blockVersion = version)
+    return FileDiff(
+        lines = diffLines(before, after, blocks),
+        blockVersion = version,
+        blockCount = blocks.size,
+        lineStats = LineStats(edits.sumOf { it.lengthB }, edits.sumOf { it.lengthA })
+    )
 }
 
 private fun preview(old: Content?, new: Content?): FileDiff {
@@ -75,43 +83,55 @@ private fun hunks(edits: List<Edit>): List<List<Edit>> {
     return result
 }
 
-private fun diffLines(before: RawText, after: RawText, blocks: List<List<Edit>>): List<DiffLine> = buildList {
+private fun diffLines(before: RawText, after: RawText, blocks: List<List<Edit>>): List<DiffLine> {
+    val rows = IndexedRows<DiffLine>()
+    var section: String? = null
+    var searchedUntil = 0
+    fun range(start: Int, end: Int) = "${if (end > start) start + 1 else start},${end - start}"
+
     blocks.forEachIndexed { hunk, edits ->
         var a = maxOf(0, edits.first().beginA - CONTEXT_LINES)
         var b = maxOf(0, edits.first().beginB - CONTEXT_LINES)
         val endA = minOf(before.size(), edits.last().endA + CONTEXT_LINES)
         val endB = minOf(after.size(), edits.last().endB + CONTEXT_LINES)
-        fun range(start: Int, end: Int) = "${if (end > start) start + 1 else start},${end - start}"
-        // The last line before the block that starts in the first column names where it is.
-        val section = (a - 1 downTo 0).asSequence().map { before.getString(it) }
-            .firstOrNull { it.firstOrNull()?.let { c -> c.isLetter() || c == '_' } == true }
-        add(
-            DiffLine(
-                DiffLineKind.HUNK,
-                "@@ -${range(a, endA)} +${range(b, endB)} @@" + section?.let { " ${it.trim().take(60)}" }.orEmpty(),
-                hunk = hunk
-            )
-        )
-        fun context(untilA: Int) {
-            while (a < untilA) {
-                add(DiffLine(DiffLineKind.CONTEXT, " " + before.getString(a), a + 1, b + 1, hunk))
-                a++
-                b++
+        // Find the nearest section without rescanning lines already covered by earlier hunks.
+        for (index in a - 1 downTo searchedUntil) {
+            val text = before.getString(index)
+            if (text.firstOrNull()?.let { it.isLetter() || it == '_' } == true) {
+                section = text.trim().take(60)
+                break
             }
+        }
+        searchedUntil = a
+        val header = "@@ -${range(a, endA)} +${range(b, endB)} @@" + section?.let { " $it" }.orEmpty()
+        rows.append(1) { DiffLine(DiffLineKind.HUNK, header, hunk = hunk) }
+
+        fun context(untilA: Int) {
+            val old = a
+            val new = b
+            rows.append(untilA - old) { offset ->
+                DiffLine(DiffLineKind.CONTEXT, " " + before.getString(old + offset),
+                    old + offset + 1, new + offset + 1, hunk)
+            }
+            b += untilA - a
+            a = untilA
         }
         for (edit in edits) {
             context(edit.beginA)
-            while (a < edit.endA) {
-                add(DiffLine(DiffLineKind.REMOVED, "-" + before.getString(a), oldNumber = a + 1, hunk = hunk))
-                a++
+            rows.append(edit.lengthA) { offset ->
+                val index = edit.beginA + offset
+                DiffLine(DiffLineKind.REMOVED, "-" + before.getString(index), oldNumber = index + 1, hunk = hunk)
             }
-            while (b < edit.endB) {
-                add(DiffLine(DiffLineKind.ADDED, "+" + after.getString(b), newNumber = b + 1, hunk = hunk))
-                b++
+            rows.append(edit.lengthB) { offset ->
+                val index = edit.beginB + offset
+                DiffLine(DiffLineKind.ADDED, "+" + after.getString(index), newNumber = index + 1, hunk = hunk)
             }
+            a = edit.endA
+            b = edit.endB
         }
         context(endA)
     }
+    return rows
 }
 
 /** Only a file that exists on both sides, outside a merge, can be committed block by block. */

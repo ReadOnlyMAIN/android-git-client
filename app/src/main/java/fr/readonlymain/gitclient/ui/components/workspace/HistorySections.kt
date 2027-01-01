@@ -28,25 +28,21 @@ fun historyDays(commits: List<CommitInfo>, zone: ZoneId): List<HistoryDay> {
         }
     }
 
-    val folded = HashSet<String>()
-    val merged = HashMap<String, Set<String>>()
+    val foldedInto = HashMap<String, String>()
     commits.filter { it.commitHash in line && it.parents.size > 1 }.forEach { merge ->
-        val side = HashSet<String>()
         val pending = ArrayDeque(merge.parents.drop(1))
         while (pending.isNotEmpty()) {
             val commit = byHash[pending.removeFirst()] ?: continue
-            if (commit.commitHash in line || !folded.add(commit.commitHash)) continue
-            side.add(commit.commitHash)
+            if (commit.commitHash in line || commit.commitHash in foldedInto) continue
+            foldedInto[commit.commitHash] = merge.commitHash
             pending.addAll(commit.parents)
         }
-        merged[merge.commitHash] = side
     }
 
-    return commits.filter { it.commitHash !in folded }
-        .map { commit ->
-            val side = merged[commit.commitHash].orEmpty()
-            HistoryEntry(commit, if (side.isEmpty()) emptyList() else commits.filter { it.commitHash in side })
-        }
+    // Preserve log order without scanning the entire page once per merge.
+    val merged = commits.filter { it.commitHash in foldedInto }.groupBy { foldedInto.getValue(it.commitHash) }
+    return commits.filter { it.commitHash !in foldedInto }
+        .map { commit -> HistoryEntry(commit, merged[commit.commitHash].orEmpty()) }
         .groupBy { Instant.ofEpochSecond(it.commit.commitTime).atZone(zone).toLocalDate() }
         .map { (date, entries) -> HistoryDay(date, entries) }
 }

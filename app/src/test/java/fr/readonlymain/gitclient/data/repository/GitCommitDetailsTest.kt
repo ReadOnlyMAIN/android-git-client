@@ -26,7 +26,15 @@ class GitCommitDetailsTest {
             git.repository.resolve("HEAD").name
         }
 
-        val details = repository.getCommitDetails(directory.path, head)
+        var previewReceived = false
+        val details = repository.getCommitDetails(directory.path, head) { preview ->
+            assertThat(preview.lineStats).isEmpty()
+            assertThat(preview.files).hasSize(2)
+            previewReceived = true
+        }
+        assertThat(previewReceived).isTrue()
+        assertThat(details.lineStats.getValue("new.txt").added).isEqualTo(1)
+        assertThat(repository.getCommitDetails(directory.path, head, includeStats = false).lineStats).isEmpty()
 
         assertThat(details.message).isEqualTo("summary\n\nWhy it changed.")
         assertThat(details.parents).hasSize(1)
