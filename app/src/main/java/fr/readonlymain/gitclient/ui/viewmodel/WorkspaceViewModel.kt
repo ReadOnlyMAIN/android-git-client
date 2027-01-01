@@ -476,7 +476,10 @@ class WorkspaceViewModel @Inject constructor(
         state.value = state.value.copy(
             isSynchronizing = busy(TransferKind.FETCH),
             isPulling = busy(TransferKind.PULL),
-            isPushing = busy(TransferKind.PUSH)
+            isPushing = busy(TransferKind.PUSH),
+            transfer = transfers.transfers.value.find {
+                it.key.repositoryPath == path && it.key.kind != TransferKind.CLONE
+            }
         )
     }
 

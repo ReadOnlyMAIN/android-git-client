@@ -3,6 +3,7 @@ package fr.readonlymain.gitclient.ui.viewmodel
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.Branch
+import fr.readonlymain.gitclient.transfer.Transfer
 import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.DiffSource
@@ -24,6 +25,8 @@ data class WorkspaceUiState(
     val status: RepositoryStatus = RepositoryStatus(),
     /** The files that go into the next commit. */
     val selected: Set<String> = emptySet(),
+    /** The fetch, pull or push running on this repository. */
+    val transfer: Transfer? = null,
     /** The files of [selected] of which only some blocks go into the commit. */
     val blocks: Map<String, BlockSelection> = emptyMap(),
     /** The files picked to be discarded; null outside the discard mode. */

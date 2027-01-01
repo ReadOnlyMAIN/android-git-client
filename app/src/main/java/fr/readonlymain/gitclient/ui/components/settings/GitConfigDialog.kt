@@ -9,8 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +42,7 @@ fun GitConfigDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Text(stringResource(R.string.config_explanation))
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -58,13 +58,13 @@ fun GitConfigDialog(
             }
         },
         confirmButton = {
-            Button(
+            TextButton(
                 onClick = { onConfirm(name, email) },
                 enabled = name.isNotBlank() && email.isNotBlank()
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         }
     )
 }

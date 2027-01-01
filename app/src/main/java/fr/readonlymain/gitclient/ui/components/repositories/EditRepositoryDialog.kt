@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement.spacedBy
 import fr.readonlymain.gitclient.data.model.Repository
 
 /**
@@ -42,7 +44,7 @@ fun EditRepositoryDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_repository)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = repoName,
                     onValueChange = { repoName = it },
@@ -52,10 +54,10 @@ fun EditRepositoryDialog(
                 )
                 OutlinedTextField(
                     value = repoUrl,
-                    onValueChange = { repoUrl = it },
+                    onValueChange = { repoUrl = it.replace("\n", "") },
                     label = { Text(stringResource(R.string.remote_url)) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    maxLines = 3
                 )
             }
         },

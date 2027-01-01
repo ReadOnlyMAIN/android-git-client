@@ -11,15 +11,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.MergeMethod
 
+/** The method chosen in the settings. */
+val LocalDefaultMergeMethod = staticCompositionLocalOf { MergeMethod.FAST_FORWARD }
+
 /** How to merge [source] into [target], the checked-out branch. */
 @Composable
 fun MergeDialog(source: String, target: String, onDismiss: () -> Unit, onConfirm: (MergeMethod) -> Unit) {
-    var method by rememberSaveable { mutableStateOf(MergeMethod.FAST_FORWARD) }
+    val default = LocalDefaultMergeMethod.current
+    var method by rememberSaveable { mutableStateOf(default) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

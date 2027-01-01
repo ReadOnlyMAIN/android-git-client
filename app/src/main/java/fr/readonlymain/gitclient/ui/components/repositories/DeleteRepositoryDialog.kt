@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.data.model.Repository
+import fr.readonlymain.gitclient.ui.components.WarningBox
 
 /** Removing from the list is the default; deleting the files must be asked for explicitly. */
 @Composable
@@ -56,11 +57,7 @@ fun DeleteRepositoryDialog(
                     Text(stringResource(R.string.delete_repository_files))
                 }
                 if (deleteFiles) {
-                    Text(
-                        stringResource(R.string.delete_repository_files_warning, repository.localPath),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    WarningBox(stringResource(R.string.delete_repository_files_warning, repository.localPath))
                 }
             }
         },
