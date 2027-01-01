@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Repositories live on shared storage; nothing private to the app is ever exposed. -->
+<paths>
+    <external-path name="storage" path="." />
+</paths>

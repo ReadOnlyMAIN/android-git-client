@@ -11,4 +11,4 @@ enum class MergeMethod {
     SQUASH
 }
 
-enum class MergeOutcome { UP_TO_DATE, FAST_FORWARDED, MERGED, SQUASHED }
+enum class MergeOutcome { UP_TO_DATE, FAST_FORWARDED, MERGED, SQUASHED, CONFLICTS }

@@ -50,7 +50,9 @@ data class TransferActions(
     val isPushing: Boolean,
     val onSynchronize: () -> Unit,
     val onPull: () -> Unit,
-    val onPush: () -> Unit
+    val onPush: () -> Unit,
+    /** False during a merge, which nothing can be pulled into or pushed from. */
+    val canExchange: Boolean = true
 )
 
 data class BranchActions(
@@ -223,13 +225,13 @@ fun PhoneToolbar(actions: TransferActions, canOpenCommit: Boolean, onCommit: () 
                     R.drawable.ic_outlined_sync, actions.isSynchronizing, stringResource(R.string.synchronize)
                 )
             }
-            IconButton(onClick = actions.onPull) {
+            IconButton(onClick = actions.onPull, enabled = actions.canExchange) {
                 TransferIcon(
                     R.drawable.ic_outlined_download, actions.isPulling,
                     stringResource(R.string.pull), actions.behind
                 )
             }
-            IconButton(onClick = actions.onPush) {
+            IconButton(onClick = actions.onPush, enabled = actions.canExchange) {
                 TransferIcon(
                     R.drawable.ic_outlined_upload, actions.isPushing, stringResource(R.string.push), actions.ahead
                 )
@@ -255,8 +257,8 @@ fun PhoneToolbar(actions: TransferActions, canOpenCommit: Boolean, onCommit: () 
 fun TransferButtons(actions: TransferActions, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = spacedBy(8.dp)) {
         @Composable
-        fun action(icon: Int, running: Boolean, text: String, onClick: () -> Unit) {
-            FilledTonalButton(onClick = onClick, shapes = ButtonDefaults.shapes()) {
+        fun action(icon: Int, running: Boolean, text: String, onClick: () -> Unit, enabled: Boolean = true) {
+            FilledTonalButton(onClick = onClick, enabled = enabled, shapes = ButtonDefaults.shapes()) {
                 TransferIcon(icon, running, text)
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(text)
@@ -273,11 +275,11 @@ fun TransferButtons(actions: TransferActions, modifier: Modifier = Modifier) {
         )
         action(
             R.drawable.ic_outlined_download, actions.isPulling,
-            counted(stringResource(R.string.pull), actions.behind), actions.onPull
+            counted(stringResource(R.string.pull), actions.behind), actions.onPull, actions.canExchange
         )
         action(
             R.drawable.ic_outlined_upload, actions.isPushing,
-            counted(stringResource(R.string.push), actions.ahead), actions.onPush
+            counted(stringResource(R.string.push), actions.ahead), actions.onPush, actions.canExchange
         )
     }
 }

@@ -1,5 +1,10 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.ConflictBlock
+import fr.readonlymain.gitclient.data.model.ConflictFile
+import fr.readonlymain.gitclient.data.model.FileConflict
+import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.GitConfig
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -300,6 +305,32 @@ class WorkspaceViewModelTest {
         assertThat(state.lockedFiles).containsExactly("merged.kt")
         assertThat(state.discardableFiles).isEmpty()
         assertThat(state.canCommit).isTrue()
+    }
+    @Test
+    fun `a conflict is settled once every block is picked, then reviewed`() = runTest {
+        fakeRepository.mergeState = MergeState(unresolved = listOf(ConflictFile("conflict.kt", 2, false)))
+        val block = ConflictBlock(null, listOf("a"), listOf("b"))
+        fakeRepository.conflictToReturn =
+            FileConflict("conflict.kt", null, null, listOf(block, block), wholeVersion = false, version = "1")
+        openWith("conflicts" to setOf("conflict.kt"))
+        assertThat(viewModel.uiState.value.showConflicts).isTrue()
+
+        viewModel.onOpenConflict("conflict.kt")
+        runCurrent()
+        viewModel.onChooseBlock(0, BlockChoice.OURS)
+        viewModel.onResolveConflict()
+        runCurrent()
+        assertThat(fakeRepository.lastBlockChoices).isNull()
+
+        viewModel.onChooseBlock(1, BlockChoice.BOTH)
+        viewModel.onResolveConflict()
+        runCurrent()
+        assertThat(fakeRepository.lastBlockChoices).containsExactly(BlockChoice.OURS, BlockChoice.BOTH).inOrder()
+        assertThat(viewModel.uiState.value.conflict).isNull()
+        assertThat(viewModel.uiState.value.showConflicts).isTrue()
+
+        viewModel.onConflictsReviewed()
+        assertThat(viewModel.uiState.value.showConflicts).isFalse()
     }
     //endregion
 

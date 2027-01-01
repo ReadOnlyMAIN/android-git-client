@@ -7,7 +7,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import fr.readonlymain.gitclient.ui.components.workspace.ConflictList
+import fr.readonlymain.gitclient.ui.components.workspace.ConflictPane
+import fr.readonlymain.gitclient.ui.components.workspace.ConflictSheet
+import fr.readonlymain.gitclient.ui.components.workspace.ResolverActions
+import fr.readonlymain.gitclient.ui.components.workspace.editInAnotherApp
+import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
+import java.io.File
+import kotlinx.coroutines.launch
 import fr.readonlymain.gitclient.ui.components.workspace.ResetDialog
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -126,8 +138,25 @@ fun WorkspaceScreen(
         isPushing = state.isPushing,
         onSynchronize = viewModel::onSynchronize,
         onPull = viewModel::onPull,
-        onPush = viewModel::onPush
+        onPush = viewModel::onPush,
+        canExchange = state.merge == null
     )
+    // Git proposes a message for the merge commit; what was already typed is kept. The proposal
+    // goes away with the merge, so that it does not name another commit.
+    val mergeMessage = state.merge?.message?.substringBefore('\n')
+    var proposed by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(state.repositoryPath, mergeMessage) {
+        if (proposed != null && proposed != mergeMessage && commitMessageState.text.toString() == proposed) {
+            commitMessageState.edit { delete(0, length) }
+        }
+        proposed = null
+        if (!mergeMessage.isNullOrBlank() && commitMessageState.text.isEmpty()) {
+            commitMessageState.edit { append(mergeMessage) }
+            proposed = mergeMessage
+        } else if (commitMessageState.text.toString() == mergeMessage) {
+            proposed = mergeMessage
+        }
+    }
     val history = @Composable { modifier: Modifier ->
         WorkspaceHistory(
             state = state,
@@ -146,6 +175,10 @@ fun WorkspaceScreen(
 
     if (!hasRepository) {
         NoRepositoryOpen(onOpenRepositories)
+    } else if (state.showConflicts) {
+        // Back leaves for the repositories; the merge stays in progress.
+        BackHandler(onBack = onOpenRepositories)
+        Conflicts(state, viewModel, isCompact)
     } else if (isCompact) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -194,7 +227,8 @@ fun WorkspaceScreen(
                     if (transfer != null) TransferBar(transfer, transferActions)
                     else TransferButtons(transferActions)
                     CommitField(
-                        commitMessageState, commitDescriptionState, state.canCommit, viewModel::onCommit
+                        commitMessageState, commitDescriptionState, state.canCommit, viewModel::onCommit,
+                        onAbortMerge = viewModel::onAbortOperation.takeIf { state.merge != null }
                     )
                     history(Modifier.fillMaxSize())
                 }
@@ -240,7 +274,7 @@ fun WorkspaceScreen(
         }
     }
 
-    if (isCompact && showCommitScreen && hasRepository) {
+    if (isCompact && showCommitScreen && hasRepository && !state.showConflicts) {
         CommitScreen(
             state = state,
             subject = commitMessageState,
@@ -259,7 +293,11 @@ fun WorkspaceScreen(
             onShowDiff = viewModel::onShowDiff,
             onStartDiscard = viewModel::onStartDiscard,
             onCancelDiscard = viewModel::onCancelDiscard,
-            onRequestDiscard = viewModel::onRequestDiscard
+            onRequestDiscard = viewModel::onRequestDiscard,
+            onAbortMerge = {
+                showCommitScreen = false
+                viewModel.onAbortOperation()
+            }
         )
     }
 
@@ -285,6 +323,68 @@ fun WorkspaceScreen(
             onDismiss = viewModel::dismissDiscard,
             onConfirm = viewModel::confirmDiscard
         )
+    }
+}
+
+/** The conflicted files and the one being settled: over each other on phones, side by side else. */
+@Composable
+private fun Conflicts(state: WorkspaceUiState, viewModel: WorkspaceViewModel, isCompact: Boolean) {
+    val merge = state.merge ?: return
+    val open = state.conflict
+    val context = LocalContext.current
+    val repository = state.repositoryPath.orEmpty()
+    val unavailable = stringResource(R.string.cannot_open_file)
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val actions = ResolverActions(
+        onChooseBlock = viewModel::onChooseBlock,
+        onChooseAll = viewModel::onChooseAllBlocks,
+        onChooseSide = viewModel::onChooseSide,
+        onResolve = viewModel::onResolveConflict,
+        onEdit = { path ->
+            if (!editInAnotherApp(context, File(repository, path))) scope.launch { snackbar.showSnackbar(unavailable) }
+        }
+    )
+    val list = @Composable { modifier: Modifier ->
+        ConflictList(
+            merge = merge,
+            selected = open?.path.takeIf { !isCompact },
+            onOpen = viewModel::onOpenConflict,
+            onUndo = viewModel::onUndoResolution,
+            onAbort = viewModel::onAbortOperation,
+            onContinue = viewModel::onConflictsReviewed,
+            modifier = modifier
+        )
+    }
+    // Where there is room, a conflict is always open.
+    val first = merge.unresolved.firstOrNull()?.path
+    LaunchedEffect(isCompact, open == null, first) {
+        if (!isCompact && open == null && first != null) viewModel.onOpenConflict(first)
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (isCompact) {
+            list(Modifier.fillMaxSize().padding(16.dp))
+            if (open != null) ConflictSheet(open, merge, actions, viewModel::onCloseConflict)
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+                val resolver = @Composable { modifier: Modifier ->
+                    ConflictPane(open, merge, actions, modifier)
+                }
+                if (maxWidth > maxHeight) {
+                    Row(horizontalArrangement = spacedBy(12.dp)) {
+                        list(Modifier.weight(1f).fillMaxHeight())
+                        resolver(Modifier.weight(2f).fillMaxHeight())
+                    }
+                } else {
+                    Column(Modifier.padding(start = 12.dp), verticalArrangement = spacedBy(12.dp)) {
+                        resolver(Modifier.weight(1.3f).fillMaxWidth())
+                        list(Modifier.weight(1f).fillMaxWidth())
+                    }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 

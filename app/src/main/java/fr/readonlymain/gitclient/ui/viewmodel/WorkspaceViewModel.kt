@@ -10,6 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.readonlymain.gitclient.data.model.BlockSelection
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.ConflictSide
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.MergeMethod
@@ -133,6 +135,8 @@ class WorkspaceViewModel @Inject constructor(
         resumeJob = action { path, generation ->
             refresh(path, generation)
             state.value.diff?.takeIf { it.source == DiffSource.Changes }?.let { onShowDiff(it.filePath, it.source) }
+            // Another application may have edited the conflicted file.
+            state.value.conflict?.let { onOpenConflict(it.path) }
         }
     }
 
@@ -159,6 +163,83 @@ class WorkspaceViewModel @Inject constructor(
             repositoriesPreferences.saveHiddenBranches(path, branches)
             refresh(path, generation)
         }
+    }
+
+    fun onOpenConflict(file: String) {
+        val path = state.value.repositoryPath ?: return
+        val generation = version
+        val kept = state.value.conflict?.takeIf { it.path == file }
+        state.value = state.value.copy(conflict = kept ?: ConflictViewState(file))
+        viewModelScope.launch {
+            try {
+                val content = gitRepository.getConflict(path, file)
+                val open = state.value.conflict?.takeIf { it.path == file }
+                if (current(path, generation) && open != null) {
+                    // What was picked means nothing once the file has changed.
+                    val unchanged = open.content?.version == content.version
+                    state.value = state.value.copy(
+                        conflict = if (unchanged) open.copy(content = content)
+                        else ConflictViewState(file, content)
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (current(path, generation)) {
+                    onCloseConflict()
+                    events.send(UiEvent.Error(UiText.Res(R.string.error_generic, userMessage(e)), errorDetail(e)))
+                }
+            }
+        }
+    }
+
+    fun onCloseConflict() {
+        state.value = state.value.copy(conflict = null)
+    }
+
+    fun onChooseBlock(block: Int, choice: BlockChoice) = updateConflict {
+        it.copy(choices = it.choices + (block to choice))
+    }
+
+    fun onChooseAllBlocks(choice: BlockChoice) = updateConflict { view ->
+        view.copy(choices = view.content?.blocks?.indices?.associateWith { choice }.orEmpty())
+    }
+
+    fun onChooseSide(side: ConflictSide) = updateConflict { it.copy(side = side) }
+
+    private fun updateConflict(update: (ConflictViewState) -> ConflictViewState) {
+        state.value.conflict?.let { state.value = state.value.copy(conflict = update(it)) }
+    }
+
+    /** Settles the open conflict with what was picked, or as another application left the file. */
+    fun onResolveConflict() {
+        val view = state.value.conflict ?: return
+        val content = view.content ?: return
+        val choices = content.blocks.indices.mapNotNull { view.choices[it] }
+        if (choices.size != content.blocks.size || content.wholeVersion && view.side == null) return
+        settle {
+            when {
+                content.wholeVersion -> gitRepository.resolveWithSide(it, view.path, view.side!!)
+                content.blocks.isEmpty() -> gitRepository.markResolved(it, view.path)
+                else -> gitRepository.resolveBlocks(it, view.path, content.version, choices)
+            }
+        }
+    }
+
+    fun onUndoResolution(file: String) = settle { gitRepository.undoResolution(it, file) }
+
+    private fun settle(change: suspend (String) -> Result<Unit>) {
+        action { path, generation ->
+            val result = change(path)
+            refreshAfterOperation(result) { refresh(path, generation) }
+            if (current(path, generation)) {
+                state.value = state.value.copy(conflict = null, conflictsReviewed = false)
+            }
+        }
+    }
+
+    fun onConflictsReviewed() {
+        state.value = state.value.copy(conflictsReviewed = true, conflict = null)
     }
 
     fun onAbortOperation() {
@@ -337,6 +418,9 @@ class WorkspaceViewModel @Inject constructor(
                 branchName = actualBranch,
                 selected = emptySet(),
                 blocks = emptyMap(),
+                merge = null,
+                conflictsReviewed = false,
+                conflict = null,
                 discardSelection = null,
                 discardRequest = null
             )
@@ -380,6 +464,7 @@ class WorkspaceViewModel @Inject constructor(
             events.send(
                 when (result.getOrThrow()) {
                     MergeOutcome.UP_TO_DATE -> UiEvent.Info(UiText.Res(R.string.merge_up_to_date, branch.name))
+                    MergeOutcome.CONFLICTS -> UiEvent.Info(UiText.Res(R.string.merge_has_conflicts))
                     MergeOutcome.SQUASHED -> UiEvent.Success(UiText.Res(R.string.merge_squashed, branch.name))
                     else -> UiEvent.Success(UiText.Res(R.string.merged, branch.name, current))
                 }
@@ -598,12 +683,18 @@ class WorkspaceViewModel @Inject constructor(
             val all = repositoriesPreferences.showAllBranchesFlow.first()
             val hidden = repositoriesPreferences.hiddenBranchesFlow(path).first()
             val graph = if (all) gitRepository.getGraph(path, limit, hidden) else emptyList()
+            val merge = gitRepository.getMergeState(path)
             if (current(path, generation)) {
                 state.value = state.value.copy(
                     branchName = snapshot.branch,
                     branches = snapshot.branches, commits = snapshot.commits,
                     ahead = snapshot.ahead, behind = snapshot.behind,
                     showAllBranches = all, graph = graph, hiddenBranches = hidden,
+                    merge = merge,
+                    conflictsReviewed = state.value.conflictsReviewed && merge != null,
+                    conflict = state.value.conflict?.takeIf { view ->
+                        merge?.unresolved.orEmpty().any { it.path == view.path }
+                    },
                     hasMoreHistory = (if (all) graph else snapshot.commits).size >= limit,
                     discardRequest = state.value.discardRequest.takeIf { state.value.branchName == snapshot.branch }
                 ).withStatus(status)
@@ -615,7 +706,8 @@ class WorkspaceViewModel @Inject constructor(
 
     private suspend fun refreshStatus(path: String, generation: Long) = refreshes.withLock {
         val status = gitRepository.getRepoStatus(path)
-        if (current(path, generation)) state.value = state.value.withStatus(status)
+        val merge = gitRepository.getMergeState(path)
+        if (current(path, generation)) state.value = state.value.copy(merge = merge).withStatus(status)
     }
 
     /**

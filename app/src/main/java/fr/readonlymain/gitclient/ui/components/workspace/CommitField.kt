@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,8 +70,11 @@ fun CommitField(
     description: TextFieldState,
     canCommit: Boolean,
     onCommit: (String, () -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Set during a merge, which the button then commits and another one abandons. */
+    onAbortMerge: (() -> Unit)? = null
 ) {
+    var aborting by remember { mutableStateOf(false) }
     val subjectInteraction = remember { MutableInteractionSource() }
     val descriptionInteraction = remember { MutableInteractionSource() }
     val subjectFocused by subjectInteraction.collectIsFocusedAsState()
@@ -87,6 +91,10 @@ fun CommitField(
             descriptionFocus.requestFocus()
             focusDescription = false
         }
+    }
+
+    if (aborting && onAbortMerge != null) {
+        AbortMergeDialog(onDismiss = { aborting = false }, onAbort = onAbortMerge)
     }
 
     Surface(
@@ -144,6 +152,13 @@ fun CommitField(
                     color = if (length > SUBJECT_LENGTH) LocalGitColors.current.modified.text
                     else colors.onSurfaceVariant
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onAbortMerge != null) {
+                    TextButton(onClick = { aborting = true }) {
+                        Text(stringResource(R.string.abort_merge), color = colors.error)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 Button(
                     onClick = {
                         onCommit(commitMessage(subject.text.toString(), description.text.toString())) {
@@ -161,7 +176,8 @@ fun CommitField(
                         modifier = Modifier.size(ButtonDefaults.IconSize)
                     )
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.commit))
+                    Text(stringResource(if (onAbortMerge == null) R.string.commit else R.string.commit_merge))
+                }
                 }
             }
         }

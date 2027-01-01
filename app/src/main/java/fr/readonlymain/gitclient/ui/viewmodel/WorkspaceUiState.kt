@@ -2,6 +2,10 @@ package fr.readonlymain.gitclient.ui.viewmodel
 
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.BlockSelection
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.ConflictSide
+import fr.readonlymain.gitclient.data.model.FileConflict
+import fr.readonlymain.gitclient.data.model.MergeState
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.transfer.Transfer
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -25,6 +29,12 @@ data class WorkspaceUiState(
     val status: RepositoryStatus = RepositoryStatus(),
     /** The files that go into the next commit. */
     val selected: Set<String> = emptySet(),
+    /** The merge in progress; null outside one. */
+    val merge: MergeState? = null,
+    /** The settled conflicts were reviewed: what is left is to commit the merge. */
+    val conflictsReviewed: Boolean = false,
+    /** The conflicted file being settled. */
+    val conflict: ConflictViewState? = null,
     /** The fetch, pull or push running on this repository. */
     val transfer: Transfer? = null,
     /** The files of [selected] of which only some blocks go into the commit. */
@@ -47,6 +57,11 @@ data class WorkspaceUiState(
     val needPush: Boolean get() = ahead > 0
 
     /** A merge commits what it has staged: those files cannot be left out. */
+    /** Conflicts take the place of the workspace until they are settled and reviewed. */
+    val showConflicts: Boolean
+        get() = merge != null &&
+            (merge.unresolved.isNotEmpty() || merge.resolved.isNotEmpty() && !conflictsReviewed)
+
     val lockedFiles: Set<String> get() = if (status.operationInProgress) status.staged else emptySet()
 
     /** A resolved merge can have nothing selected and still needs its commit. */
@@ -63,3 +78,13 @@ data class DiscardRequest(val files: List<String>)
 
 /** The commit whose details are displayed; [details] is null while they are being read. */
 data class CommitViewState(val hash: String, val details: CommitDetails? = null)
+
+/** [content] is null while it is being read. */
+data class ConflictViewState(
+    val path: String,
+    val content: FileConflict? = null,
+    /** What is picked for each block, by position. */
+    val choices: Map<Int, BlockChoice> = emptyMap(),
+    /** The picked version of a file that is taken whole. */
+    val side: ConflictSide? = null
+)

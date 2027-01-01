@@ -61,6 +61,7 @@ import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileChange
 import fr.readonlymain.gitclient.ui.theme.LocalGitColors
+import fr.readonlymain.gitclient.ui.components.SectionTitle
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
 
 /**
@@ -139,11 +140,23 @@ fun ChangesPanel(
                         )
 
                         else -> LazyColumn(Modifier.fillMaxSize()) {
+                            // During a merge, what it brings is listed apart from the other changes.
+                            val merged = if (state.merge == null) emptySet() else state.lockedFiles
+                            val groups = listOf(
+                                R.string.from_the_merge to visible.filter { it in merged },
+                                R.string.other_changes to visible.filterNot { it in merged }
+                            ).filter { it.second.isNotEmpty() }
+                            groups.forEach { (title, files) ->
+                            if (merged.isNotEmpty()) {
+                                item(key = "group:$title") {
+                                    SectionTitle(stringResource(title), Modifier.padding(8.dp))
+                                }
+                            }
                             items(
-                                changeRows(visible, collapsed),
+                                changeRows(files, collapsed),
                                 key = {
                                     when (it) {
-                                        is ChangeRow.Folder -> "folder:${it.path}"
+                                        is ChangeRow.Folder -> "folder:$title:${it.path}"
                                         is ChangeRow.File -> "file:${it.path}"
                                     }
                                 }
@@ -159,6 +172,7 @@ fun ChangesPanel(
                                         row, state, checked, onFilesChecked, onShowDiff, onStartDiscard
                                     )
                                 }
+                            }
                             }
                         }
                     }
@@ -291,7 +305,9 @@ private fun CommitHeader(
             Text(stringResource(R.string.changes), style = MaterialTheme.typography.titleMedium)
             Text(
                 if (total == 0) pluralStringResource(R.plurals.files_count, 0, 0)
-                else stringResource(R.string.files_selected_of, state.selected.size, total),
+                else if (state.merge != null) stringResource(
+                    R.string.files_selected_merge, state.selected.size, total, state.lockedFiles.size
+                ) else stringResource(R.string.files_selected_of, state.selected.size, total),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

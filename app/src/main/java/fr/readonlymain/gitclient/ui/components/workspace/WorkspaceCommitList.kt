@@ -60,7 +60,8 @@ fun WorkspaceHistory(
     selectedCommit: String? = null
 ) {
     Column(modifier, verticalArrangement = spacedBy(2.dp)) {
-        if (state.status.operationInProgress) {
+        // A merge has its own screens; this is for what the app cannot finish, such as a rebase.
+        if (state.status.operationInProgress && state.merge == null) {
             MergeInProgressBanner(state.status.conflicts.size, onAbortOperation)
         }
 
@@ -240,17 +241,6 @@ private fun MergeInProgressBanner(conflictCount: Int, onAbort: () -> Unit) {
     }
 
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.abort_merge_title)) },
-            text = { Text(stringResource(R.string.abort_merge_text)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirming = false
-                    onAbort()
-                }) { Text(stringResource(R.string.abort_merge)) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) } }
-        )
+        AbortMergeDialog(onDismiss = { confirming = false }, onAbort = onAbort)
     }
 }

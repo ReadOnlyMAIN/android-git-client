@@ -65,7 +65,7 @@ A Material 3 Expressive redesign of the whole app for phones and tablets, in por
 | 5. Actions | Branches, reset, commit details, discarding changes, merging a branch | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
 | 6. Files | Diffs without the 2,000-line limit, file previews, committing blocks of a file | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
 | 7. Other screens | Repositories, settings, progress and messages | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
-| 8. Conflicts | Conflict resolution per file and merge commit. May move to a later version to release v0.2 earlier | 🔴 Planned |
+| 8. Conflicts | Conflict resolution by block and by version, undo, merge commit | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
 
 Each lot gets its own branch and tests, is checked on a physical phone and on a tablet emulator, then merged with `--no-ff`.
 

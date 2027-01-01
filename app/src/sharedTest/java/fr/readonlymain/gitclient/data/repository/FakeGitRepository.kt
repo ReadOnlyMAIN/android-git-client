@@ -1,5 +1,10 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.BlockChoice
+import fr.readonlymain.gitclient.data.model.FileConflict
+import fr.readonlymain.gitclient.data.model.MergeState
+import fr.readonlymain.gitclient.data.model.Resolution
+import fr.readonlymain.gitclient.data.model.ResolvedFile
 import fr.readonlymain.gitclient.data.model.ResetMode
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.Branch
@@ -142,6 +147,24 @@ class FakeGitRepository : GitRepository {
     override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int): List<CommitInfo> {
         lastActionCalled = "getCommits"
         return commitsToReturn
+    }
+
+    var mergeState: MergeState? = null
+    var conflictToReturn: FileConflict? = null
+    var lastBlockChoices: List<BlockChoice>? = null
+
+    override suspend fun getMergeState(repoPath: String) = mergeState
+
+    override suspend fun getConflict(repoPath: String, filePath: String) = conflictToReturn!!
+
+    override suspend fun resolveBlocks(
+        repoPath: String, filePath: String, version: String, choices: List<BlockChoice>
+    ): Result<Unit> {
+        lastBlockChoices = choices
+        mergeState = mergeState?.copy(
+            unresolved = emptyList(), resolved = listOf(ResolvedFile(filePath, Resolution.BLOCKS))
+        )
+        return Result.success(Unit)
     }
 
     override suspend fun getRepoStatus(repoPath: String): RepositoryStatus {

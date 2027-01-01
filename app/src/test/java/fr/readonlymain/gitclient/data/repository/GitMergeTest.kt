@@ -86,8 +86,17 @@ class GitMergeTest {
         }
     }
 
-    @Test fun `conflicts undo the merge and keep unrelated work`() = runTest {
-        for (method in listOf(MergeMethod.FAST_FORWARD, MergeMethod.SQUASH)) {
+    @Test fun `conflicts of a merge are left to be resolved`() = runTest {
+        val directory = branches(diverged = true, conflicting = true)
+
+        assertThat(merge(directory, MergeMethod.FAST_FORWARD).getOrThrow()).isEqualTo(MergeOutcome.CONFLICTS)
+
+        assertThat(repository.getRepoStatus(directory.path).conflicts).containsExactly("file.txt")
+        assertThat(repository.getMergeState(directory.path)!!.incoming).isNotEmpty()
+    }
+
+    @Test fun `conflicts undo a squash and keep unrelated work`() = runTest {
+        for (method in listOf(MergeMethod.SQUASH)) {
             temporary.root.listFiles()?.forEach { it.deleteRecursively() }
             val directory = branches(diverged = true, conflicting = true)
             File(directory, "untracked.txt").writeText("mine\n")

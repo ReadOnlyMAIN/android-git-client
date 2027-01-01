@@ -83,7 +83,7 @@ internal fun ImagePreview(diff: FileDiff) {
 }
 
 @Composable
-private fun ImageVersion(title: String?, version: FileVersion, modifier: Modifier) {
+internal fun ImageVersion(title: String?, version: FileVersion, modifier: Modifier) {
     val image = remember(version) { version.bytes?.let(::decode) }
     Column(modifier.fillMaxSize(), verticalArrangement = spacedBy(4.dp)) {
         VersionTitle(title)

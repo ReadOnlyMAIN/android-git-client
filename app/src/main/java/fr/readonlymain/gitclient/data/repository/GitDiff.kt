@@ -128,7 +128,7 @@ private fun versionOf(old: ByteArray, new: ByteArray): String {
 }
 
 /** The lines of [bytes], each with its own ending. */
-private fun splitLines(bytes: ByteArray): List<ByteArray> = buildList {
+internal fun splitLines(bytes: ByteArray): List<ByteArray> = buildList {
     var start = 0
     for (index in bytes.indices) {
         if (bytes[index] == '\n'.code.toByte()) {
