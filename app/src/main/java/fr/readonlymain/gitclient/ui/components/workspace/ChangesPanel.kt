@@ -1,6 +1,12 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -70,6 +76,7 @@ import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceUiState
  *
  * [standalone] adds the controls of the discard mode that the phone screen puts in its own bars.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChangesPanel(
     state: WorkspaceUiState,
@@ -87,6 +94,7 @@ fun ChangesPanel(
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
 
+    val motion = MaterialTheme.motionScheme
     val status = state.status
     val picking = state.discardSelection
     val checked = picking ?: state.selected
@@ -114,10 +122,9 @@ fun ChangesPanel(
             color = MaterialTheme.colorScheme.surfaceContainer
         ) {
             Column(Modifier.padding(8.dp)) {
-                if (picking == null) {
-                    CommitHeader(state, visible, onFilesChecked, onStartDiscard)
-                } else {
-                    DiscardHeader(standalone, onCancelDiscard)
+                Crossfade(picking == null, animationSpec = motion.defaultEffectsSpec(), label = "header") {
+                    if (it) CommitHeader(state, visible, onFilesChecked, onStartDiscard)
+                    else DiscardHeader(standalone, onCancelDiscard)
                 }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -179,7 +186,13 @@ fun ChangesPanel(
                 }
             }
         }
-        if (standalone && picking != null) DiscardButton(picking.size, onRequestDiscard)
+        if (standalone) {
+            AnimatedVisibility(
+                picking != null,
+                enter = fadeIn(motion.defaultEffectsSpec()) + expandVertically(motion.defaultSpatialSpec()),
+                exit = fadeOut(motion.fastEffectsSpec()) + shrinkVertically(motion.defaultSpatialSpec())
+            ) { DiscardButton(picking?.size ?: 0, onRequestDiscard) }
+        }
     }
 }
 

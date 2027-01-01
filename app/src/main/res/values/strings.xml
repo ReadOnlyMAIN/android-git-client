@@ -430,4 +430,9 @@
     <string name="conflicts_in_file">%1$d of %2$d conflicts resolved in this file</string>
     <string name="no_markers">No conflict markers left in this file.</string>
     <string name="cannot_open_file">This file cannot be opened in another app</string>
+    <string name="pushed">Pushed</string>
+    <string name="pushed_to">Pushed to %1$s</string>
+    <string name="pulled">Pulled</string>
+    <string name="pulled_from">Pulled from %1$s</string>
+    <string name="synchronized_done">Synchronized</string>
 </resources>

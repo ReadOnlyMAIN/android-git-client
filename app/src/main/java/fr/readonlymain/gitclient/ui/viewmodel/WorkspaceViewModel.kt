@@ -29,6 +29,7 @@ import fr.readonlymain.gitclient.transfer.TransferKey
 import fr.readonlymain.gitclient.transfer.TransferKind
 import fr.readonlymain.gitclient.transfer.TransferManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -46,6 +47,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+private const val RESULT_SHOWN_MILLIS = 2_000L
 
 @HiltViewModel
 class WorkspaceViewModel @Inject constructor(
@@ -421,6 +424,7 @@ class WorkspaceViewModel @Inject constructor(
                 merge = null,
                 conflictsReviewed = false,
                 conflict = null,
+                transferResult = null,
                 discardSelection = null,
                 discardRequest = null
             )
@@ -505,6 +509,7 @@ class WorkspaceViewModel @Inject constructor(
             return
         }
         val label = state.value.repositoryName
+        state.value = state.value.copy(transferResult = null)
         val job = action { repository, generation ->
             try {
                 val result = transfers.start(key, label) { onProgress ->
@@ -520,6 +525,7 @@ class WorkspaceViewModel @Inject constructor(
                 }.await()
                 // A failed pull can still change the worktree or enter a conflicted state.
                 refreshAfterOperation(result) { refresh(repository, generation) }
+                if (current(repository, generation)) showTransferResult(kind)
             } catch (e: CancellationException) {
                 refreshAfterCancellation(kind, repository, generation)
                 throw e
@@ -529,6 +535,16 @@ class WorkspaceViewModel @Inject constructor(
         // Show the cancel control at once, even while waiting behind another operation.
         updateBusy()
         job.invokeOnCompletion { updateBusy() }
+    }
+
+    private fun showTransferResult(kind: TransferKind) {
+        val branch = state.value.branches.find { it.name == state.value.branchName }
+        val result = TransferResult(kind, branch?.remoteRef?.removePrefix("refs/remotes/"))
+        state.value = state.value.copy(transferResult = result)
+        viewModelScope.launch {
+            delay(RESULT_SHOWN_MILLIS)
+            if (state.value.transferResult === result) state.value = state.value.copy(transferResult = null)
+        }
     }
 
     /** A cancelled operation may already have changed the repository. */

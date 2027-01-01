@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import fr.readonlymain.gitclient.transfer.TransferKind
+import kotlinx.coroutines.test.advanceTimeBy
 import fr.readonlymain.gitclient.data.model.BlockChoice
 import fr.readonlymain.gitclient.data.model.ConflictBlock
 import fr.readonlymain.gitclient.data.model.ConflictFile
@@ -331,6 +333,17 @@ class WorkspaceViewModelTest {
 
         viewModel.onConflictsReviewed()
         assertThat(viewModel.uiState.value.showConflicts).isFalse()
+    }
+    @Test
+    fun `a successful transfer shows its result for a moment`() = runTest {
+        openWith("staged" to emptySet())
+
+        viewModel.onPush()
+        runCurrent()
+        assertThat(viewModel.uiState.value.transferResult?.kind).isEqualTo(TransferKind.PUSH)
+
+        advanceTimeBy(2_001)
+        assertThat(viewModel.uiState.value.transferResult).isNull()
     }
     //endregion
 

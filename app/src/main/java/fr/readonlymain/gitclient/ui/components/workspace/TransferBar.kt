@@ -1,6 +1,16 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import fr.readonlymain.gitclient.ui.viewmodel.TransferResult
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +79,83 @@ fun TransferBar(transfer: Transfer, actions: TransferActions, modifier: Modifier
             IconButton(onClick = cancel) {
                 Icon(painterResource(R.drawable.ic_filled_close), stringResource(R.string.cancel))
             }
+        }
+    }
+}
+
+private sealed interface Exchange {
+    data object Idle : Exchange
+    data class Running(val transfer: Transfer) : Exchange
+    data class Done(val result: TransferResult) : Exchange
+}
+
+/**
+ * The buttons that start a transfer widen into its progress, then show its result before they come
+ * back.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun TransferArea(
+    transfer: Transfer?,
+    result: TransferResult?,
+    actions: TransferActions,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.TopStart,
+    barModifier: Modifier = Modifier,
+    buttons: @Composable () -> Unit
+) {
+    val motion = MaterialTheme.motionScheme
+    val target = when {
+        transfer != null -> Exchange.Running(transfer)
+        result != null -> Exchange.Done(result)
+        else -> Exchange.Idle
+    }
+    AnimatedContent(
+        targetState = target,
+        modifier = modifier,
+        contentAlignment = alignment,
+        // Progress updates the bar in place.
+        contentKey = { it::class },
+        transitionSpec = {
+            fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) using
+                SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSpec() }
+        },
+        label = "transfer"
+    ) { exchange ->
+        when (exchange) {
+            Exchange.Idle -> buttons()
+            is Exchange.Running -> TransferBar(exchange.transfer, actions, barModifier)
+            is Exchange.Done -> ResultBar(exchange.result, barModifier)
+        }
+    }
+}
+
+@Composable
+private fun ResultBar(result: TransferResult, modifier: Modifier) {
+    val remote = result.remote
+    val text = when (result.kind) {
+        TransferKind.PUSH ->
+            if (remote != null) stringResource(R.string.pushed_to, remote) else stringResource(R.string.pushed)
+        TransferKind.PULL ->
+            if (remote != null) stringResource(R.string.pulled_from, remote) else stringResource(R.string.pulled)
+        else -> stringResource(R.string.synchronized_done)
+    }
+    Surface(
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 3.dp
+    ) {
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 20.dp),
+            horizontalArrangement = spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_outlined_check), null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
