@@ -6,7 +6,12 @@ import kotlinx.coroutines.test.TestScope
 import fr.readonlymain.gitclient.transfer.TransferManager
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.Branch
+import fr.readonlymain.gitclient.data.model.DiffLine
+import fr.readonlymain.gitclient.data.model.DiffLineKind
+import fr.readonlymain.gitclient.data.model.DiffSource
+import fr.readonlymain.gitclient.data.model.FileDiff
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.CommitStatus
 import fr.readonlymain.gitclient.data.model.Repository
@@ -85,6 +90,40 @@ class WorkspaceViewModelTest {
         runCurrent()
 
         assertThat(fakeRepository.deletions).containsExactly("local" to false, "both" to false, "server" to true)
+    }
+
+    @Test
+    fun `picking blocks takes a file in part until all or none are picked`() = runTest {
+        fakeRepository.statusToReturn = mapOf("unstaged" to setOf("a.gd"), "staged" to emptySet())
+        fakeRepository.diffToReturn = FileDiff(
+            lines = listOf(DiffLine(DiffLineKind.HUNK, "@@", hunk = 0), DiffLine(DiffLineKind.HUNK, "@@", hunk = 1)),
+            blockVersion = "v1"
+        )
+        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+        runCurrent()
+        viewModel.onShowDiff("a.gd", DiffSource.Changes)
+        runCurrent()
+
+        viewModel.onToggleBlock(1)
+        assertThat(viewModel.uiState.value.selected).containsExactly("a.gd")
+        assertThat(viewModel.uiState.value.blocks).containsExactly("a.gd", BlockSelection("v1", setOf(1)))
+
+        viewModel.onToggleBlock(0)
+        assertThat(viewModel.uiState.value.selected).containsExactly("a.gd")
+        assertThat(viewModel.uiState.value.blocks).isEmpty()
+
+        viewModel.onToggleBlock(0)
+        viewModel.onToggleBlock(1)
+        assertThat(viewModel.uiState.value.selected).isEmpty()
+        assertThat(viewModel.uiState.value.blocks).isEmpty()
+
+        // The file is edited elsewhere: what was picked no longer means anything.
+        viewModel.onToggleBlock(1)
+        fakeRepository.diffToReturn = FileDiff(blockVersion = "v2")
+        viewModel.onShowDiff("a.gd", DiffSource.Changes)
+        runCurrent()
+        assertThat(viewModel.uiState.value.selected).isEmpty()
+        assertThat(viewModel.uiState.value.blocks).isEmpty()
     }
 
     //region Repository & Branch Selection

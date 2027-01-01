@@ -82,11 +82,22 @@ On a phone, **Commit** in the toolbar opens the changed files and the message. O
 
 ### Commit
 
-1. Tick the files to commit. Filter the list by name or kind of change, or tick a whole folder. Tap a file to see its changes.
+1. Tick the files to commit. Filter the list by name or kind of change, or tick a whole folder. Tap a file to preview it.
 2. Write a commit message. Press Enter to add a description, then tap **Commit**. Only the ticked files are committed.
 3. Tap **Push**. A new branch is published on its first push.
 
 To discard changes, tap the **bin** button, tick the files, then tap **Discard**. It asks for confirmation; **new files are permanently deleted**.
+
+### File previews
+
+Tapping a file opens its preview: a sheet on a phone, beside the list on a larger screen.
+
+* **Text:** the whole diff, with line numbers. For a modified file, tick the **blocks** that go into the next commit; the others stay uncommitted. If the file changes in the meantime, pick them again.
+* **Images:** the versions before and after.
+* **Audio:** play each version, with its format.
+* **Other files:** their type and size. Text files over 1 MB have no diff.
+
+The preview also includes the file in the commit or discards its changes. Files opened from a past commit are read-only.
 
 ### History
 

@@ -5,6 +5,7 @@ import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileDiff
+import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitInfo
@@ -201,14 +202,22 @@ interface GitRepository {
     suspend fun commit(repoPath: String, gitConfig: GitConfig, message: String): Result<Unit>
 
     /**
+     * Stages only the chosen blocks of each file, without touching the files themselves.
+     */
+    suspend fun stageBlocks(repoPath: String, blocks: Map<String, BlockSelection>): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Staging blocks is not supported"))
+
+    /**
      * Commits exactly [files] and, while a merge is in progress, what it has already staged. The
-     * index is only an implementation detail: it is adjusted to the selection first.
+     * index is only an implementation detail: it is adjusted to the selection first. The files in
+     * [blocks] are committed partially.
      */
     suspend fun commitSelection(
         repoPath: String,
         gitConfig: GitConfig,
         message: String,
-        files: Set<String>
+        files: Set<String>,
+        blocks: Map<String, BlockSelection> = emptyMap()
     ): Result<Unit> = runCatchingCancellable {
         // Checked before the index changes.
         require(gitConfig.name.isNotBlank() && gitConfig.email.isNotBlank()) { "Git author name and email are required" }
@@ -218,7 +227,9 @@ interface GitRepository {
             val excluded = status.staged - files
             if (excluded.isNotEmpty()) unstageFiles(repoPath, excluded.toList()).getOrThrow()
         }
-        if (files.isNotEmpty()) stageFiles(repoPath, files.toList()).getOrThrow()
+        val whole = files - blocks.keys
+        if (whole.isNotEmpty()) stageFiles(repoPath, whole.toList()).getOrThrow()
+        if (blocks.isNotEmpty()) stageBlocks(repoPath, blocks.filterKeys { it in files }).getOrThrow()
         val prepared = getRepoStatus(repoPath)
         check(prepared.operationInProgress || prepared.staged.isNotEmpty()) { "There is nothing to commit" }
         commit(repoPath, gitConfig, message).getOrThrow()

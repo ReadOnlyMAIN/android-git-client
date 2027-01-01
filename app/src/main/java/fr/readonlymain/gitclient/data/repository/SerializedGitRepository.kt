@@ -54,8 +54,10 @@ class SerializedGitRepository @Inject constructor(
     override suspend fun stageAll(repoPath: String) = locked(repoPath) { delegate.stageAll(repoPath) }
     override suspend fun unstageFiles(repoPath: String, filePatterns: List<String>?) = locked(repoPath) { delegate.unstageFiles(repoPath, filePatterns) }
     override suspend fun commit(repoPath: String, gitConfig: GitConfig, message: String) = locked(repoPath) { delegate.commit(repoPath, gitConfig, message) }
-    override suspend fun commitSelection(repoPath: String, gitConfig: GitConfig, message: String, files: Set<String>) =
-        locked(repoPath) { delegate.commitSelection(repoPath, gitConfig, message, files) }
+    override suspend fun commitSelection(repoPath: String, gitConfig: GitConfig, message: String, files: Set<String>, blocks: Map<String, BlockSelection>) =
+        locked(repoPath) { delegate.commitSelection(repoPath, gitConfig, message, files, blocks) }
+    override suspend fun stageBlocks(repoPath: String, blocks: Map<String, BlockSelection>) =
+        locked(repoPath) { delegate.stageBlocks(repoPath, blocks) }
     override suspend fun editRepository(repo: Repository) = locked(repo.localPath) { delegate.editRepository(repo) }
 
     private suspend fun <T> locked(path: String, operation: suspend () -> T): T = coordinator.withRepository(path, operation)

@@ -63,7 +63,7 @@ A Material 3 Expressive redesign of the whole app for phones and tablets, in por
 | 3. Branch view | History grouped by day, expandable merges, commits to push and to pull | 🟢 Implemented — checked on a Galaxy S22 and a tablet emulator |
 | 4. All branches view | Load every branch, draw the graph, highlight or hide branches, optional compact mode | 🟢 Implemented — checked on a Galaxy S22 and a tablet emulator |
 | 5. Actions | Branches, reset, commit details, discarding changes, merging a branch | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
-| 6. Files | Diffs without the 2,000-line limit, file previews | 🔴 Planned |
+| 6. Files | Diffs without the 2,000-line limit, file previews, committing blocks of a file | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
 | 7. Other screens | Repositories, settings, progress and messages | 🔴 Planned |
 | 8. Conflicts | Conflict resolution per file and merge commit. May move to a later version to release v0.2 earlier | 🔴 Planned |
 

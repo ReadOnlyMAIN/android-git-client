@@ -1,83 +1,272 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.DiffLine
 import fr.readonlymain.gitclient.data.model.DiffLineKind
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.FileDiff
+import fr.readonlymain.gitclient.data.model.FileVersion
 import org.eclipse.jgit.api.Git
-import org.eclipse.jgit.diff.DiffFormatter
+import org.eclipse.jgit.diff.DiffAlgorithm
+import org.eclipse.jgit.diff.Edit
+import org.eclipse.jgit.diff.RawText
+import org.eclipse.jgit.diff.RawTextComparator
+import org.eclipse.jgit.dircache.DirCacheEditor
+import org.eclipse.jgit.dircache.DirCacheEntry
 import org.eclipse.jgit.dircache.DirCacheIterator
 import org.eclipse.jgit.lib.Constants
+import org.eclipse.jgit.lib.FileMode
 import org.eclipse.jgit.lib.ObjectId
+import org.eclipse.jgit.lib.ObjectInserter
 import org.eclipse.jgit.lib.Repository
+import org.eclipse.jgit.lib.RepositoryState
 import org.eclipse.jgit.revwalk.RevWalk
 import org.eclipse.jgit.treewalk.AbstractTreeIterator
 import org.eclipse.jgit.treewalk.CanonicalTreeParser
 import org.eclipse.jgit.treewalk.EmptyTreeIterator
 import org.eclipse.jgit.treewalk.FileTreeIterator
+import org.eclipse.jgit.treewalk.TreeWalk
+import org.eclipse.jgit.treewalk.WorkingTreeIterator
 import org.eclipse.jgit.treewalk.filter.PathFilter
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 
-internal const val MAX_DIFF_LINES = 2_000
 private const val MAX_DIFF_FILE_BYTES = 1_000_000
+private const val MAX_PREVIEW_BYTES = 20_000_000
+private const val CONTEXT_LINES = 3
+
+/** A file as one side of a comparison holds it. [read] gives it as Git would store it. */
+private class Content(val mode: FileMode, val size: Long, val read: () -> ByteArray)
 
 internal fun Git.readDiff(path: String, source: DiffSource): FileDiff {
     val (old, new) = repository.sidesOf(path, source)
-    val patch = ByteArrayOutputStream()
-    DiffFormatter(patch).use { formatter ->
-        formatter.setRepository(repository)
-        formatter.setBinaryFileThreshold(MAX_DIFF_FILE_BYTES)
-        formatter.pathFilter = PathFilter.create(path)
-        formatter.format(old, new)
-        formatter.flush()
-    }
-    return parsePatch(patch.toString(Charsets.UTF_8.name()))
+    if (listOfNotNull(old, new).any { it.size > MAX_DIFF_FILE_BYTES }) return preview(old, new)
+    val oldBytes = old?.read?.invoke()
+    val newBytes = new?.read?.invoke()
+    if (listOfNotNull(oldBytes, newBytes).any { RawText.isBinary(it) }) return preview(old, new)
+
+    val before = RawText(oldBytes ?: ByteArray(0))
+    val after = RawText(newBytes ?: ByteArray(0))
+    val blocks = hunks(edits(before, after))
+    val version = if (source == DiffSource.Changes && blocks.isNotEmpty() && canSplit(path, old, new)) {
+        versionOf(oldBytes!!, newBytes!!)
+    } else null
+    return FileDiff(diffLines(before, after, blocks), blockVersion = version)
 }
 
-private fun Repository.sidesOf(path: String, source: DiffSource): Pair<AbstractTreeIterator, AbstractTreeIterator> =
+private fun preview(old: Content?, new: Content?): FileDiff {
+    fun version(content: Content) =
+        FileVersion(content.size, if (content.size <= MAX_PREVIEW_BYTES) content.read() else null)
+    return FileDiff(binary = true, before = old?.let(::version), after = new?.let(::version))
+}
+
+private fun edits(before: RawText, after: RawText): List<Edit> =
+    DiffAlgorithm.getAlgorithm(DiffAlgorithm.SupportedAlgorithm.HISTOGRAM)
+        .diff(RawTextComparator.DEFAULT, before, after)
+
+/** Changes close enough to share their context make one block, as `git diff` does. */
+private fun hunks(edits: List<Edit>): List<List<Edit>> {
+    val result = mutableListOf<MutableList<Edit>>()
+    for (edit in edits) {
+        val last = result.lastOrNull()
+        if (last != null && edit.beginA - last.last().endA <= 2 * CONTEXT_LINES) last.add(edit)
+        else result.add(mutableListOf(edit))
+    }
+    return result
+}
+
+private fun diffLines(before: RawText, after: RawText, blocks: List<List<Edit>>): List<DiffLine> = buildList {
+    blocks.forEachIndexed { hunk, edits ->
+        var a = maxOf(0, edits.first().beginA - CONTEXT_LINES)
+        var b = maxOf(0, edits.first().beginB - CONTEXT_LINES)
+        val endA = minOf(before.size(), edits.last().endA + CONTEXT_LINES)
+        val endB = minOf(after.size(), edits.last().endB + CONTEXT_LINES)
+        fun range(start: Int, end: Int) = "${if (end > start) start + 1 else start},${end - start}"
+        // The last line before the block that starts in the first column names where it is.
+        val section = (a - 1 downTo 0).asSequence().map { before.getString(it) }
+            .firstOrNull { it.firstOrNull()?.let { c -> c.isLetter() || c == '_' } == true }
+        add(
+            DiffLine(
+                DiffLineKind.HUNK,
+                "@@ -${range(a, endA)} +${range(b, endB)} @@" + section?.let { " ${it.trim().take(60)}" }.orEmpty(),
+                hunk = hunk
+            )
+        )
+        fun context(untilA: Int) {
+            while (a < untilA) {
+                add(DiffLine(DiffLineKind.CONTEXT, " " + before.getString(a), a + 1, b + 1, hunk))
+                a++
+                b++
+            }
+        }
+        for (edit in edits) {
+            context(edit.beginA)
+            while (a < edit.endA) {
+                add(DiffLine(DiffLineKind.REMOVED, "-" + before.getString(a), oldNumber = a + 1, hunk = hunk))
+                a++
+            }
+            while (b < edit.endB) {
+                add(DiffLine(DiffLineKind.ADDED, "+" + after.getString(b), newNumber = b + 1, hunk = hunk))
+                b++
+            }
+        }
+        context(endA)
+    }
+}
+
+/** Only a file that exists on both sides, outside a merge, can be committed block by block. */
+private fun Git.canSplit(path: String, old: Content?, new: Content?): Boolean {
+    fun regular(content: Content?) =
+        content?.mode == FileMode.REGULAR_FILE || content?.mode == FileMode.EXECUTABLE_FILE
+    return regular(old) && regular(new) && repository.repositoryState == RepositoryState.SAFE &&
+        (repository.readDirCache().getEntry(path)?.stage ?: 0) == 0
+}
+
+private fun versionOf(old: ByteArray, new: ByteArray): String {
+    val formatter = ObjectInserter.Formatter()
+    return formatter.idFor(Constants.OBJ_BLOB, old).name + formatter.idFor(Constants.OBJ_BLOB, new).name
+}
+
+/** The lines of [bytes], each with its own ending. */
+private fun splitLines(bytes: ByteArray): List<ByteArray> = buildList {
+    var start = 0
+    for (index in bytes.indices) {
+        if (bytes[index] == '\n'.code.toByte()) {
+            add(bytes.copyOfRange(start, index + 1))
+            start = index + 1
+        }
+    }
+    if (start < bytes.size) add(bytes.copyOfRange(start, bytes.size))
+}
+
+/** [old] with only the blocks of [selected] taken from [new]. */
+private fun applyBlocks(old: ByteArray, new: ByteArray, selected: Set<Int>): ByteArray {
+    val before = splitLines(old)
+    val after = splitLines(new)
+    val output = ByteArrayOutputStream()
+    var open = false
+    fun write(line: ByteArray) {
+        // A last line without an ending gets one when something follows it.
+        if (open) output.write('\n'.code)
+        output.write(line)
+        open = line.last() != '\n'.code.toByte()
+    }
+    var a = 0
+    hunks(edits(RawText(old), RawText(new))).forEachIndexed { hunk, edits ->
+        if (hunk !in selected) return@forEachIndexed
+        for (edit in edits) {
+            while (a < edit.beginA) write(before[a++])
+            for (b in edit.beginB until edit.endB) write(after[b])
+            a = edit.endA
+        }
+    }
+    while (a < before.size) write(before[a++])
+    return output.toByteArray()
+}
+
+/**
+ * Puts into the index the chosen blocks of each file, leaving the files as they are. Fails if a
+ * file is no longer the one whose blocks were picked.
+ */
+internal fun Git.stageBlocks(selections: Map<String, BlockSelection>) {
+    val repo = repository
+    val prepared = selections.map { (path, selection) ->
+        val (old, new) = repo.sidesOf(path, DiffSource.Changes)
+        val oldBytes = old?.read?.invoke()
+        val newBytes = new?.read?.invoke()
+        if (!canSplit(path, old, new) || versionOf(oldBytes!!, newBytes!!) != selection.version) {
+            throw GitOperationException(
+                GitFailureKind.REJECTED, "$path changed since its blocks were picked: review them again"
+            )
+        }
+        Triple(path, new!!.mode, applyBlocks(oldBytes, newBytes, selection.blocks))
+    }
+    val blobs = repo.newObjectInserter().use { inserter ->
+        prepared.map { (path, mode, bytes) -> Triple(path, mode, inserter.insert(Constants.OBJ_BLOB, bytes)) }
+            .also { inserter.flush() }
+    }
+    val cache = repo.lockDirCache()
+    try {
+        val editor = cache.editor()
+        blobs.forEach { (path, mode, id) ->
+            editor.add(object : DirCacheEditor.PathEdit(path) {
+                override fun apply(entry: DirCacheEntry) {
+                    entry.fileMode = mode
+                    entry.setObjectId(id)
+                    // Unknown size and date: the file is compared by content, and seen as modified.
+                    entry.setLength(0)
+                    entry.setLastModified(Instant.EPOCH)
+                }
+            })
+        }
+        check(editor.commit()) { "Cannot write the index" }
+    } finally {
+        cache.unlock()
+    }
+}
+
+private fun Repository.sidesOf(path: String, source: DiffSource): Pair<Content?, Content?> =
     when (source) {
         DiffSource.Unstaged -> {
-            val index = readDirCache()
             // A conflicted file has no single staged version: compare it with the last commit.
-            val conflicted = (index.getEntry(path)?.stage ?: 0) != 0
-            val old = if (conflicted) treeOf(resolve(Constants.HEAD)) else DirCacheIterator(index)
-            old to FileTreeIterator(this)
+            val conflicted = (readDirCache().getEntry(path)?.stage ?: 0) != 0
+            val old = if (conflicted) inTree(resolve(Constants.HEAD), path) else inIndex(path)
+            old to inWorkTree(path)
         }
-        DiffSource.Changes -> treeOf(resolve(Constants.HEAD)) to FileTreeIterator(this)
-        DiffSource.Staged -> treeOf(resolve(Constants.HEAD)) to DirCacheIterator(readDirCache())
+        DiffSource.Changes -> inTree(resolve(Constants.HEAD), path) to inWorkTree(path)
+        DiffSource.Staged -> inTree(resolve(Constants.HEAD), path) to inIndex(path)
         is DiffSource.Commit -> {
             val id = requireNotNull(resolve(source.hash)) { "Commit not found" }
             val parent = RevWalk(this).use { walk -> walk.parseCommit(id).parents.firstOrNull()?.copy() }
-            treeOf(parent) to treeOf(id)
+            inTree(parent, path) to inTree(id, path)
         }
     }
+
+private fun Repository.stored(mode: FileMode, id: ObjectId): Content {
+    // A submodule is recorded as the commit it points to, which is not in this repository.
+    if (mode == FileMode.GITLINK) {
+        val text = "Subproject commit ${id.name}\n".toByteArray()
+        return Content(mode, text.size.toLong()) { text }
+    }
+    val size = newObjectReader().use { it.getObjectSize(id, Constants.OBJ_BLOB) }
+    return Content(mode, size) { open(id, Constants.OBJ_BLOB).getCachedBytes(MAX_PREVIEW_BYTES) }
+}
+
+private fun Repository.inTree(commit: ObjectId?, path: String): Content? {
+    if (commit == null) return null
+    val tree = RevWalk(this).use { it.parseCommit(commit).tree.copy() }
+    return TreeWalk.forPath(this, path, tree)?.use { stored(it.getFileMode(0), it.getObjectId(0)) }
+}
+
+private fun Repository.inIndex(path: String): Content? =
+    readDirCache().getEntry(path)?.let { stored(it.fileMode, it.objectId) }
+
+/** Read through the filters of a check-in, such as line endings; links are not followed. */
+private fun Repository.inWorkTree(path: String): Content? {
+    fun <T> visit(read: (FileMode, WorkingTreeIterator) -> T): T? = TreeWalk(this).use { walk ->
+        walk.operationType = TreeWalk.OperationType.CHECKIN_OP
+        walk.addTree(DirCacheIterator(readDirCache()))
+        val files = FileTreeIterator(this)
+        walk.addTree(files)
+        files.setDirCacheIterator(walk, 0)
+        walk.filter = PathFilter.create(path)
+        walk.isRecursive = true
+        while (walk.next()) {
+            if (walk.pathString != path) continue
+            val file = walk.getTree(1, WorkingTreeIterator::class.java) ?: return@use null
+            return@use read(walk.getFileMode(1), file)
+        }
+        null
+    }
+    val (mode, size) = visit { mode, file -> mode to file.entryContentLength } ?: return null
+    return Content(mode, size) {
+        checkNotNull(visit { _, file -> file.openEntryStream().use { it.readBytes() } })
+    }
+}
 
 /** The tree of a commit, or an empty one before the first commit. */
 internal fun Repository.treeOf(commit: ObjectId?): AbstractTreeIterator {
     if (commit == null) return EmptyTreeIterator()
     val tree = RevWalk(this).use { it.parseCommit(commit).tree.copy() }
     return newObjectReader().use { reader -> CanonicalTreeParser(null, reader, tree) }
-}
-
-private fun parsePatch(patch: String): FileDiff {
-    val lines = mutableListOf<DiffLine>()
-    var binary = false
-    var inHunk = false
-    for (line in patch.lineSequence()) {
-        val kind = when {
-            line.startsWith("@@") -> DiffLineKind.HUNK.also { inHunk = true }
-            line.startsWith("diff --git") -> { inHunk = false; continue }
-            !inHunk -> {
-                if (line.startsWith("Binary files")) binary = true
-                continue
-            }
-            line.startsWith("+") -> DiffLineKind.ADDED
-            line.startsWith("-") -> DiffLineKind.REMOVED
-            line.startsWith(" ") -> DiffLineKind.CONTEXT
-            else -> continue
-        }
-        if (lines.size == MAX_DIFF_LINES) return FileDiff(lines, truncated = true)
-        lines.add(DiffLine(kind, line))
-    }
-    return FileDiff(lines, binary)
 }
