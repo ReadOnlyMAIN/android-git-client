@@ -16,6 +16,8 @@ import fr.readonlymain.gitclient.data.model.FileDiff
 import fr.readonlymain.gitclient.data.model.FileChange
 import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.GitCredential
+import fr.readonlymain.gitclient.data.model.MergeMethod
+import fr.readonlymain.gitclient.data.model.MergeOutcome
 import fr.readonlymain.gitclient.data.model.Repository as SavedRepository
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.WorkspaceSnapshot
@@ -398,6 +400,27 @@ class DefaultGitRepository(
         } catch (e: Exception) {
             e.preserveCancellation()
             Result.failure(if (localDeleted) PartialBranchDeletionException(true, e) else e)
+        }
+    }
+
+    override suspend fun merge(
+        repoPath: String,
+        branch: Branch,
+        method: MergeMethod,
+        identity: GitConfig
+    ): Result<MergeOutcome> = withContext(Dispatchers.IO) {
+        try {
+            Git.open(File(repoPath)).use { git ->
+                Result.success(
+                    git.mergeBranch(branch, method, identity) {
+                        abortMerge(it)
+                        it.repository.writeSquashCommitMsg(null)
+                    }
+                )
+            }
+        } catch (e: Exception) {
+            e.preserveCancellation()
+            Result.failure(e)
         }
     }
 

@@ -1,8 +1,5 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
@@ -11,10 +8,8 @@ import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.data.model.Branch
@@ -101,17 +95,7 @@ fun BranchCreationConfirmDialog(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .toggleable(value = overwriteExisting, role = Role.Checkbox) { overwriteExisting = it }
-                        .heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Checkbox(checked = overwriteExisting, onCheckedChange = null)
-                    Text(stringResource(R.string.overwrite_branch))
-                }
+                CheckRow(overwriteExisting, stringResource(R.string.overwrite_branch), { overwriteExisting = it })
             }
         },
         confirmButton = {

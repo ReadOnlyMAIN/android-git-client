@@ -36,14 +36,11 @@
     <string name="diff_binary">Binary or very large file: no line-by-line comparison.</string>
     <string name="diff_empty">No textual changes.</string>
     <string name="diff_truncated">The rest of this comparison is not displayed.</string>
-    <string name="commit_title">Commit %1$s</string>
-    <string name="commit_author">Author: %1$s &lt;%2$s&gt;</string>
     <string name="commit_committer">Committer: %1$s</string>
-    <string name="commit_parents">Parents: %1$s</string>
     <string name="copy_hash">Copy full hash</string>
     <string name="show_commit">Show commit details</string>
     <string name="commit_description">Description (optional)</string>
-    <string name="reset_here">Reset here…</string>
+    <string name="reset_here">Reset here</string>
     <string name="reset_title">Reset %1$s to %2$s?</string>
     <string name="reset_soft">Soft</string>
     <string name="reset_soft_explanation">Move the branch. Changes stay staged.</string>
@@ -52,12 +49,12 @@
     <string name="reset_hard">Hard</string>
     <string name="reset_hard_explanation">Move the branch and overwrite tracked files.</string>
     <plurals name="reset_removed_commits">
-        <item quantity="one">%1$d commit leaves the branch.</item>
-        <item quantity="other">%1$d commits leave the branch.</item>
+        <item quantity="one">%1$d commit will leave %2$s.</item>
+        <item quantity="other">%1$d commits will leave %2$s.</item>
     </plurals>
     <plurals name="reset_lost_commits">
-        <item quantity="one">%1$d commit is on no other branch or tag and will be hard to recover.</item>
-        <item quantity="other">%1$d commits are on no other branch or tag and will be hard to recover.</item>
+        <item quantity="one">%1$d commit is kept by no other branch or tag.</item>
+        <item quantity="other">%1$d commits are kept by no other branch or tag.</item>
     </plurals>
     <plurals name="reset_changed_files">
         <item quantity="one">Uncommitted changes in %1$d file will be permanently lost.</item>
@@ -158,20 +155,15 @@
     <string name="abort_merge">Abort merge</string>
     <string name="changes">Changes</string>
     <string name="delete_branch_named">Delete branch %1$s</string>
-    <string name="switch_branch">Switch branch</string>
-    <string name="create_new_branch">Create new branch</string>
     <string name="local_branch">local branch</string>
     <string name="remote_branch">remote branch</string>
     <string name="no_branch">No branch found.</string>
-    <string name="create_branch_title">Create local branch</string>
+    <string name="create_branch_title">New branch</string>
     <string name="branch_name">Branch name</string>
-    <string name="source_branch">Source branch</string>
-    <string name="overwrite_branch">Overwrite existing branch (-f)</string>
+    <string name="source_branch">From</string>
+    <string name="overwrite_branch">Replace a branch of the same name</string>
     <string name="create">Create</string>
-    <string name="delete_local_branch_title">Delete local branch (%1$s)</string>
-    <string name="delete_remote_branch_title">Delete remote branch (%1$s)</string>
-    <string name="force_delete">Force delete (--force)</string>
-    <string name="delete_remote_too">Also delete remote branch</string>
+    <string name="force_delete">Force delete</string>
     <string name="collapse_rail">Collapse rail</string>
     <string name="expand_rail">Expand rail</string>
     <string name="destination_workspace">Workspace</string>
@@ -282,4 +274,48 @@
         <item quantity="one">%d hidden</item>
         <item quantity="other">%d hidden</item>
     </plurals>
+
+    <string name="delete_branch_title">Delete %1$s?</string>
+    <string name="delete_local_branch_text">The local branch is removed. The current branch stays %1$s.</string>
+    <string name="delete_remote_branch_text">The branch is removed from %1$s. The current branch stays %2$s.</string>
+    <string name="also_delete_remote">Also delete %1$s</string>
+    <string name="force_delete_explanation">Even if its commits are not merged</string>
+    <string name="force_delete_many_explanation">Even if their commits are not merged</string>
+    <string name="branches">Branches</string>
+    <string name="new_branch">New branch</string>
+    <string name="current_branch_hidden">Current branch: %1$s · %2$d hidden in graph</string>
+    <string name="close">Close</string>
+    <string name="show_all_in_graph">Show all in graph</string>
+    <string name="delete_branches_menu">Delete branches…</string>
+    <string name="delete_branches">Delete branches</string>
+    <string name="current_branch">Current branch</string>
+    <string name="delete_count">Delete (%1$d)</string>
+    <plurals name="delete_branches_title">
+        <item quantity="one">Delete %1$d branch?</item>
+        <item quantity="other">Delete %1$d branches?</item>
+    </plurals>
+    <string name="only_on_remote_warning">%1$s only exists on %2$s: it will be removed from the server.</string>
+    <string name="branches_deleted">%1$d branches deleted</string>
+    <string name="merge_into_current">Merge into current branch</string>
+    <string name="merge_title">Merge %1$s into %2$s?</string>
+    <string name="merge_fast_forward">Fast-forward if possible</string>
+    <string name="merge_fast_forward_explanation">Create a merge commit only when needed.</string>
+    <string name="merge_commit_always">Always merge commit</string>
+    <string name="merge_commit_always_explanation">Keep the branch visible in the history.</string>
+    <string name="merge_fast_forward_only">Fast-forward only</string>
+    <string name="merge_fast_forward_only_explanation">Stop if a merge commit is needed.</string>
+    <string name="merge_squash">Squash</string>
+    <string name="merge_squash_explanation">Bring the changes in, ready to commit.</string>
+    <string name="merge_action">Merge</string>
+    <string name="merged">%1$s merged into %2$s</string>
+    <string name="merge_squashed">Changes of %1$s ready to commit</string>
+    <string name="merge_up_to_date">%1$s is already merged</string>
+    <string name="commit_details">Commit details</string>
+    <string name="commit_parent_short">parent %1$s</string>
+    <string name="commit_date_author">%1$s · %2$s</string>
+    <plurals name="changed_files_count">
+        <item quantity="one">%1$d changed file</item>
+        <item quantity="other">%1$d changed files</item>
+    </plurals>
+    <string name="line_stats">+%1$d −%2$d</string>
 </resources>

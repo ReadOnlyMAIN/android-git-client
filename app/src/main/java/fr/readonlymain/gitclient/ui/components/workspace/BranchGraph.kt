@@ -94,7 +94,8 @@ fun GraphItem(
     colors: BranchColors,
     highlighted: String?,
     compact: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    selected: Boolean = false
 ) {
     val commit = row.commit
     val scheme = MaterialTheme.colorScheme
@@ -141,7 +142,13 @@ fun GraphItem(
                 .padding(start = textStart - 8.dp, end = 4.dp)
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
-                .background(if (isCurrentTip) scheme.surfaceContainerHigh else Color.Transparent)
+                .background(
+                    when {
+                        selected -> scheme.secondaryContainer
+                        isCurrentTip -> scheme.surfaceContainerHigh
+                        else -> Color.Transparent
+                    }
+                )
                 .padding(horizontal = 8.dp, vertical = 2.dp)
                 .alpha(if (faded) 0.45f else 1f)
         ) {
@@ -206,6 +213,8 @@ private fun fr.readonlymain.gitclient.data.model.CommitInfo.needsSync(format: Hi
 data class GraphActions(
     val onHighlight: (String?) -> Unit,
     val onCheckout: (String) -> Unit,
+    /** Null while a merge or a rebase is already in progress. */
+    val onMerge: ((String) -> Unit)?,
     val onHiddenChange: (Set<String>) -> Unit
 )
 
@@ -281,13 +290,22 @@ fun BranchChips(
                                 else stringResource(R.string.highlight_branch, name)
                             )
                         },
+                        leadingIcon = { Box(Modifier.padding(horizontal = 6.dp).size(12.dp).background(colors[name], CircleShape)) },
                         onClick = { menu = false; actions.onHighlight(name.takeIf { !selected }) }
                     )
                     if (name != current) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.check_out_branch, name)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_outlined_graph_8), null) },
                             onClick = { menu = false; actions.onCheckout(name) }
                         )
+                        actions.onMerge?.let { merge ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.merge_into_current)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_outlined_merge), null) },
+                                onClick = { menu = false; merge(name) }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.hide_branch, name)) },
                             leadingIcon = { Icon(painterResource(R.drawable.ic_outlined_visibility_off), null) },

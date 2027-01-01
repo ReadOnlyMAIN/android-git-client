@@ -453,7 +453,7 @@ private fun FileRow(
 }
 
 @DrawableRes
-private fun fileIcon(path: String): Int = when (path.substringAfterLast('.', "").lowercase()) {
+internal fun fileIcon(path: String): Int = when (path.substringAfterLast('.', "").lowercase()) {
     "png", "jpg", "jpeg", "webp", "gif", "svg", "bmp" -> R.drawable.ic_outlined_image
     "wav", "ogg", "mp3", "flac", "m4a" -> R.drawable.ic_outlined_music_note
     "tscn", "scn", "mp4", "webm", "ogv" -> R.drawable.ic_outlined_movie

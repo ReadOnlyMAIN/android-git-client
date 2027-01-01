@@ -2,17 +2,13 @@ package fr.readonlymain.gitclient.ui.components.workspace
 
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,11 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.ResetMode
@@ -45,54 +39,38 @@ fun ResetDialog(preview: ResetPreview, onDismiss: () -> Unit, onConfirm: (ResetM
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(8.dp)) {
                 ResetMode.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(mode == option, role = Role.RadioButton) { mode = option }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = spacedBy(12.dp)
-                    ) {
-                        RadioButton(selected = mode == option, onClick = null)
-                        Column {
-                            Text(stringResource(option.title), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(option.explanation), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                    RadioRow(
+                        selected = mode == option,
+                        title = stringResource(option.title),
+                        explanation = stringResource(option.explanation),
+                        onSelect = { mode = option }
+                    )
                 }
                 if (preview.removedCommits > 0) {
                     Text(
                         pluralStringResource(
-                            R.plurals.reset_removed_commits, preview.removedCommits, preview.removedCommits
-                        )
+                            R.plurals.reset_removed_commits, preview.removedCommits,
+                            preview.removedCommits, preview.branch
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                if (preview.lostCommits > 0) {
-                    Warning(
-                        pluralStringResource(R.plurals.reset_lost_commits, preview.lostCommits, preview.lostCommits)
-                    )
-                }
-                if (mode == ResetMode.HARD && preview.changedFiles > 0) {
-                    Warning(
-                        pluralStringResource(
-                            R.plurals.reset_changed_files, preview.changedFiles, preview.changedFiles
-                        )
-                    )
-                }
-                if (blocked) {
-                    Warning(stringResource(R.string.reset_blocked, preview.overwrittenFiles.joinToString()))
-                } else if (destructive) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(acknowledged, role = Role.Checkbox) { acknowledged = it }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = spacedBy(12.dp)
-                    ) {
-                        Checkbox(checked = acknowledged, onCheckedChange = null)
-                        Text(stringResource(R.string.reset_acknowledge))
+                val losses = buildList {
+                    if (preview.lostCommits > 0) {
+                        add(pluralStringResource(R.plurals.reset_lost_commits, preview.lostCommits, preview.lostCommits))
                     }
+                    if (mode == ResetMode.HARD && preview.changedFiles > 0) {
+                        add(
+                            pluralStringResource(
+                                R.plurals.reset_changed_files, preview.changedFiles, preview.changedFiles
+                            )
+                        )
+                    }
+                    if (blocked) add(stringResource(R.string.reset_blocked, preview.overwrittenFiles.joinToString()))
+                }
+                if (losses.isNotEmpty()) Warning(losses.joinToString("\n"))
+                if (destructive && !blocked) {
+                    CheckRow(acknowledged, stringResource(R.string.reset_acknowledge), { acknowledged = it })
                 }
             }
         },
@@ -108,7 +86,14 @@ fun ResetDialog(preview: ResetPreview, onDismiss: () -> Unit, onConfirm: (ResetM
 
 @Composable
 private fun Warning(text: String) {
-    Text(text, color = MaterialTheme.colorScheme.error)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer
+    ) {
+        Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 private val ResetMode.title: Int

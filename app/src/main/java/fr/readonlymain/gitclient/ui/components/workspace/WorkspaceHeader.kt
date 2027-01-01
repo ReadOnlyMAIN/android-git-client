@@ -60,7 +60,8 @@ data class BranchActions(
     val onHiddenChange: (Set<String>) -> Unit,
     val onSelected: (Branch) -> Unit,
     val onCreated: (String, Branch, Boolean) -> Unit,
-    val onDeleted: (Branch, Boolean, Boolean) -> Unit
+    val onDeleted: (Branch, Boolean, Boolean) -> Unit,
+    val onDeletedMany: (List<Branch>, Boolean) -> Unit
 )
 
 /** The repository name and its branch, on one line. */
@@ -107,6 +108,7 @@ private sealed interface BranchDialog {
     data object Selection : BranchDialog
     data object Creation : BranchDialog
     data class Deletion(val branch: Branch) : BranchDialog
+    data class MultipleDeletion(val branches: List<Branch>) : BranchDialog
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -115,33 +117,50 @@ private fun BranchButton(branches: List<Branch>, selectedBranch: String, actions
     var dialog by remember { mutableStateOf<BranchDialog>(BranchDialog.None) }
     val label = stringResource(R.string.select_branch)
 
-    FilledTonalButton(
-        onClick = { dialog = BranchDialog.Selection },
-        shapes = ButtonDefaults.shapes(),
-        contentPadding = ButtonDefaults.SmallContentPadding,
-        modifier = Modifier.widthIn(max = if (isCompact) 150.dp else 200.dp).semantics { contentDescription = "$label: $selectedBranch" }
-    ) {
-        Icon(painterResource(R.drawable.ic_outlined_graph_8), null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(selectedBranch, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-        Spacer(Modifier.width(4.dp))
-        Icon(painterResource(R.drawable.ic_filled_keyboard_arrow_down), null, Modifier.size(18.dp))
+    val select = { branch: Branch ->
+        dialog = BranchDialog.None
+        actions.onSelected(branch)
+    }
+
+    // The menu of larger screens is anchored to the button.
+    Box {
+        FilledTonalButton(
+            onClick = { dialog = BranchDialog.Selection },
+            shapes = ButtonDefaults.shapes(),
+            contentPadding = ButtonDefaults.SmallContentPadding,
+            modifier = Modifier.widthIn(max = if (isCompact) 150.dp else 200.dp).semantics { contentDescription = "$label: $selectedBranch" }
+        ) {
+            Icon(painterResource(R.drawable.ic_outlined_graph_8), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(selectedBranch, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+            Spacer(Modifier.width(4.dp))
+            Icon(painterResource(R.drawable.ic_filled_keyboard_arrow_down), null, Modifier.size(18.dp))
+        }
+        if (!isCompact) {
+            BranchMenu(
+                expanded = dialog == BranchDialog.Selection,
+                branches = branches,
+                selectedBranch = selectedBranch,
+                hiddenBranches = actions.hidden,
+                onDismiss = { dialog = BranchDialog.None },
+                onBranchSelected = select,
+                onDeleteBranches = { dialog = BranchDialog.MultipleDeletion(it) },
+                onCreateBranch = { dialog = BranchDialog.Creation },
+                onHiddenChange = actions.onHiddenChange
+            )
+        }
     }
 
     when (val current = dialog) {
         BranchDialog.None -> {}
-        BranchDialog.Selection -> BranchSelectorDialog(
+        BranchDialog.Selection -> if (isCompact) BranchSheet(
             branches = branches,
             selectedBranch = selectedBranch,
+            hiddenBranches = actions.hidden,
             onDismiss = { dialog = BranchDialog.None },
-            onBranchSelected = {
-                dialog = BranchDialog.None
-                actions.onSelected(it)
-            },
+            onBranchSelected = select,
             onDeleteBranch = { dialog = BranchDialog.Deletion(it) },
             onCreateBranch = { dialog = BranchDialog.Creation },
-            isCompact = isCompact,
-            hiddenBranches = actions.hidden,
             onHiddenChange = actions.onHiddenChange
         )
 
@@ -157,10 +176,20 @@ private fun BranchButton(branches: List<Branch>, selectedBranch: String, actions
 
         is BranchDialog.Deletion -> BranchDeletionConfirmDialog(
             branch = current.branch,
+            currentBranch = selectedBranch,
             onDismiss = { dialog = BranchDialog.Selection },
             onConfirm = { deleteRemote, force ->
                 dialog = BranchDialog.None
                 actions.onDeleted(current.branch, deleteRemote, force)
+            }
+        )
+
+        is BranchDialog.MultipleDeletion -> BranchesDeletionConfirmDialog(
+            branches = current.branches,
+            onDismiss = { dialog = BranchDialog.None },
+            onConfirm = { force ->
+                dialog = BranchDialog.None
+                actions.onDeletedMany(current.branches, force)
             }
         )
     }

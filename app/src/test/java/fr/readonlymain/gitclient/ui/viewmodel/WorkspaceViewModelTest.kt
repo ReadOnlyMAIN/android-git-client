@@ -69,6 +69,24 @@ class WorkspaceViewModelTest {
     }
     //endregion
 
+    @Test
+    fun `deleting several branches only reaches the server for those that are nowhere else`() = runTest {
+        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+        runCurrent()
+
+        viewModel.onBranchesDeleted(
+            listOf(
+                Branch("local", isLocal = true, isRemote = false),
+                Branch("both", isLocal = true, isRemote = true),
+                Branch("server", isLocal = false, isRemote = true)
+            ),
+            forceDelete = false
+        )
+        runCurrent()
+
+        assertThat(fakeRepository.deletions).containsExactly("local" to false, "both" to false, "server" to true)
+    }
+
     //region Repository & Branch Selection
     @Test
     fun `onRepositorySelected should update current repo and refresh data`() = runTest {

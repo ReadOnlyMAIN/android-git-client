@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.DiffSource
+import fr.readonlymain.gitclient.data.model.MergeMethod
+import fr.readonlymain.gitclient.data.model.MergeOutcome
 import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.UiEvent
@@ -327,6 +329,38 @@ class WorkspaceViewModel @Inject constructor(
             val result = gitRepository.deleteBranch(path, branch, credentialsPreferences.credentialsFlow.first(), deleteRemote, forceDelete)
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.branch_deleted, branch.name)))
+        }
+    }
+
+    fun onMerge(branch: Branch, method: MergeMethod) {
+        action { path, generation ->
+            val result = gitRepository.merge(path, branch, method, gitConfigPreferences.gitConfigurationFlow.first())
+            // A merge that was undone can still have left the index changed.
+            refreshAfterOperation(result.map { }) { refresh(path, generation) }
+            val current = state.value.branchName
+            events.send(
+                when (result.getOrThrow()) {
+                    MergeOutcome.UP_TO_DATE -> UiEvent.Info(UiText.Res(R.string.merge_up_to_date, branch.name))
+                    MergeOutcome.SQUASHED -> UiEvent.Success(UiText.Res(R.string.merge_squashed, branch.name))
+                    else -> UiEvent.Success(UiText.Res(R.string.merged, branch.name, current))
+                }
+            )
+        }
+    }
+
+    /** Deletes local branches, and from the server those that only exist there. */
+    fun onBranchesDeleted(branches: List<Branch>, forceDelete: Boolean) {
+        action { path, generation ->
+            val credentials = credentialsPreferences.credentialsFlow.first()
+            val failures = branches.mapNotNull { branch ->
+                gitRepository.deleteBranch(path, branch, credentials, !branch.isLocal, forceDelete)
+                    .exceptionOrNull()?.let { branch.name to it }
+            }
+            val result = failures.firstOrNull()?.let { (name, error) ->
+                Result.failure(Exception("$name: ${error.localizedMessage}", error))
+            } ?: Result.success(Unit)
+            refreshAfterOperation(result) { refresh(path, generation) }
+            events.send(UiEvent.Success(UiText.Res(R.string.branches_deleted, branches.size)))
         }
     }
 

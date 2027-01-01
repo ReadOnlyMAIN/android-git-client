@@ -112,7 +112,20 @@ The app states what will be lost before resetting.
 
 ### Branches
 
-The branch selector switches branches and creates them from any existing one. Selecting a remote branch creates a local branch that tracks it. The current branch cannot be deleted. Deleting a branch that only exists on the remote, or ticking **Also delete remote branch**, **deletes it on the server**.
+The branch button opens the branch list: a sheet on a phone, a menu on a larger screen. It switches branches and creates new ones from any existing one. Selecting a remote branch creates a local branch that tracks it. The current branch cannot be deleted. On a larger screen, **Delete branches…** removes several at once. Deleting a branch that only exists on the remote, or ticking **Also delete**, **deletes it on the server**.
+
+### Merge a branch
+
+In the graph of all branches, tap a branch chip and choose **Merge into current branch**:
+
+| Method | Effect |
+|---|---|
+| Fast-forward if possible | Moves the current branch forward; creates a merge commit only when needed |
+| Always merge commit | Keeps the branch visible in the history |
+| Fast-forward only | Does nothing if a merge commit would be needed |
+| Squash | Brings the changes in, ready to commit |
+
+A merge that would conflict, or overwrite uncommitted changes, is cancelled and reported.
 
 ### Merge conflicts
 
@@ -145,7 +158,7 @@ Clone, fetch, pull and push continue when you leave the app, with a progress not
 
 * **No Git LFS and no submodules:** LFS files are not downloaded and submodules are not cloned. Check this for game projects that store assets with LFS.
 * No creation of a new empty repository, and no adding of remotes.
-* No merging or rebasing of a chosen branch, cherry-pick, revert, stash, tags or force push.
+* No rebasing, no conflict resolution when merging a chosen branch, no cherry-pick, revert, stash, tags or force push.
 * No conflict editor.
 * Plain `http://` remotes do not work: use HTTPS or SSH.
 * Diffs are not shown for binary files or files over 1 MB, and long diffs are cut after 2,000 lines.

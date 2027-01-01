@@ -62,7 +62,7 @@ A Material 3 Expressive redesign of the whole app for phones and tablets, in por
 | 2. Workspace | Phone and tablet layouts, toolbar, commit fields, tree view of changed files, filters. Fix the tablet defects: "Unstaged" wrapping letter by letter in portrait, "Settings" clipped in the navigation rail | 🟢 Implemented — checked on a Galaxy S22 and a tablet emulator; the view switch button comes with lot 4 |
 | 3. Branch view | History grouped by day, expandable merges, commits to push and to pull | 🟢 Implemented — checked on a Galaxy S22 and a tablet emulator |
 | 4. All branches view | Load every branch, draw the graph, highlight or hide branches, optional compact mode | 🟢 Implemented — checked on a Galaxy S22 and a tablet emulator |
-| 5. Actions | Branches, reset, commit details, discarding changes | 🔴 Planned |
+| 5. Actions | Branches, reset, commit details, discarding changes, merging a branch | 🟢 Implemented — checked on a tablet emulator, at tablet and phone sizes; Galaxy S22 check after the whole redesign |
 | 6. Files | Diffs without the 2,000-line limit, file previews | 🔴 Planned |
 | 7. Other screens | Repositories, settings, progress and messages | 🔴 Planned |
 | 8. Conflicts | Conflict resolution per file and merge commit. May move to a later version to release v0.2 earlier | 🔴 Planned |
