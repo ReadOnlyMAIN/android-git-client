@@ -56,25 +56,23 @@ import fr.readonlymain.gitclient.ui.theme.LocalGitColors
 /** Provided at the root of the app, from the user's setting. */
 val LocalCompactGraph = compositionLocalOf { false }
 
-/** The color of each branch of the graph: the primary one for the current branch. */
-class BranchColors(private val current: String, names: List<String>, private val primary: Color,
-                   private val others: List<Color>, private val unknown: Color) {
-    private val order = names.filter { it != current }.sorted().withIndex().associate { it.value to it.index }
+/** The color of each branch of the graph, from the slot it was given in the repository. */
+class BranchColors(private val slots: Map<String, Int>, private val palette: List<Color>, private val unknown: Color) {
+    fun knows(name: String) = name in slots
 
-    operator fun get(name: String?): Color = when {
-        name == current -> primary
-        name == null -> unknown
+    operator fun get(name: String?): Color = when (name) {
+        null -> unknown
         // A merged branch that no longer exists still gets a stable color.
-        else -> others[(order[name] ?: name.hashCode()).mod(others.size)]
+        else -> palette[(slots[name] ?: name.hashCode()).mod(palette.size)]
     }
 }
 
 @Composable
-fun rememberBranchColors(current: String, names: List<String>): BranchColors {
+fun rememberBranchColors(slots: Map<String, Int>): BranchColors {
     val scheme = MaterialTheme.colorScheme
     val others = LocalGitColors.current.branches
-    return remember(current, names, scheme.primary, others) {
-        BranchColors(current, names, scheme.primary, others, scheme.outline)
+    return remember(slots, scheme.primary, others) {
+        BranchColors(slots, listOf(scheme.primary) + others, scheme.outline)
     }
 }
 
@@ -114,7 +112,7 @@ fun GraphItem(
                 fun draw(segment: GraphSegment, startY: Float, endY: Float) {
                     val from = Offset(laneOffset(segment.from).toPx(), startY)
                     val to = Offset(laneOffset(segment.to).toPx(), endY)
-                    val strong = segment.branch == (highlighted ?: format.currentBranch)
+                    val strong = if (highlighted != null) segment.branch == highlighted else segment.current
                     val path = Path().apply {
                         moveTo(from.x, from.y)
                         if (from.x == to.x) lineTo(to.x, to.y)
@@ -160,7 +158,8 @@ fun GraphItem(
             )
             Row(horizontalArrangement = spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val tip = commit.branches.find { it == format.currentBranch } ?: commit.branches.firstOrNull()
-                if (tip != null) BranchLabel(commit.branches, format.currentBranch, colors[row.branch])
+                // The label takes the color of the branch it names, as its chip does.
+                if (tip != null) BranchLabel(commit.branches, format.currentBranch, colors[tip.takeIf(colors::knows) ?: row.branch])
                 // In the compact graph, the arrow of the node says it already.
                 if (!compact) SyncLabel(commit.status, format.hasRemote)
                 Text(

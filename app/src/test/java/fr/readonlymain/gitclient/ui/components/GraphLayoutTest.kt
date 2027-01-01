@@ -40,6 +40,22 @@ class GraphLayoutTest {
         assertContinuous(rows)
     }
 
+    @Test fun `a checkout changes which line is strong, not which branch each line belongs to`() {
+        val commits = listOf(
+            commit("b1", "m2", branches = listOf("big")),
+            commit("m2", "m1", "s1", branches = listOf("main"), message = "Merge branch 'dash' into main"),
+            commit("s1", "m1", branches = listOf("dash")),
+            commit("m1")
+        )
+        val onMain = graphRows(commits, "main", emptySet())
+        val onDash = graphRows(commits, "dash", emptySet())
+
+        assertThat(onDash.map { it.branch }).isEqualTo(onMain.map { it.branch })
+        assertThat(onMain.map { it.branch }).containsExactly("big", "main", "dash", "main").inOrder()
+        assertThat(onDash[2].bottom.filter { it.current }.map { it.branch }).containsExactly("dash")
+        assertThat(onMain[2].bottom.filter { it.current }.map { it.branch }).containsExactly("main")
+    }
+
     @Test fun `a merge opens a lane for the merged branch, named by its message`() {
         val rows = rows(
             commit("merge", "m1", "s1", branches = listOf("main"), message = "Merge branch 'audio' into main"),
@@ -49,7 +65,7 @@ class GraphLayoutTest {
         )
 
         assertThat(rows[0].bottom).containsExactly(
-            GraphSegment(0, 0, "main", false), GraphSegment(0, 1, "audio", false)
+            GraphSegment(0, 0, "main", false, current = true), GraphSegment(0, 1, "audio", false)
         )
         assertThat(rows[1].branch).isEqualTo("audio")
         assertThat(rows[1].lane).isEqualTo(1)

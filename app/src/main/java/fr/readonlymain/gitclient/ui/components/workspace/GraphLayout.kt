@@ -2,10 +2,13 @@ package fr.readonlymain.gitclient.ui.components.workspace
 
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.CommitStatus
+import fr.readonlymain.gitclient.data.model.MainBranches
 import java.util.PriorityQueue
 
 /** Part of a line over half a row, from one lane to another. */
-data class GraphSegment(val from: Int, val to: Int, val branch: String?, val dotted: Boolean)
+data class GraphSegment(val from: Int, val to: Int, val branch: String?, val dotted: Boolean,
+                        /** On the line of the checked-out branch, which is drawn stronger. */
+                        val current: Boolean = false)
 
 /** A commit of the graph: its node, then the lines of the upper and lower halves of its row. */
 data class GraphRow(
@@ -21,7 +24,7 @@ data class GraphRow(
     )
 }
 
-private data class Lane(val expects: String, val branch: String?, val dotted: Boolean)
+private data class Lane(val expects: String, val branch: String?, val dotted: Boolean, val current: Boolean)
 
 /** `origin/main` and `main` are one branch of the graph. */
 fun localBranchName(name: String, remotes: Set<String>): String =
@@ -36,10 +39,18 @@ fun graphRows(commits: List<CommitInfo>, current: String, remotes: Set<String>):
     val byHash = commits.associateBy { it.commitHash }
     fun names(commit: CommitInfo) = commit.branches.map { localBranchName(it, remotes) }
 
-    // The line of the current branch keeps its name, whichever branch was drawn above it.
-    val mainline = HashSet<String>()
-    var next = commits.firstOrNull { current in it.branches }
-    while (next != null && mainline.add(next.commitHash)) next = next.parents.firstOrNull()?.let(byHash::get)
+    fun firstParents(tip: CommitInfo?): Set<String> {
+        val line = HashSet<String>()
+        var next = tip
+        while (next != null && line.add(next.commitHash)) next = next.parents.firstOrNull()?.let(byHash::get)
+        return line
+    }
+
+    // The main branch keeps its line, whichever branch was drawn above it. Names, and so colors, must
+    // not depend on the checked-out branch, which only makes its own line stronger.
+    val main = commits.firstNotNullOfOrNull { commit -> names(commit).find { it in MainBranches } }
+    val mainline = firstParents(commits.firstOrNull { main in names(it) })
+    val currentLine = firstParents(commits.firstOrNull { current in it.branches })
 
     val lanes = ArrayList<Lane?>()
     fun free(): Int = lanes.indexOf(null).takeIf { it >= 0 } ?: lanes.size.also { lanes.add(null) }
@@ -50,23 +61,24 @@ fun graphRows(commits: List<CommitInfo>, current: String, remotes: Set<String>):
         val node = incoming.firstOrNull() ?: free()
         val tips = names(commit)
         val branch = when {
-            hash in mainline || current in commit.branches -> current
+            hash in mainline -> main
             else -> lanes.getOrNull(node)?.branch ?: tips.firstOrNull()
         }
         val top = lanes.mapIndexedNotNull { index, lane ->
-            lane?.let { GraphSegment(index, if (index in incoming) node else index, it.branch, it.dotted) }
+            lane?.let { GraphSegment(index, if (index in incoming) node else index, it.branch, it.dotted, it.current) }
         }
         incoming.forEach { lanes[it] = null }
 
         val dotted = commit.status == CommitStatus.REMOTE_ONLY
         val bottom = lanes.mapIndexedNotNullTo(ArrayList()) { index, lane ->
-            lane?.let { GraphSegment(index, index, it.branch, it.dotted) }
+            lane?.let { GraphSegment(index, index, it.branch, it.dotted, it.current) }
         }
         while (lanes.size <= node) lanes.add(null)
         commit.parents.forEachIndexed { position, parent ->
             if (position == 0) {
-                lanes[node] = Lane(parent, branch, dotted)
-                bottom.add(GraphSegment(node, node, branch, dotted))
+                val strong = hash in currentLine
+                lanes[node] = Lane(parent, branch, dotted, strong)
+                bottom.add(GraphSegment(node, node, branch, dotted, strong))
             } else {
                 var target = lanes.indexOfFirst { it?.expects == parent }
                 if (target < 0) {
@@ -74,9 +86,9 @@ fun graphRows(commits: List<CommitInfo>, current: String, remotes: Set<String>):
                     // The node's own lane stays taken, even once its first parent line ends.
                     target = lanes.indices.firstOrNull { lanes[it] == null && it != node } ?: lanes.size
                     if (target == lanes.size) lanes.add(null)
-                    lanes[target] = Lane(parent, merged, dotted)
+                    lanes[target] = Lane(parent, merged, dotted, merged == current)
                 }
-                bottom.add(GraphSegment(node, target, lanes[target]?.branch, dotted))
+                bottom.add(GraphSegment(node, target, lanes[target]?.branch, dotted, lanes[target]?.current == true))
             }
         }
         while (lanes.isNotEmpty() && lanes.last() == null) lanes.removeAt(lanes.lastIndex)

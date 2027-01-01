@@ -31,4 +31,8 @@ interface RepositoriesPreferences {
     /** Branches left out of the graph of one repository. */
     fun hiddenBranchesFlow(path: String): Flow<Set<String>> = flowOf(emptySet())
     suspend fun saveHiddenBranches(path: String, branches: Set<String>) {}
+
+    /** The color given to each branch of one repository. */
+    fun branchColorsFlow(path: String): Flow<Map<String, Int>> = flowOf(emptyMap())
+    suspend fun saveBranchColors(path: String, colors: Map<String, Int>) {}
 }

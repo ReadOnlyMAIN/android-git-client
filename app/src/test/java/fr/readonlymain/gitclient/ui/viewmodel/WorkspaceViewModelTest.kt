@@ -367,6 +367,18 @@ class WorkspaceViewModelTest {
     }
 
     @Test
+    fun `a checkout keeps the color of every branch`() = runTest {
+        openWith("staged" to emptySet())
+        val colors = viewModel.uiState.value.branchColors
+
+        viewModel.onBranchSelected(Branch("develop", isLocal = true, isRemote = false))
+        runCurrent()
+
+        assertThat(viewModel.uiState.value.branchName).isEqualTo("develop")
+        assertThat(viewModel.uiState.value.branchColors).containsAtLeastEntriesIn(colors)
+    }
+
+    @Test
     fun `a checkout is shown as running until the workspace is read again`() = runTest {
         openWith("staged" to emptySet())
         val hold = CompletableDeferred<Unit>()
