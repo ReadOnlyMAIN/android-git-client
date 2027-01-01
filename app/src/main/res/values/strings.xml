@@ -288,13 +288,8 @@
     <string name="only_on_remote_warning">%1$s only exists on %2$s: it will be removed from the server.</string>
     <string name="branches_deleted">%1$d branches deleted</string>
     <string name="merge_into_current">Merge into current branch</string>
-    <string name="merge_title">Merge %1$s into %2$s?</string>
-    <string name="merge_fast_forward">Fast-forward if possible</string>
     <string name="merge_fast_forward_explanation">Create a merge commit only when needed.</string>
-    <string name="merge_commit_always">Always merge commit</string>
     <string name="merge_commit_always_explanation">Keep the branch visible in the history.</string>
-    <string name="merge_fast_forward_only">Fast-forward only</string>
-    <string name="merge_fast_forward_only_explanation">Stop if a merge commit is needed.</string>
     <string name="merge_squash">Squash</string>
     <string name="merge_squash_explanation">Bring the changes in, ready to commit.</string>
     <string name="merge_action">Merge</string>
@@ -439,4 +434,25 @@
     <string name="no_keys">No keys</string>
     <string name="no_files">No files</string>
     <string name="no_changed_files">No changed files</string>
+    <string name="merge_branch">Merge branch</string>
+    <string name="merge_checking">Checking for conflicts</string>
+    <string name="merge_no_conflicts">No conflicts expected</string>
+    <plurals name="merge_conflicts_expected">
+        <item quantity="one">Conflicts expected in %d file</item>
+        <item quantity="other">Conflicts expected in %d files</item>
+    </plurals>
+    <string name="merge_already">Already merged</string>
+    <string name="merge_creates_commit">creates a merge commit</string>
+    <string name="merge_moves_forward">fast-forward possible</string>
+    <string name="merge_method">Method</string>
+    <string name="merge_commit_detail">Keeps both histories</string>
+    <string name="merge_squash_detail">One new commit, branch not linked</string>
+    <string name="merge_squash_impossible">Not possible with conflicts</string>
+    <string name="merge_forward_detail">Moves %1$s forward</string>
+    <string name="merge_forward_impossible">Not possible: %1$s has moved</string>
+    <string name="merge_message">Merge commit message</string>
+    <string name="merge_delete">Delete %1$s</string>
+    <string name="merge_delete_detail">After the merge</string>
+    <string name="merge_delete_squash">By force: a squash does not link the branch</string>
+    <string name="merge_delete_conflicts">Not before the conflicts are resolved</string>
 </resources>

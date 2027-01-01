@@ -12,3 +12,13 @@ enum class MergeMethod {
 }
 
 enum class MergeOutcome { UP_TO_DATE, FAST_FORWARDED, MERGED, SQUASHED, CONFLICTS }
+
+/** What merging a branch would do, worked out without touching any file. */
+data class MergePreview(
+    val commits: Int,
+    val files: Int,
+    /** The number of files that would conflict. */
+    val conflicts: Int,
+    val fastForward: Boolean,
+    val upToDate: Boolean
+)

@@ -1,7 +1,6 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
 import fr.readonlymain.gitclient.data.model.Branch
-import fr.readonlymain.gitclient.data.model.MergeMethod
 import androidx.compose.foundation.lazy.items
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
@@ -55,7 +54,7 @@ fun WorkspaceHistory(
     onExpandMerge: (String) -> Unit = {},
     onCheckoutBranch: (Branch) -> Unit = {},
     onHiddenChange: (Set<String>) -> Unit = {},
-    onMerge: (Branch, MergeMethod) -> Unit = { _, _ -> },
+    onMerge: (Branch) -> Unit = {},
     /** The commit whose details are shown beside the history. */
     selectedCommit: String? = null
 ) {
@@ -96,18 +95,6 @@ fun WorkspaceHistory(
         }
         val names = remember(state.branches) { state.branches.map { it.name }.distinct() }
         val colors = rememberBranchColors(state.branchName, names)
-        var merging by rememberSaveable { mutableStateOf<String?>(null) }
-        state.branches.find { it.name == merging }?.let { source ->
-            MergeDialog(
-                source = source.name,
-                target = state.branchName,
-                onDismiss = { merging = null },
-                onConfirm = { method ->
-                    merging = null
-                    onMerge(source, method)
-                }
-            )
-        }
         if (state.showAllBranches) {
             val shown = names.filter { it == state.branchName || it !in state.hiddenBranches }
                 .sortedBy { it != state.branchName }
@@ -121,7 +108,7 @@ fun WorkspaceHistory(
                 actions = GraphActions(
                     onHighlight = { picked = it },
                     onCheckout = { name -> state.branches.find { it.name == name }?.let(onCheckoutBranch) },
-                    onMerge = if (state.status.operationInProgress) null else { name -> merging = name },
+                    onMerge = if (state.status.operationInProgress) null else { name -> state.branches.find { it.name == name }?.let(onMerge) },
                     onHiddenChange = onHiddenChange
                 )
             )

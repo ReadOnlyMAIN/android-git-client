@@ -11,6 +11,7 @@ import fr.readonlymain.gitclient.data.model.BlockChoice
 import fr.readonlymain.gitclient.data.model.ConflictSide
 import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
+import fr.readonlymain.gitclient.data.model.MergePreview
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -412,15 +413,16 @@ class DefaultGitRepository(
         repoPath: String,
         branch: Branch,
         method: MergeMethod,
-        identity: GitConfig
+        identity: GitConfig,
+        message: String?
     ): Result<MergeOutcome> = withContext(Dispatchers.IO) {
         try {
             Git.open(File(repoPath)).use { git ->
                 Result.success(
-                    git.mergeBranch(branch, method, identity) {
+                    git.mergeBranch(branch, method, identity, abort = {
                         abortMerge(it)
                         it.repository.writeSquashCommitMsg(null)
-                    }
+                    }, message = message)
                 )
             }
         } catch (e: Exception) {
@@ -834,6 +836,9 @@ class DefaultGitRepository(
         e.preserveCancellation()
         Result.failure(e)
     }
+
+    override suspend fun previewMerge(repoPath: String, branch: Branch): MergePreview =
+        withGit(repoPath) { previewMerge(branch) }
 
     override suspend fun getMergeState(repoPath: String): MergeState? = withGit(repoPath) { readMergeState() }
 

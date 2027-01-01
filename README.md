@@ -129,14 +129,15 @@ The branch button opens the branch list: a sheet on a phone, a menu on a larger 
 
 In the graph of all branches, tap a branch chip and choose **Merge into current branch**:
 
+The window tells whether conflicts are expected, before anything changes.
+
 | Method | Effect |
 |---|---|
-| Fast-forward if possible | Moves the current branch forward; creates a merge commit only when needed |
-| Always merge commit | Keeps the branch visible in the history |
-| Fast-forward only | Does nothing if a merge commit would be needed |
-| Squash | Brings the changes in, ready to commit |
+| Merge commit | Keeps both histories, with the message you write |
+| Squash | Brings the changes in, ready to commit; not offered when conflicts are expected |
+| Fast-forward | Moves the current branch forward; only when it has not moved |
 
-A merge that would overwrite uncommitted changes is cancelled and reported; one that conflicts is left in progress (see below).
+The default method is chosen in **Settings**. **Delete** removes the merged local branch afterwards; after a squash it is deleted by force, as its commits are not linked. A merge that would overwrite uncommitted changes is cancelled and reported; one that conflicts is left in progress (see below).
 
 ### Merge conflicts
 

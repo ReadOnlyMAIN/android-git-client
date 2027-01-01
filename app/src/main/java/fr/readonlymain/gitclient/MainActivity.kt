@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient
 
+import fr.readonlymain.gitclient.ui.components.LocalWideWindow
 import fr.readonlymain.gitclient.ui.components.workspace.LocalCompactGraph
 import fr.readonlymain.gitclient.ui.components.workspace.LocalDefaultMergeMethod
 import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
@@ -95,7 +96,8 @@ class MainActivity : ComponentActivity() {
                 LocalDownloadAvatars provides (settings.showAvatars == true),
                 LocalFetchedRepositories provides autoFetch.fetchedRepositories,
                 LocalCompactGraph provides settings.compactGraph,
-                LocalDefaultMergeMethod provides settings.mergeMethod
+                LocalWideWindow provides !isCompact,
+                    LocalDefaultMergeMethod provides settings.mergeMethod
             ) {
                 GitClientTheme(themeMode = themeMode) {
 

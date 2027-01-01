@@ -6,6 +6,7 @@ import fr.readonlymain.gitclient.data.model.BlockChoice
 import fr.readonlymain.gitclient.data.model.ConflictSide
 import fr.readonlymain.gitclient.data.model.FileConflict
 import fr.readonlymain.gitclient.data.model.MergeState
+import fr.readonlymain.gitclient.data.model.MergePreview
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.transfer.Transfer
 import fr.readonlymain.gitclient.transfer.TransferKind
@@ -30,6 +31,8 @@ data class WorkspaceUiState(
     val status: RepositoryStatus = RepositoryStatus(),
     /** The files that go into the next commit. */
     val selected: Set<String> = emptySet(),
+    /** The branch about to be merged, while the way to do it is chosen. */
+    val mergeDraft: MergeDraft? = null,
     /** The merge in progress; null outside one. */
     val merge: MergeState? = null,
     /** The settled conflicts were reviewed: what is left is to commit the merge. */
@@ -94,3 +97,6 @@ data class ConflictViewState(
 
 /** [remote] is the remote branch exchanged with, such as origin/main, when it is known. */
 data class TransferResult(val kind: TransferKind, val remote: String?)
+
+/** [preview] is null while it is being worked out. */
+data class MergeDraft(val branch: Branch, val preview: MergePreview? = null)

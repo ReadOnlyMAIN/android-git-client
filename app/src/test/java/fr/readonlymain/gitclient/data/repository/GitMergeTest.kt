@@ -86,6 +86,30 @@ class GitMergeTest {
         }
     }
 
+    @Test fun `a merge is foreseen without touching anything`() = runTest {
+        val directory = branches(diverged = true, conflicting = true)
+        val before = head(directory).name
+
+        val preview = repository.previewMerge(directory.path, feature)
+
+        assertThat(preview.conflicts).isEqualTo(1)
+        assertThat(preview.fastForward).isFalse()
+        assertThat(preview.commits).isEqualTo(1)
+        assertThat(preview.files).isEqualTo(1)
+        assertThat(head(directory).name).isEqualTo(before)
+        assertThat(repository.getRepoStatus(directory.path).conflicts).isEmpty()
+    }
+
+    @Test fun `a typed message is kept through conflicts`() = runTest {
+        val directory = branches(diverged = true, conflicting = true)
+
+        repository.merge(directory.path, feature, MergeMethod.MERGE_COMMIT, identity, "my message").getOrThrow()
+
+        val state = repository.getMergeState(directory.path)!!
+        assertThat(state.message).isEqualTo("my message")
+        assertThat(state.incoming).isEqualTo(feature.name)
+    }
+
     @Test fun `conflicts of a merge are left to be resolved`() = runTest {
         val directory = branches(diverged = true, conflicting = true)
 
