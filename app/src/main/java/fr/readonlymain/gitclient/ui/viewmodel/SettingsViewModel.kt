@@ -56,7 +56,8 @@ data class SettingsUiState(
     val isSaving: Boolean = false,
     /** Null until read: no picture must be requested before knowing the user's choice. */
     val showAvatars: Boolean? = null,
-    val sync: SyncSettings = SyncSettings()
+    val sync: SyncSettings = SyncSettings(),
+    val compactGraph: Boolean = false
 )
 
 @HiltViewModel
@@ -94,6 +95,9 @@ class SettingsViewModel @Inject constructor(
         }
         observe(themePreferences.getTheme(), R.string.error_read_theme_preferences) { theme ->
             state.update { it.copy(theme = theme) }
+        }
+        observe(themePreferences.getCompactGraph(), R.string.error_read_theme_preferences) { compact ->
+            state.update { it.copy(compactGraph = compact) }
         }
         observe(themePreferences.getShowAvatars(), R.string.error_read_avatar_preference) { show ->
             state.update { it.copy(showAvatars = show) }
@@ -158,6 +162,9 @@ class SettingsViewModel @Inject constructor(
         }
 
     fun setTheme(theme: ThemeMode) = write(R.string.error_save_theme_preference) { themePreferences.setTheme(theme) }
+
+    fun setCompactGraph(compact: Boolean) =
+        write(R.string.error_save_theme_preference) { themePreferences.setCompactGraph(compact) }
 
     fun setShowAvatars(show: Boolean) =
         write(R.string.error_save_avatar_preference) { themePreferences.setShowAvatars(show) }

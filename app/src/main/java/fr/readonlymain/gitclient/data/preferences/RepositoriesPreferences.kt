@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.preferences
 
+import kotlinx.coroutines.flow.flowOf
 import fr.readonlymain.gitclient.data.model.Repository
 import kotlinx.coroutines.flow.Flow
 
@@ -18,4 +19,12 @@ interface RepositoriesPreferences {
     suspend fun resetSelectedRepo()
     suspend fun resetSelectedBranch()
     suspend fun saveCloneDirectory(path: String?)
+
+    /** Whether the history shows every branch instead of the current one. */
+    val showAllBranchesFlow: Flow<Boolean> get() = flowOf(false)
+    suspend fun saveShowAllBranches(show: Boolean) {}
+
+    /** Branches left out of the graph of one repository. */
+    fun hiddenBranchesFlow(path: String): Flow<Set<String>> = flowOf(emptySet())
+    suspend fun saveHiddenBranches(path: String, branches: Set<String>) {}
 }

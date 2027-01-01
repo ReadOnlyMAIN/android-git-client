@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import fr.readonlymain.gitclient.data.model.Branch
+import androidx.compose.foundation.lazy.items
 import java.time.format.DateTimeFormatter
 import java.time.ZoneId
 import java.time.LocalDate
@@ -49,14 +51,16 @@ fun WorkspaceHistory(
     onLoadMore: () -> Unit,
     onShowCommit: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onExpandMerge: (String) -> Unit = {}
+    onExpandMerge: (String) -> Unit = {},
+    onCheckoutBranch: (Branch) -> Unit = {},
+    onHiddenChange: (Set<String>) -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = spacedBy(2.dp)) {
         if (state.status.operationInProgress) {
             MergeInProgressBanner(state.status.conflicts.size, onAbortOperation)
         }
 
-        val commits = state.commits
+        val commits = if (state.showAllBranches) state.graph else state.commits
 
         // Keyed items keep the first visible commit in place, which would hide a new one above it.
         val listState = rememberLazyListState()
@@ -73,12 +77,55 @@ fun WorkspaceHistory(
         val days = remember(commits, format.zone) { historyDays(commits, format.zone) }
         var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
 
+        val compact = LocalCompactGraph.current
+        var picked by rememberSaveable { mutableStateOf<String?>(null) }
+        // A branch that gets hidden or deleted must not keep the others faded.
+        val highlighted = picked?.takeIf { name ->
+            name == state.branchName || name !in state.hiddenBranches && state.branches.any { it.name == name }
+        }
+        val remotes = remember(state.branches) {
+            state.branches.mapNotNull { it.remoteRef?.removePrefix("refs/remotes/")?.substringBefore('/') }.toSet()
+        }
+        val rows = remember(state.showAllBranches, commits, state.branchName, remotes) {
+            if (state.showAllBranches) graphRows(commits, state.branchName, remotes) else emptyList()
+        }
+        val names = remember(state.branches) { state.branches.map { it.name }.distinct() }
+        val colors = rememberBranchColors(state.branchName, names)
+        if (state.showAllBranches) {
+            val shown = names.filter { it == state.branchName || it !in state.hiddenBranches }
+                .sortedBy { it != state.branchName }
+            BranchChips(
+                branches = shown,
+                // A deleted branch must not stay counted as hidden.
+                hidden = state.hiddenBranches.filterTo(mutableSetOf()) { it in names && it != state.branchName },
+                current = state.branchName,
+                highlighted = highlighted,
+                colors = colors,
+                actions = GraphActions(
+                    onHighlight = { picked = it },
+                    onCheckout = { name -> state.branches.find { it.name == name }?.let(onCheckoutBranch) },
+                    onHiddenChange = onHiddenChange
+                )
+            )
+        }
+
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = spacedBy(2.dp)
+            // Rows of the graph touch, so that their lines join.
+            verticalArrangement = spacedBy(if (state.showAllBranches) 0.dp else 2.dp)
         ) {
-            days.forEach { day ->
+            items(rows, key = { it.commit.commitHash }) { row ->
+                GraphItem(
+                    row = row,
+                    format = format,
+                    colors = colors,
+                    highlighted = highlighted,
+                    compact = compact,
+                    onClick = { onShowCommit(row.commit.commitHash) }
+                )
+            }
+            if (!state.showAllBranches) days.forEach { day ->
                 item(key = "day-${day.date}") { DayHeader(day.date) }
                 itemsIndexed(day.entries, key = { _, entry -> entry.commit.commitHash }) { index, entry ->
                     val hash = entry.commit.commitHash

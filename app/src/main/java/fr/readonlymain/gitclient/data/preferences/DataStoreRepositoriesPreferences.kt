@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.data.preferences
 
+import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,6 +29,7 @@ class DataStoreRepositoriesPreferences @Inject constructor(
 ) : RepositoriesPreferences {
     companion object {
         private val REPOSITORIES_KEY = stringPreferencesKey("repositories_json")
+        private val SHOW_ALL_BRANCHES_KEY = booleanPreferencesKey("show_all_branches")
         private val SELECTED_REPO_KEY = stringPreferencesKey("selected_repo")
         private val SELECTED_BRANCH_KEY = stringPreferencesKey("selected_branch")
         private val CLONE_DIRECTORY_KEY = stringPreferencesKey("clone_directory")
@@ -46,6 +50,22 @@ class DataStoreRepositoriesPreferences @Inject constructor(
         context.dataStore.data.map { it[SELECTED_REPO_KEY] }
     override val cloneDirectoryFlow: Flow<String?> =
         context.dataStore.data.map { it[CLONE_DIRECTORY_KEY] }
+
+    override val showAllBranchesFlow: Flow<Boolean> =
+        context.dataStore.data.map { it[SHOW_ALL_BRANCHES_KEY] ?: false }
+
+    override suspend fun saveShowAllBranches(show: Boolean) {
+        context.dataStore.edit { it[SHOW_ALL_BRANCHES_KEY] = show }
+    }
+
+    private fun hiddenKey(path: String) = stringSetPreferencesKey("hidden_branches:" + canonicalRepositoryPath(path))
+
+    override fun hiddenBranchesFlow(path: String): Flow<Set<String>> =
+        context.dataStore.data.map { it[hiddenKey(path)].orEmpty() }
+
+    override suspend fun saveHiddenBranches(path: String, branches: Set<String>) {
+        context.dataStore.edit { it[hiddenKey(path)] = branches }
+    }
 
     override suspend fun saveCloneDirectory(path: String?) {
         context.dataStore.edit { preferences ->

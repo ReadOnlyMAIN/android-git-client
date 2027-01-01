@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient
 
+import fr.readonlymain.gitclient.ui.components.workspace.LocalCompactGraph
 import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
 import fr.readonlymain.gitclient.ui.components.HostKeyDialog
 import fr.readonlymain.gitclient.sync.AutoFetch
@@ -91,7 +92,8 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(
                 LocalDownloadAvatars provides (settings.showAvatars == true),
-                LocalFetchedRepositories provides autoFetch.fetchedRepositories
+                LocalFetchedRepositories provides autoFetch.fetchedRepositories,
+                LocalCompactGraph provides settings.compactGraph
             ) {
                 GitClientTheme(themeMode = themeMode) {
 

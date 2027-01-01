@@ -94,6 +94,10 @@ fun WorkspaceScreen(
 
     val hasRepository = state.repositoryPath != null
     val branchActions = BranchActions(
+        showAllBranches = state.showAllBranches,
+        hidden = state.hiddenBranches,
+        onShowAllBranches = viewModel::onShowAllBranches,
+        onHiddenChange = viewModel::onHiddenBranchesChange,
         onSelected = viewModel::onBranchSelected,
         onCreated = viewModel::onBranchCreated,
         onDeleted = viewModel::onBranchDeleted
@@ -115,6 +119,8 @@ fun WorkspaceScreen(
             onAbortOperation = viewModel::onAbortOperation,
             onLoadMore = viewModel::onLoadMoreHistory,
             onShowCommit = viewModel::onShowCommit,
+            onCheckoutBranch = viewModel::onBranchSelected,
+            onHiddenChange = viewModel::onHiddenBranchesChange,
             onExpandMerge = viewModel::onExpandMerge,
             modifier = modifier
         )

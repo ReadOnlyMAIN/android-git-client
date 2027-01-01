@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -52,12 +54,17 @@ data class TransferActions(
 )
 
 data class BranchActions(
+    val showAllBranches: Boolean,
+    val hidden: Set<String>,
+    val onShowAllBranches: (Boolean) -> Unit,
+    val onHiddenChange: (Set<String>) -> Unit,
     val onSelected: (Branch) -> Unit,
     val onCreated: (String, Branch, Boolean) -> Unit,
     val onDeleted: (Branch, Boolean, Boolean) -> Unit
 )
 
 /** The repository name and its branch, on one line. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WorkspaceHeader(
     repositoryName: String,
@@ -67,7 +74,7 @@ fun WorkspaceHeader(
     isCompact: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier, horizontalArrangement = spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             repositoryName,
             style = MaterialTheme.typography.headlineSmall,
@@ -76,6 +83,21 @@ fun WorkspaceHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
+        FilledTonalIconToggleButton(
+            checked = actions.showAllBranches,
+            onCheckedChange = actions.onShowAllBranches,
+            shapes = IconButtonDefaults.toggleableShapes(),
+            colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_outlined_all_branches),
+                stringResource(R.string.show_all_branches),
+                Modifier.size(20.dp)
+            )
+        }
         BranchButton(branches, selectedBranch, actions, isCompact)
     }
 }
@@ -97,7 +119,7 @@ private fun BranchButton(branches: List<Branch>, selectedBranch: String, actions
         onClick = { dialog = BranchDialog.Selection },
         shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.SmallContentPadding,
-        modifier = Modifier.widthIn(max = 200.dp).semantics { contentDescription = "$label: $selectedBranch" }
+        modifier = Modifier.widthIn(max = if (isCompact) 150.dp else 200.dp).semantics { contentDescription = "$label: $selectedBranch" }
     ) {
         Icon(painterResource(R.drawable.ic_outlined_graph_8), null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
@@ -118,7 +140,9 @@ private fun BranchButton(branches: List<Branch>, selectedBranch: String, actions
             },
             onDeleteBranch = { dialog = BranchDialog.Deletion(it) },
             onCreateBranch = { dialog = BranchDialog.Creation },
-            isCompact = isCompact
+            isCompact = isCompact,
+            hiddenBranches = actions.hidden,
+            onHiddenChange = actions.onHiddenChange
         )
 
         BranchDialog.Creation -> BranchCreationConfirmDialog(

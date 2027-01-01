@@ -43,7 +43,9 @@ fun BranchSelectorDialog(
     onBranchSelected: (Branch) -> Unit,
     onDeleteBranch: (Branch) -> Unit,
     onCreateBranch: () -> Unit,
-    isCompact: Boolean = false
+    isCompact: Boolean = false,
+    hiddenBranches: Set<String> = emptySet(),
+    onHiddenChange: (Set<String>) -> Unit = {}
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -170,6 +172,26 @@ fun BranchSelectorDialog(
                                     thickness = 1.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant
                                 )
+                                // The current branch is always part of the graph.
+                                val hidden = !isSelected && branch.name in hiddenBranches
+                                IconButton(
+                                    onClick = {
+                                        onHiddenChange(
+                                            if (hidden) hiddenBranches - branch.name else hiddenBranches + branch.name
+                                        )
+                                    },
+                                    enabled = !isSelected
+                                ) {
+                                    Icon(
+                                        painterResource(
+                                            if (hidden) R.drawable.ic_outlined_visibility_off
+                                            else R.drawable.ic_outlined_visibility
+                                        ),
+                                        contentDescription = stringResource(
+                                            if (hidden) R.string.show_branch else R.string.hide_branch, branch.name
+                                        )
+                                    )
+                                }
                                 IconButton(
                                     onClick = { onDeleteBranch(branch) },
                                     enabled = !isSelected

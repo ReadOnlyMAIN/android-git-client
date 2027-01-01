@@ -269,4 +269,17 @@
         <item quantity="one">%d file changed</item>
         <item quantity="other">%d files changed</item>
     </plurals>
+    <string name="show_all_branches">Show all branches</string>
+    <string name="compact_graph">Compact branch graph</string>
+    <string name="compact_graph_explanation">Show dots instead of author pictures.</string>
+    <string name="highlight_branch">Highlight %1$s</string>
+    <string name="remove_highlight">Remove highlight</string>
+    <string name="check_out_branch">Check out %1$s</string>
+    <string name="hide_branch">Hide %1$s</string>
+    <string name="show_branch">Show %1$s</string>
+    <string name="show_all">Show all</string>
+    <plurals name="hidden_branches">
+        <item quantity="one">%d hidden</item>
+        <item quantity="other">%d hidden</item>
+    </plurals>
 </resources>

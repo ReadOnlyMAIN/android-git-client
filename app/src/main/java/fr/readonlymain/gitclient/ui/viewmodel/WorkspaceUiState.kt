@@ -14,6 +14,10 @@ data class WorkspaceUiState(
     val branchName: String = "",
     val branches: List<Branch> = emptyList(),
     val commits: List<CommitInfo> = emptyList(),
+    val showAllBranches: Boolean = false,
+    /** The log of every shown branch, read only while [showAllBranches]. */
+    val graph: List<CommitInfo> = emptyList(),
+    val hiddenBranches: Set<String> = emptySet(),
     /** Files changed by the merges that were expanded, by commit hash. */
     val mergeFileCounts: Map<String, Int> = emptyMap(),
     val status: RepositoryStatus = RepositoryStatus(),

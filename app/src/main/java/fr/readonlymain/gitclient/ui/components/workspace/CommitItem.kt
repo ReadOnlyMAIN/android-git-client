@@ -204,7 +204,7 @@ private fun MergedCommits(
 
 /** The subject on one line, its Conventional Commits prefix in bold. */
 @Composable
-private fun Subject(
+internal fun Subject(
     message: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.titleSmall,
@@ -245,7 +245,7 @@ private fun MergeMark(color: Color) {
 }
 
 @Composable
-private fun SyncLabel(status: CommitStatus, hasRemote: Boolean) {
+internal fun SyncLabel(status: CommitStatus, hasRemote: Boolean) {
     val colors = MaterialTheme.colorScheme
     when {
         status == CommitStatus.REMOTE_ONLY -> Label(
@@ -259,11 +259,10 @@ private fun SyncLabel(status: CommitStatus, hasRemote: Boolean) {
 
 /** The branch whose tip this is: the current one first, marked with a check. */
 @Composable
-private fun BranchLabel(branches: List<String>, current: String) {
+internal fun BranchLabel(branches: List<String>, current: String, color: Color = MaterialTheme.colorScheme.primary) {
     val name = branches.find { it == current } ?: branches.firstOrNull() ?: return
-    val colors = MaterialTheme.colorScheme
     Label(
-        name, colors.primary.copy(alpha = 0.18f), colors.primary,
+        name, color.copy(alpha = 0.18f), color,
         icon = if (name == current) R.drawable.ic_outlined_check else null,
         maxWidth = 120.dp,
         description = if (name == current) stringResource(R.string.current_branch_label, name) else null

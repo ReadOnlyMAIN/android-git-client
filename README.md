@@ -98,6 +98,8 @@ The history of the current branch is grouped by day. A merge commit unfolds the 
 | **To pull**, faded with a dotted outline | On the remote only |
 | Branch name | Last commit of that branch; a check marks the current one |
 
+The button next to the branch switches to the graph of **all branches**. Tap a branch chip above it to highlight, check out or hide that branch; the eye in the branch list hides it too. The current branch is always shown. **Settings > Compact branch graph** replaces author pictures with dots.
+
 Tap a commit to see its details and changed files, copy its hash, or use **Reset here**:
 
 | Mode | Effect |
