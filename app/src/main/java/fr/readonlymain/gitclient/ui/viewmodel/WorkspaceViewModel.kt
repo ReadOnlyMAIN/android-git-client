@@ -139,6 +139,22 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
+    fun onShowAllBranches(show: Boolean) {
+        state.value = state.value.copy(showAllBranches = show)
+        action { path, generation ->
+            repositoriesPreferences.saveShowAllBranches(show)
+            refresh(path, generation)
+        }
+    }
+
+    fun onHiddenBranchesChange(branches: Set<String>) {
+        state.value = state.value.copy(hiddenBranches = branches)
+        action { path, generation ->
+            repositoriesPreferences.saveHiddenBranches(path, branches)
+            refresh(path, generation)
+        }
+    }
+
     fun onAbortOperation() {
         action { path, generation ->
             val result = gitRepository.abortOperation(path)
@@ -487,12 +503,16 @@ class WorkspaceViewModel @Inject constructor(
             val limit = historyLimit
             val snapshot = gitRepository.readWorkspace(path, limit)
             val status = snapshot.status
+            val all = repositoriesPreferences.showAllBranchesFlow.first()
+            val hidden = repositoriesPreferences.hiddenBranchesFlow(path).first()
+            val graph = if (all) gitRepository.getGraph(path, limit, hidden) else emptyList()
             if (current(path, generation)) {
                 state.value = state.value.copy(
                     branchName = snapshot.branch,
                     branches = snapshot.branches, commits = snapshot.commits,
                     ahead = snapshot.ahead, behind = snapshot.behind,
-                    hasMoreHistory = snapshot.commits.size >= limit,
+                    showAllBranches = all, graph = graph, hiddenBranches = hidden,
+                    hasMoreHistory = (if (all) graph else snapshot.commits).size >= limit,
                     discardRequest = state.value.discardRequest.takeIf { state.value.branchName == snapshot.branch }
                 ).withStatus(status)
             }

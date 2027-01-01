@@ -23,6 +23,7 @@ class DataStoreThemePreferences @Inject constructor(
 ) : ThemePreferences {
     companion object {
         private val THEME_KEY = stringPreferencesKey("theme_mode")
+        private val COMPACT_GRAPH_KEY = booleanPreferencesKey("compact_graph")
         private val SHOW_AVATARS_KEY = booleanPreferencesKey("show_avatars")
     }
 
@@ -53,6 +54,13 @@ class DataStoreThemePreferences @Inject constructor(
         context.dataStore.edit { prefs ->
             prefs[THEME_KEY] = mode.name
         }
+    }
+
+    override fun getCompactGraph(): Flow<Boolean> =
+        context.dataStore.data.map { prefs -> prefs[COMPACT_GRAPH_KEY] ?: false }
+
+    override suspend fun setCompactGraph(compact: Boolean) {
+        context.dataStore.edit { prefs -> prefs[COMPACT_GRAPH_KEY] = compact }
     }
 
     override fun getShowAvatars(): Flow<Boolean> =

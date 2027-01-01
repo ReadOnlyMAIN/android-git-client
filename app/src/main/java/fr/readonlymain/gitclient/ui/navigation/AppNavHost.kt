@@ -72,7 +72,8 @@ fun AppNavHost(
                 sshSection = sshSection,
                 onDeleteCredential = { settingsViewModel.deleteCredential(it) },
                 onSaveGitConfig = { name, email, success -> settingsViewModel.setGitConfig(name, email, success) },
-                onShowAvatarsChange = { settingsViewModel.setShowAvatars(it) }
+                onShowAvatarsChange = { settingsViewModel.setShowAvatars(it) },
+                onCompactGraphChange = { settingsViewModel.setCompactGraph(it) }
             )
         }
     }

@@ -53,6 +53,7 @@ fun SettingsScreen(
     onDeleteCredential: (String) -> Unit,
     onSaveGitConfig: (String, String, () -> Unit) -> Unit,
     onShowAvatarsChange: (Boolean) -> Unit = {},
+    onCompactGraphChange: (Boolean) -> Unit = {},
     onSyncChange: (SyncSettings) -> Unit = {},
     sshSection: @Composable () -> Unit = {}
 ) {
@@ -122,6 +123,29 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = cardsContainerColor)
+        ) {
+            ListItem(
+                modifier = Modifier.toggleable(
+                    value = state.compactGraph,
+                    onValueChange = onCompactGraphChange,
+                    role = Role.Switch
+                ),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                supportingContent = {
+                    Text(stringResource(R.string.compact_graph_explanation), style = MaterialTheme.typography.bodySmall)
+                },
+                trailingContent = { Switch(checked = state.compactGraph, onCheckedChange = null) }
+            ) {
+                Text(stringResource(R.string.compact_graph), style = MaterialTheme.typography.bodyLarge)
             }
         }
 

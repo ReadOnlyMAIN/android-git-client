@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import java.util.concurrent.ConcurrentHashMap
 import fr.readonlymain.gitclient.data.ssh.SshAccess
 import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
 import org.eclipse.jgit.api.TransportConfigCallback
@@ -576,15 +577,15 @@ class DefaultGitRepository(
         val remoteRefs: Map<String, ObjectId>,
         val shallowCommits: Set<ObjectId>,
         val limit: Int,
+        val hidden: Set<String>?,
         val locale: Locale,
         val timeZone: TimeZone
     )
 
     private data class CachedHistory(val key: HistoryKey, val commits: List<CommitInfo>)
 
-    // Keep only the most recently read history to bound retention across repositories.
-    @Volatile
-    private var cachedHistory: CachedHistory? = null
+    // Keep only the last branch history and the last graph, to bound retention across repositories.
+    private val cachedHistory = ConcurrentHashMap<Boolean, CachedHistory>()
 
     /**
      * Returns at most [limit] commits of the branch and of the remote branches with the same name,
@@ -607,11 +608,29 @@ class DefaultGitRepository(
             }
         }
 
+    override suspend fun getGraph(repoPath: String, limit: Int, hidden: Set<String>): List<CommitInfo> =
+        withContext(Dispatchers.IO) {
+            try {
+                Git.open(File(repoPath)).use { git ->
+                    historyOf(git.repository, git.repository.branch, limit, hidden)
+                }
+            } catch (e: Exception) {
+                e.preserveCancellation()
+                throw classifyGitFailure(e)
+            }
+        }
+
     /**
      * Reads one page of the log, then finds which of its commits local and remote refs contain.
      * Both walks stop early, so the cost follows the page size rather than the whole history.
      */
-    private suspend fun historyOf(repo: Repository, branch: String, limit: Int): List<CommitInfo> {
+    /** With [hidden] null, only [branch] is logged; otherwise every branch but the hidden ones. */
+    private suspend fun historyOf(
+        repo: Repository,
+        branch: String,
+        limit: Int,
+        hidden: Set<String>? = null
+    ): List<CommitInfo> {
         val context = currentCoroutineContext()
         val locale = Locale.getDefault()
         val formatter = SimpleDateFormat("dd/MM/yyyy HH:mm", locale)
@@ -630,16 +649,22 @@ class DefaultGitRepository(
             remoteRefs = refs(Constants.R_REMOTES),
             shallowCommits = repo.objectDatabase.shallowCommits.toSet(),
             limit = limit,
+            hidden = hidden,
             locale = locale,
             timeZone = formatter.timeZone
         )
-        cachedHistory?.takeIf { it.key == key }?.let { return it.commits }
+        cachedHistory[hidden != null]?.takeIf { it.key == key }?.let { return it.commits }
 
         val page = RevWalk(repo).use { walk ->
+            fun shown(name: String) =
+                if (hidden == null) name == branch else name == branch || name !in hidden
             val tips = buildList {
-                key.localRefs[Constants.R_HEADS + branch]?.let { add(it) }
+                key.localRefs.filterKeys { shown(it.removePrefix(Constants.R_HEADS)) }.values.forEach { add(it) }
                 key.remoteRefs
-                    .filterKeys { it.removePrefix(Constants.R_REMOTES).substringAfter('/') == branch }
+                    .filterKeys {
+                        !it.endsWith("/" + Constants.HEAD) &&
+                            shown(it.removePrefix(Constants.R_REMOTES).substringAfter('/'))
+                    }
                     .values.forEach { add(it) }
                 if (isEmpty()) key.head?.let { add(it) }
             }
@@ -698,7 +723,8 @@ class DefaultGitRepository(
                 )
             }
             context.ensureActive()
-            return Collections.unmodifiableList(commits).also { cachedHistory = CachedHistory(key, it) }
+            return Collections.unmodifiableList(commits)
+                .also { cachedHistory[hidden != null] = CachedHistory(key, it) }
         }
     }
     //endregion

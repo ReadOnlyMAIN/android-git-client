@@ -126,6 +126,13 @@ interface GitRepository {
     ): Result<Unit>
 
     /**
+     * At most [limit] commits reachable from every branch, newest first. Commits only reachable from
+     * the branches in [hidden] are left out; the current branch is never hidden.
+     */
+    suspend fun getGraph(repoPath: String, limit: Int, hidden: Set<String>): List<CommitInfo> =
+        getCommits(repoPath, null, limit)
+
+    /**
      * Retrieves the list of commits from a specific branch or the current HEAD.
      */
     suspend fun getCommits(
