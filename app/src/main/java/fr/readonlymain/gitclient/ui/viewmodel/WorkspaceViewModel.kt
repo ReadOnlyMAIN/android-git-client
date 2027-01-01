@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
 import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.data.model.CommitDraft
 import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.data.model.ResetMode
 import androidx.compose.runtime.State
@@ -28,6 +29,7 @@ import fr.readonlymain.gitclient.transfer.TransferKey
 import fr.readonlymain.gitclient.transfer.TransferKind
 import fr.readonlymain.gitclient.transfer.TransferManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -60,6 +62,8 @@ class WorkspaceViewModel @Inject constructor(
 ) : ViewModel() {
     private val state = mutableStateOf(WorkspaceUiState())
     val uiState: State<WorkspaceUiState> = state
+    private val draft = mutableStateOf<CommitDraftEditor?>(null)
+    internal val commitDraft: State<CommitDraftEditor?> = draft
     private fun <T> select(read: (WorkspaceUiState) -> T): State<T> = derivedStateOf { read(state.value) }
 
     // Compatibility projections keep all existing composables unchanged and read-only.
@@ -101,6 +105,7 @@ class WorkspaceViewModel @Inject constructor(
                 events.send(UiEvent.Error(UiText.Res(R.string.error_read_selection)))
             }.distinctUntilChanged().collectLatest { path ->
                 val generation = ++version
+                draft.value = null
                 historyLimit = HISTORY_PAGE_SIZE
                 state.value = WorkspaceUiState(repositoryPath = path?.let(::canonicalRepositoryPath))
                 updateBusy()
@@ -113,7 +118,19 @@ class WorkspaceViewModel @Inject constructor(
                         state.value = state.value.copy(
                             repositoryName = repository?.name ?: java.io.File(path).name
                         )
-                        refresh(path, generation)
+                        var initial = CommitDraft()
+                        if (repository != null) safely {
+                            initial = repositoriesPreferences.readCommitDraft(repository.id)
+                        }
+                        if (generation != version) return@safely
+                        val editor = CommitDraftEditor(canonicalRepositoryPath(path), initial) { fields ->
+                            if (repository != null) repositoriesPreferences.saveCommitDraft(repository.id, fields)
+                        }
+                        draft.value = editor
+                        coroutineScope {
+                            launch { editor.observe { safely { editor.flush() } } }
+                            safely { refresh(path, generation) }
+                        }
                     }
                 }
             }
@@ -705,15 +722,25 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
+    fun onPause() {
+        val editor = draft.value ?: return
+        viewModelScope.launch { safely { editor.flush() } }
+    }
+
     fun onCommit(message: String, onCommitSuccess: () -> Unit) {
         if (message.isBlank() || !state.value.canCommit) return
         // What the screen shows now, not what a queued operation leaves behind.
         val files = state.value.selected
         val blocks = state.value.blocks.filterKeys { it in files }
+        val editor = draft.value?.takeIf { it.path == state.value.repositoryPath }
+        val submitted = editor?.content()
         action { path, generation ->
             val result = gitRepository.commitSelection(
                 path, gitConfigPreferences.gitConfigurationFlow.first(), message, files, blocks
             )
+            if (result.isSuccess && editor != null && submitted != null) {
+                safely { editor.committed(submitted) }
+            }
             // What was left out of a partial commit stays out of the next one.
             if (result.isSuccess && current(path, generation)) {
                 state.value = state.value.copy(
