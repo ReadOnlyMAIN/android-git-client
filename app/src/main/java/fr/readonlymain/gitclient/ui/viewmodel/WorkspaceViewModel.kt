@@ -147,6 +147,24 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
+    /** Counts the files of an expanded merge. A failure only leaves the count out. */
+    fun onExpandMerge(hash: String) {
+        val path = state.value.repositoryPath ?: return
+        if (hash in state.value.mergeFileCounts) return
+        viewModelScope.launch {
+            val count = try {
+                gitRepository.getCommitDetails(path, hash).files.size
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch
+            }
+            if (state.value.repositoryPath == path) {
+                state.value = state.value.copy(mergeFileCounts = state.value.mergeFileCounts + (hash to count))
+            }
+        }
+    }
+
     fun onShowCommit(hash: String) {
         val path = state.value.repositoryPath ?: return
         val generation = version

@@ -17,6 +17,9 @@ enum class CommitStatus {
  * @property authorName The name of the person who created the commit.
  * @property authorEmail The email address of the commit's author.
  * @property status The synchronization status of the commit.
+ * @property commitTime Seconds since the epoch.
+ * @property parents Hashes of the parents, first parent first.
+ * @property branches Local and remote branches whose tip this commit is, such as `main` or `origin/main`.
  */
 data class CommitInfo(
     val commitHash: String,
@@ -24,5 +27,8 @@ data class CommitInfo(
     val authorEmail: String,
     val commitMessage: String,
     val commitDate: String,
-    val status: CommitStatus = CommitStatus.UNKNOWN
+    val status: CommitStatus = CommitStatus.UNKNOWN,
+    val commitTime: Long = 0,
+    val parents: List<String> = emptyList(),
+    val branches: List<String> = emptyList()
 )

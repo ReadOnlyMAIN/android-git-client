@@ -254,4 +254,19 @@
     <string name="subject_end">subject end</string>
     <string name="subject_length">%1$d/%2$d</string>
     <string name="action_with_count">%1$s · %2$d</string>
+    <string name="to_push">To push</string>
+    <string name="to_pull">To pull</string>
+    <string name="commit_meta">%1$s · %2$s</string>
+    <string name="merge_commit">Merge commit</string>
+    <string name="show_merged">Show merged commits</string>
+    <string name="hide_merged">Hide merged commits</string>
+    <string name="current_branch_label">Current branch: %1$s</string>
+    <plurals name="merged_commits">
+        <item quantity="one">%d commit</item>
+        <item quantity="other">%d commits</item>
+    </plurals>
+    <plurals name="files_changed">
+        <item quantity="one">%d file changed</item>
+        <item quantity="other">%d files changed</item>
+    </plurals>
 </resources>

@@ -673,6 +673,10 @@ class DefaultGitRepository(
                 if (commit.commitTime < oldest) break
             }
 
+            val branchTips = (key.localRefs.map { it.key.removePrefix(Constants.R_HEADS) to it.value } +
+                key.remoteRefs.filterKeys { !it.endsWith("/" + Constants.HEAD) }
+                    .map { it.key.removePrefix(Constants.R_REMOTES) to it.value })
+                .groupBy({ it.second.name }, { it.first })
             val commits = page.map { rev ->
                 val flagged = walk.lookupCommit(rev)
                 val author = rev.authorIdent
@@ -687,7 +691,10 @@ class DefaultGitRepository(
                         flagged.has(local) -> CommitStatus.LOCAL_ONLY
                         flagged.has(remote) -> CommitStatus.REMOTE_ONLY
                         else -> CommitStatus.UNKNOWN
-                    }
+                    },
+                    commitTime = rev.commitTime.toLong(),
+                    parents = rev.parents.map { it.name },
+                    branches = branchTips[rev.name].orEmpty()
                 )
             }
             context.ensureActive()
