@@ -8,6 +8,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 class FakeRepositoriesPreferences : RepositoriesPreferences {
+    override val showAllBranchesFlow = MutableStateFlow(false)
+
+    override suspend fun saveShowAllBranches(show: Boolean) {
+        showAllBranchesFlow.value = show
+    }
+
     private val _repositories = MutableStateFlow<List<Repository>>(emptyList())
     override val repositoriesFlow: Flow<List<Repository>> = _repositories.asStateFlow()
 

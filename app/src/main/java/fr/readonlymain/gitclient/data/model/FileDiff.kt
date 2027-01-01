@@ -31,10 +31,13 @@ data class FileDiff(
     val before: FileVersion? = null,
     val after: FileVersion? = null,
     /** Set when blocks of this file can be committed separately: identifies what was compared. */
-    val blockVersion: String? = null
-) {
-    val blockCount: Int get() = lines.count { it.kind == DiffLineKind.HUNK }
-}
+    val blockVersion: String? = null,
+    val blockCount: Int = lines.count { it.kind == DiffLineKind.HUNK },
+    val lineStats: LineStats = LineStats(
+        lines.count { it.kind == DiffLineKind.ADDED },
+        lines.count { it.kind == DiffLineKind.REMOVED }
+    )
+)
 
 /** The blocks of a file that go into the next commit, out of the compared [version]. */
 data class BlockSelection(val version: String, val blocks: Set<Int>)

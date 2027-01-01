@@ -78,7 +78,9 @@ fun WorkspaceHistory(
         }
 
         val format = rememberHistoryFormat(state)
-        val days = remember(commits, format.zone) { historyDays(commits, format.zone) }
+        val days = remember(state.showAllBranches, commits, format.zone) {
+            if (state.showAllBranches) emptyList() else historyDays(commits, format.zone)
+        }
         var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
 
         val compact = LocalCompactGraph.current
@@ -156,7 +158,11 @@ fun WorkspaceHistory(
             }
             if (state.hasMoreHistory) {
                 item(key = "load-more") {
-                    TextButton(onClick = onLoadMore, modifier = Modifier.fillMaxWidth()) {
+                    // Compose requests this footer as it approaches the viewport. Keep a manual retry.
+                    if (!state.isLoading) {
+                        LaunchedEffect(commits.size, state.showAllBranches) { onLoadMore() }
+                    }
+                    TextButton(onClick = onLoadMore, enabled = !state.loadingHistory, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.load_more))
                     }
                 }

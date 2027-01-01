@@ -28,6 +28,70 @@ class WorkspaceReliabilityTest {
         repository, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager()
     )
 
+    @Test fun `scrolling loads only the active history without refreshing the workspace`() = runTest {
+        val snapshots = mutableListOf<Int>()
+        val graphLimits = mutableListOf<Int>()
+        val commits = List(48) { CommitInfo("hash$it", "Test", "", "subject", "") }
+        val repository = object : GitRepository by fake {
+            override suspend fun readWorkspace(repoPath: String, historyLimit: Int): WorkspaceSnapshot {
+                snapshots.add(historyLimit)
+                return super<GitRepository>.readWorkspace(repoPath, historyLimit)
+            }
+
+            override suspend fun getCommits(repoPath: String, branchName: String?, limit: Int) = commits.take(limit)
+
+            override suspend fun getGraph(repoPath: String, limit: Int, hidden: Set<String>): List<CommitInfo> {
+                graphLimits.add(limit)
+                return commits.take(limit)
+            }
+        }
+        val vm = viewModel(repository)
+        vm.onRepositorySelected("/repo")
+        assertThat(vm.uiState.value.commits).hasSize(24)
+        vm.onLoadMoreHistory()
+        assertThat(vm.uiState.value.commits).hasSize(48)
+        assertThat(vm.uiState.value.hasMoreHistory).isFalse()
+        vm.onShowAllBranches(true)
+        assertThat(vm.uiState.value.commits).isEmpty()
+        assertThat(vm.uiState.value.graph).hasSize(24)
+        vm.onLoadMoreHistory()
+        assertThat(vm.uiState.value.graph).hasSize(48)
+        assertThat(vm.uiState.value.hasMoreHistory).isFalse()
+        assertThat(snapshots).containsExactly(25, 0).inOrder()
+        assertThat(graphLimits).containsExactly(25, 49).inOrder()
+    }
+
+    @Test fun `selection shows the cached summary then files before line statistics`() = runTest {
+        val scan = CompletableDeferred<Unit>()
+        val stats = CompletableDeferred<Unit>()
+        val summary = CommitInfo("hash", "Test", "", "subject", "")
+        fake.commitsToReturn = listOf(summary)
+        val preview = CommitDetails(
+            "hash", "Test", "", "Test", "", "subject", emptyList(), mapOf("a" to FileChange.ADDED)
+        )
+        val repository = object : GitRepository by fake {
+            override suspend fun getCommitDetails(
+                repoPath: String,
+                hash: String,
+                includeStats: Boolean,
+                onFilesReady: (suspend (CommitDetails) -> Unit)?
+            ): CommitDetails {
+                scan.await()
+                onFilesReady?.invoke(preview)
+                stats.await()
+                return preview.copy(lineStats = mapOf("a" to LineStats(1, 0)))
+            }
+        }
+        val vm = viewModel(repository)
+        vm.onRepositorySelected("/repo")
+        vm.onShowCommit("hash")
+        assertThat(vm.uiState.value.commitView?.summary).isEqualTo(summary)
+        scan.complete(Unit)
+        assertThat(vm.uiState.value.commitView?.details).isEqualTo(preview)
+        stats.complete(Unit)
+        assertThat(vm.uiState.value.commitView?.details?.lineStats).containsKey("a")
+    }
+
     @Test fun `repositories with the same name can be switched and clear selections`() = runTest {
         val first = Repository(name = "same", localPath = "/first/repo")
         val second = Repository(name = "same", localPath = "/second/repo")

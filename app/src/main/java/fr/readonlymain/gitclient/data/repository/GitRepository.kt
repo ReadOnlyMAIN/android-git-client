@@ -39,10 +39,11 @@ private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
  * Interface defining the Git operations supported by the application.
  */
 interface GitRepository {
+    /** A zero history limit skips the branch log when the graph is requested separately. */
     suspend fun readWorkspace(repoPath: String, historyLimit: Int = DEFAULT_HISTORY_LIMIT): WorkspaceSnapshot {
         val branch = getCurrentBranch(repoPath).getOrThrow()
         val branches = getBranches(repoPath).getOrThrow()
-        val commits = getCommits(repoPath, branch, historyLimit)
+        val commits = if (historyLimit > 0) getCommits(repoPath, branch, historyLimit) else emptyList()
         val (ahead, behind) = getTrackingStatus(repoPath, branch).getOrThrow()
         return WorkspaceSnapshot(branch, branches, commits, ahead, behind, getRepoStatus(repoPath))
     }
@@ -163,7 +164,13 @@ interface GitRepository {
      */
     suspend fun getRepoStatus(repoPath: String): RepositoryStatus
 
-    suspend fun getCommitDetails(repoPath: String, hash: String): CommitDetails
+    /** Delivers the message and changed paths before reachability and optional line statistics. */
+    suspend fun getCommitDetails(
+        repoPath: String,
+        hash: String,
+        includeStats: Boolean = true,
+        onFilesReady: (suspend (CommitDetails) -> Unit)? = null
+    ): CommitDetails
 
     suspend fun getResetPreview(repoPath: String, hash: String): ResetPreview
 

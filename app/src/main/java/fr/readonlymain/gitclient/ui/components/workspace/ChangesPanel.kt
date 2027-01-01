@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,9 +100,31 @@ fun ChangesPanel(
     val picking = state.discardSelection
     val checked = picking ?: state.selected
     val all = status.changedFiles
-    val kinds = FileChange.entries.filterTo(mutableSetOf()) { kindMask and (1 shl it.ordinal) != 0 }
-    val visible = filterChanges(all, query.text.toString(), kinds, status::changeOf, checked.takeIf { selectedOnly })
-    val filtering = query.text.isNotBlank() || kinds.isNotEmpty() || selectedOnly
+    val kinds = remember(kindMask) {
+        FileChange.entries.filterTo(mutableSetOf()) { kindMask and (1 shl it.ordinal) != 0 }
+    }
+    val counts = remember(status) { all.groupingBy(status::changeOf).eachCount() }
+    val text = query.text.toString()
+    val filtering = text.isNotBlank() || kinds.isNotEmpty() || selectedOnly
+    val selection = checked.takeIf { selectedOnly }
+    val visible = remember(status, text, kinds, selection) {
+        if (filtering) filterChanges(all, text, kinds, status::changeOf, selection) else all.toList()
+    }
+    val merged = if (state.merge == null) emptySet() else state.lockedFiles
+    val trees = remember(visible, merged) {
+        if (merged.isEmpty()) listOf(R.string.other_changes to ChangesTree(visible))
+        else {
+            val (locked, other) = visible.partition { it in merged }
+            buildList {
+                if (locked.isNotEmpty()) add(R.string.from_the_merge to ChangesTree(locked))
+                if (other.isNotEmpty()) add(R.string.other_changes to ChangesTree(other))
+            }
+        }
+    }
+    val groups = remember(trees, collapsed) {
+        val hidden = collapsed.toSet()
+        trees.map { (title, tree) -> title to tree.rows(hidden) }
+    }
 
     Column(modifier, verticalArrangement = spacedBy(8.dp)) {
         if (all.isNotEmpty()) {
@@ -111,7 +134,7 @@ fun ChangesPanel(
                 selectedCount = checked.size,
                 selectedOnly = selectedOnly,
                 onSelectedOnly = { selectedOnly = it },
-                counts = all.groupingBy { status.changeOf(it) }.eachCount(),
+                counts = counts,
                 kinds = kinds,
                 onKind = { kindMask = kindMask xor (1 shl it.ordinal) }
             )
@@ -147,39 +170,34 @@ fun ChangesPanel(
                         )
 
                         else -> LazyColumn(Modifier.fillMaxSize()) {
-                            // During a merge, what it brings is listed apart from the other changes.
-                            val merged = if (state.merge == null) emptySet() else state.lockedFiles
-                            val groups = listOf(
-                                R.string.from_the_merge to visible.filter { it in merged },
-                                R.string.other_changes to visible.filterNot { it in merged }
-                            ).filter { it.second.isNotEmpty() }
-                            groups.forEach { (title, files) ->
-                            if (merged.isNotEmpty()) {
-                                item(key = "group:$title") {
-                                    SectionTitle(stringResource(title), Modifier.padding(8.dp))
-                                }
-                            }
-                            items(
-                                changeRows(files, collapsed),
-                                key = {
-                                    when (it) {
-                                        is ChangeRow.Folder -> "folder:$title:${it.path}"
-                                        is ChangeRow.File -> "file:${it.path}"
+                            groups.forEach { (title, rows) ->
+                                if (merged.isNotEmpty()) {
+                                    item(key = "group:$title") {
+                                        SectionTitle(stringResource(title), Modifier.padding(8.dp))
                                     }
                                 }
-                            ) { row ->
-                                when (row) {
-                                    is ChangeRow.Folder -> FolderRow(row, checked, state, onFilesChecked) {
-                                        collapsed = ArrayList(
-                                            if (row.expanded) collapsed + row.path else collapsed - row.path
+                                items(
+                                    rows,
+                                    contentType = { it is ChangeRow.Folder },
+                                    key = {
+                                        when (it) {
+                                            is ChangeRow.Folder -> "folder:$title:${it.path}"
+                                            is ChangeRow.File -> "file:${it.path}"
+                                        }
+                                    }
+                                ) { row ->
+                                    when (row) {
+                                        is ChangeRow.Folder -> FolderRow(row, checked, state, onFilesChecked) {
+                                            collapsed = ArrayList(
+                                                if (row.expanded) collapsed + row.path else collapsed - row.path
+                                            )
+                                        }
+
+                                        is ChangeRow.File -> FileRow(
+                                            row, state, checked, onFilesChecked, onShowDiff, onStartDiscard
                                         )
                                     }
-
-                                    is ChangeRow.File -> FileRow(
-                                        row, state, checked, onFilesChecked, onShowDiff, onStartDiscard
-                                    )
                                 }
-                            }
                             }
                         }
                     }
@@ -359,6 +377,7 @@ private fun DiscardHeader(closable: Boolean, count: Int, onCancel: () -> Unit) {
 }
 
 private fun toggleState(files: Collection<String>, checked: Set<String>, state: WorkspaceUiState): ToggleableState {
+    if (checked.isEmpty()) return ToggleableState.Off
     val count = files.count { it in checked }
     return when {
         count == 0 -> ToggleableState.Off
