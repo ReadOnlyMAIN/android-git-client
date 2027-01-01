@@ -10,6 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Column
+import fr.readonlymain.gitclient.ui.components.settings.CodeBox
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
@@ -25,10 +29,11 @@ fun HostKeyDialog(ssh: SavedSshAccess) {
         onDismissRequest = ssh::reject,
         title = { Text(stringResource(R.string.ssh_trust_title, host.host)) },
         text = {
-            Text(
-                stringResource(R.string.ssh_trust_text, host.type, host.fingerprint),
-                Modifier.verticalScroll(rememberScrollState())
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = spacedBy(16.dp)) {
+                Text(stringResource(R.string.ssh_trust_text))
+                CodeBox("${host.type}\n${host.fingerprint}")
+                Text(stringResource(R.string.ssh_trust_retry))
+            }
         },
         confirmButton = {
             TextButton(onClick = { scope.launch { ssh.trust(host) } }) { Text(stringResource(R.string.ssh_trust)) }

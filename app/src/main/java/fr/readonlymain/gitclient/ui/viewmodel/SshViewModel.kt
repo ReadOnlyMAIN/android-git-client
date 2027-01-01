@@ -38,10 +38,10 @@ class SshViewModel @Inject constructor(private val store: SshStore) : ViewModel(
     val hosts = store.hostsFlow.catch { report(R.string.error_read_ssh_hosts) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun generate(name: String, host: String, onSuccess: () -> Unit) =
+    fun generate(name: String, host: String, onSuccess: (SshKeySummary) -> Unit) =
         save(R.string.error_generate_ssh_key, onSuccess) { generateSshKey(name.trim(), host.trim()) }
 
-    fun import(name: String, host: String, privateKey: String, passphrase: String, onSuccess: () -> Unit) =
+    fun import(name: String, host: String, privateKey: String, passphrase: String, onSuccess: (SshKeySummary) -> Unit) =
         save(R.string.error_import_ssh_key, onSuccess) {
             importSshKey(name.trim(), host.trim(), privateKey, passphrase)
         }
@@ -50,9 +50,10 @@ class SshViewModel @Inject constructor(private val store: SshStore) : ViewModel(
 
     fun forget(host: HostKey) = write(R.string.error_forget_ssh_host) { store.forgetHost(host) }
 
-    private fun save(failure: Int, onSuccess: () -> Unit, create: () -> SshKey) = write(failure) {
-        store.addKey(withContext(Dispatchers.Default) { create() })
-        onSuccess()
+    private fun save(failure: Int, onSuccess: (SshKeySummary) -> Unit, create: () -> SshKey) = write(failure) {
+        val key = withContext(Dispatchers.Default) { create() }
+        store.addKey(key)
+        onSuccess(SshKeySummary(key.id, key.name, key.host, key.publicKey))
     }
 
     private fun write(failure: Int, action: suspend () -> Unit) = viewModelScope.launch {

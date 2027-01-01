@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.GitCredential
+import fr.readonlymain.gitclient.data.model.MergeMethod
 import fr.readonlymain.gitclient.data.model.UiEvent
 import fr.readonlymain.gitclient.data.preferences.CredentialsPreferences
 import fr.readonlymain.gitclient.data.preferences.GitConfigPreferences
@@ -57,7 +58,8 @@ data class SettingsUiState(
     /** Null until read: no picture must be requested before knowing the user's choice. */
     val showAvatars: Boolean? = null,
     val sync: SyncSettings = SyncSettings(),
-    val compactGraph: Boolean = false
+    val compactGraph: Boolean = false,
+    val mergeMethod: MergeMethod = MergeMethod.FAST_FORWARD
 )
 
 @HiltViewModel
@@ -89,6 +91,9 @@ class SettingsViewModel @Inject constructor(
         }
         observe(gitConfigPreferences.gitConfigurationFlow, R.string.error_read_git_configuration) { config ->
             state.update { it.copy(gitConfig = config) }
+        }
+        observe(gitConfigPreferences.mergeMethodFlow, R.string.error_read_git_configuration) { method ->
+            state.update { it.copy(mergeMethod = method) }
         }
         observe(syncPreferences.syncSettingsFlow, R.string.error_read_synchronization_settings) { sync ->
             state.update { it.copy(sync = sync) }
@@ -160,6 +165,9 @@ class SettingsViewModel @Inject constructor(
             require(name.isNotBlank() && email.isNotBlank())
             gitConfigPreferences.setGitConfig(state.value.gitConfig.copy(name = name, email = email))
         }
+
+    fun setMergeMethod(method: MergeMethod) =
+        write(R.string.error_save_git_configuration) { gitConfigPreferences.setMergeMethod(method) }
 
     fun setTheme(theme: ThemeMode) = write(R.string.error_save_theme_preference) { themePreferences.setTheme(theme) }
 

@@ -62,13 +62,14 @@ class SettingsScreenTest {
 
     @Test fun credential_form_closes_only_after_successful_save() {
         val vm = content()
-        compose.onNodeWithText("Add Git credential").performScrollTo().performClick()
+        compose.onNodeWithText("HTTPS credentials").performScrollTo().performClick()
+        compose.onNodeWithText("Add account").performClick()
         compose.onNodeWithText("Account name").performTextInput("validation")
         compose.onNodeWithText("Username / Email").performTextInput("test-user")
         compose.onNodeWithText("Personal Access Token (PAT)").performTextInput("test-token")
         compose.onNodeWithText("Save").performClick()
         compose.waitUntil { vm.uiState.value.credentials.size == 1 }
-        compose.onNodeWithText("Add Git credentials").assertDoesNotExist()
+        compose.onNodeWithText("Username / Email").assertDoesNotExist()
         assertThat(vm.uiState.value.credentials.single().accountName).isEqualTo("validation")
     }
 
@@ -77,14 +78,15 @@ class SettingsScreenTest {
             override suspend fun addCredential(credential: GitCredential) { error("secret-write-error") }
         }
         content(failing)
-        compose.onNodeWithText("Add Git credential").performScrollTo().performClick()
+        compose.onNodeWithText("HTTPS credentials").performScrollTo().performClick()
+        compose.onNodeWithText("Add account").performClick()
         compose.onNodeWithText("Account name").performTextInput("validation")
         compose.onNodeWithText("Username / Email").performTextInput("test-user")
         compose.onNodeWithText("Personal Access Token (PAT)").performTextInput("test-token")
         compose.onNodeWithText("Save").performClick()
-        compose.onNodeWithText("Add Git credentials").assertExists()
+        compose.onNodeWithText("Username / Email").assertExists()
         // The dialog remains open; the snackbar belongs to the underlying screen.
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.onNodeWithText("Cannot save Git credential").assertExists()
         compose.onNodeWithText("secret-write-error", substring = true).assertDoesNotExist()
     }

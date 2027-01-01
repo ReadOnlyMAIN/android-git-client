@@ -51,6 +51,7 @@ import fr.readonlymain.gitclient.ui.components.workspace.ChangesPanel
 import fr.readonlymain.gitclient.ui.components.workspace.CommitField
 import fr.readonlymain.gitclient.ui.components.workspace.PhoneToolbar
 import fr.readonlymain.gitclient.ui.components.workspace.TransferActions
+import fr.readonlymain.gitclient.ui.components.workspace.TransferBar
 import fr.readonlymain.gitclient.ui.components.workspace.TransferButtons
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHeader
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHistory
@@ -154,12 +155,17 @@ fun WorkspaceScreen(
                 )
                 history(Modifier.fillMaxSize())
             }
-            PhoneToolbar(
-                actions = transferActions,
-                canOpenCommit = state.status.changedFiles.isNotEmpty() || state.status.operationInProgress,
-                onCommit = { showCommitScreen = true },
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+            val transfer = state.transfer
+            if (transfer != null) {
+                TransferBar(transfer, transferActions, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+            } else {
+                PhoneToolbar(
+                    actions = transferActions,
+                    canOpenCommit = state.status.changedFiles.isNotEmpty() || state.status.operationInProgress,
+                    onCommit = { showCommitScreen = true },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
         }
     } else {
         val changes = @Composable { modifier: Modifier ->
@@ -184,7 +190,9 @@ fun WorkspaceScreen(
                     WorkspaceHeader(
                         state.repositoryName, state.branches, state.branchName, branchActions, isCompact = false
                     )
-                    TransferButtons(transferActions)
+                    val transfer = state.transfer
+                    if (transfer != null) TransferBar(transfer, transferActions)
+                    else TransferButtons(transferActions)
                     CommitField(
                         commitMessageState, commitDescriptionState, state.canCommit, viewModel::onCommit
                     )

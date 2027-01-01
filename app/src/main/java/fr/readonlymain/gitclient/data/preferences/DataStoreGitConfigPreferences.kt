@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fr.readonlymain.gitclient.data.model.GitConfig
+import fr.readonlymain.gitclient.data.model.MergeMethod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
@@ -15,6 +16,15 @@ class DataStoreGitConfigPreferences @Inject constructor(
 ) : GitConfigPreferences {
     companion object {
         private val GIT_CONFIG_KEY = stringPreferencesKey("git_configuration")
+        private val MERGE_METHOD_KEY = stringPreferencesKey("merge_method")
+    }
+
+    override val mergeMethodFlow: Flow<MergeMethod> = context.dataStore.data.map { preferences ->
+        MergeMethod.entries.find { it.name == preferences[MERGE_METHOD_KEY] } ?: MergeMethod.FAST_FORWARD
+    }
+
+    override suspend fun setMergeMethod(method: MergeMethod) {
+        context.dataStore.edit { preferences -> preferences[MERGE_METHOD_KEY] = method.name }
     }
 
     override val gitConfigurationFlow: Flow<GitConfig> = context.dataStore.data

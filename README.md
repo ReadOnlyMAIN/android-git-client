@@ -41,7 +41,7 @@ The app has three screens: **Workspace**, **Repositories** and **Settings**.
 ## 1. First setup
 
 1. In **Repositories**, tap **Allow permission** and grant access to all files. Repositories are ordinary folders, so that other applications (Godot, a text editor) can edit them.
-2. In **Settings > Git configuration**, enter your name and email. Committing fails without them, and Pull can then only fast-forward, not merge.
+2. In **Settings > Git identity**, enter your name and email. Committing fails without them, and Pull can then only fast-forward, not merge.
 3. For a private repository, or to push, add a [credential (HTTPS)](#https-token) or an [SSH key](#ssh-key).
 
 ## 2. Connect to your server
@@ -49,7 +49,7 @@ The app has three screens: **Workspace**, **Repositories** and **Settings**.
 ### HTTPS token
 
 1. Create a Personal Access Token on your Git host, with read and write access to your repositories.
-2. In **Settings > Git credentials (HTTP)**, tap **Add Git credential**.
+2. In **Settings > HTTPS credentials**, tap **Add account**.
 3. Enter an account name (a label of your choice), your username or email, the token and the server or repository URL. The URL defaults to `https://github.com`.
 
 The token is only sent to that address. A URL with a path limits it to that one repository. To keep the saved token while editing a credential, leave the token field empty; changing the URL requires typing it again.
@@ -58,25 +58,25 @@ The token is only sent to that address. A URL with a path limits it to that one 
 
 1. In **Settings > SSH keys**, tap **Add SSH key**. Enter a name and the server (for example `github.com`): the key is only offered to that server.
 2. Leave **Private key** empty to generate a key, or paste an existing **RSA or ECDSA** key and its passphrase. **Ed25519 keys are not supported.**
-3. Tap **Copy public key** and add it to your account on the server.
+3. Tap **Copy public key** and add it to your account on the server. The copy button of each saved key does the same later.
 4. Use an SSH URL, such as `git@github.com:user/project.git` or `ssh://git@host:port/user/project.git`.
 
-The first connection to a server fails and asks whether to trust it. Compare the fingerprint with the one published by the server owner ([GitHub's fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)), tap **Trust**, then run the operation again. If a trusted server later presents another key, the connection is refused; use **Forget** under **Trusted SSH servers** only if you expected the change.
+The first connection to a server fails and asks whether to trust it. Compare the fingerprint with the one published by the server owner ([GitHub's fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)), tap **Trust**, then run the operation again. If a trusted server later presents another key, the connection is refused; use **Forget** under **SSH keys > Trusted servers** only if you expected the change.
 
 ## 3. Add a repository
 
-Tap **+** in **Repositories**.
+Tap **+** in **Repositories**, or **Clone** and **Import** when the list is empty.
 
 * **Clone:** enter an HTTPS or SSH URL and choose a folder. A subfolder named after the repository is created in it, and must not exist yet. You can keep the folder as the default.
 * **Import:** choose a folder that already contains a `.git` directory.
 
 Choose a folder in the internal storage or on an SD card. Cloud and document providers are not supported.
 
-Tap a repository card to open it in **Workspace**. Its **⋮** menu offers **Edit**, to change its name or the URL of its `origin` remote, and **Delete**, which only removes it from the list, unless you tick **Also delete the repository files**, which permanently deletes the folder, including uncommitted and unpushed work.
+Each repository shows where it comes from, its branch and what is waiting: commits to push or pull, or changed files. Tap it to open it in **Workspace**. Its **⋮** menu offers **Edit**, to change its name or the URL of its `origin` remote, and **Delete**, which only removes it from the list, unless you tick **Also delete the repository files**, which permanently deletes the folder, including uncommitted and unpushed work.
 
 ## 4. Work in a repository
 
-**Workspace** shows the repository opened from **Repositories**. Select the branch next to its name. **Synchronize** (fetch), **Pull** and **Push** are above the history, or in the floating toolbar on a phone. A badge or count on Pull or Push means there is something to receive or send. Tap a running operation again to cancel it.
+**Workspace** shows the repository opened from **Repositories**. Select the branch next to its name. **Synchronize** (fetch), **Pull** and **Push** are above the history, or in the floating toolbar on a phone. A badge or count on Pull or Push means there is something to receive or send. While one runs, a progress bar takes the place of these buttons; its cross cancels it.
 
 On a phone, **Commit** in the toolbar opens the changed files and the message. On a larger screen, both are always visible.
 
@@ -109,7 +109,7 @@ The history of the current branch is grouped by day. A merge commit unfolds the 
 | **To pull**, faded with a dotted outline | On the remote only |
 | Branch name | Last commit of that branch; a check marks the current one |
 
-The button next to the branch switches to the graph of **all branches**. Tap a branch chip above it to highlight, check out or hide that branch; the eye in the branch list hides it too. The current branch is always shown. **Settings > Compact branch graph** replaces author pictures with dots.
+The button next to the branch switches to the graph of **all branches**. Tap a branch chip above it to highlight, check out or hide that branch; the eye in the branch list hides it too. The current branch is always shown. **Settings > Compact history** replaces author pictures with dots.
 
 Tap a commit to see its details and changed files, copy its hash, or use **Reset here**:
 
@@ -150,9 +150,11 @@ If a pull stops on conflicts, a banner shows how many files are affected. The ap
 
 ## 5. Settings
 
-* **Theme:** light, dark or system.
-* **Privacy > Download author pictures:** on by default, see [Privacy and security](#-privacy-and-security).
-* **Synchronization:** optionally fetch when the app opens, or in the background every hour, 6 hours or day. Both are off by default. Background fetch uses unmetered networks only unless you change it, and waits while the battery is low. Automatic fetch never merges, pushes or changes your files.
+* **Appearance:** light, dark or system theme, and **Compact history**.
+* **Git identity:** your name and email, SSH keys and HTTPS accounts.
+* **Merge:** the method offered first when you merge a branch.
+* **Fetch when the app opens** and **Background fetch** (every hour, 6 hours or day): both are off by default. Background fetch uses unmetered networks only unless you change it, and waits while the battery is low. Automatic fetch never merges, pushes or changes your files.
+* **Download author pictures:** on by default, see [Privacy and security](#-privacy-and-security).
 
 ## Background transfers
 

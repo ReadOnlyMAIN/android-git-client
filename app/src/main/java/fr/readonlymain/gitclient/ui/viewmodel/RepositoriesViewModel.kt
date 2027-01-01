@@ -12,6 +12,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.GitCredential
 import fr.readonlymain.gitclient.data.model.Repository
+import fr.readonlymain.gitclient.data.model.RepositorySummary
 import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import fr.readonlymain.gitclient.data.model.UiEvent
 import fr.readonlymain.gitclient.data.preferences.RepositoriesPreferences
@@ -20,6 +21,7 @@ import fr.readonlymain.gitclient.data.repository.GitRepository
 import fr.readonlymain.gitclient.transfer.TransferKey
 import fr.readonlymain.gitclient.transfer.TransferKind
 import fr.readonlymain.gitclient.transfer.TransferManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -75,6 +77,44 @@ class RepositoriesViewModel @Inject constructor(
     var progress by mutableFloatStateOf(0f)
         private set
 
+    /** The name of the repository being cloned. */
+    var cloneName by mutableStateOf("")
+        private set
+
+    /** Keyed by repository id; a repository that cannot be read has none. */
+    var summaries by mutableStateOf(emptyMap<String, RepositorySummary>())
+        private set
+
+    private var summaryJob: Job? = null
+
+    /** Reads what each repository currently holds, one after the other. */
+    fun refreshSummaries(repositories: List<Repository>) {
+        summaryJob?.cancel()
+        summaryJob = viewModelScope.launch {
+            summaries = summaries.filterKeys { id -> repositories.any { it.id == id } }
+            repositories.forEach { repository ->
+                val summary = try {
+                    val path = repository.localPath
+                    val branch = gitRepository.getCurrentBranch(path).getOrThrow()
+                    // A branch without a remote has nothing to push or pull.
+                    val (ahead, behind) = gitRepository.getTrackingStatus(path, branch).getOrDefault(0 to 0)
+                    RepositorySummary(branch, ahead, behind, gitRepository.getRepoStatus(path).changedFiles.size)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                summaries = if (summary == null) summaries - repository.id else summaries + (repository.id to summary)
+            }
+        }
+    }
+
+    /** The branch of the Git repository in [localPath], or null if there is none. Changes nothing. */
+    suspend fun inspectFolder(localPath: String): String? =
+        if (gitRepository.importExistingRepo(localPath).isSuccess) {
+            gitRepository.getCurrentBranch(localPath).getOrNull()
+        } else null
+
     private val _uiEvent = Channel<UiEvent>(Channel.BUFFERED)
     val uiEvent = _uiEvent.receiveAsFlow()
 
@@ -84,6 +124,7 @@ class RepositoriesViewModel @Inject constructor(
             transfers.transfers.collect { running ->
                 val clone = running.find { it.key.kind == TransferKind.CLONE }
                 if (clone != null) {
+                    cloneName = clone.label
                     progressTask = clone.task
                     progress = clone.progress
                 }
@@ -106,8 +147,9 @@ class RepositoriesViewModel @Inject constructor(
         isCloning = true
         progress = 0f
         progressTask = ""
+        cloneName = url.trimEnd('/').substringAfterLast('/').removeSuffix(".git")
         val key = TransferKey(TransferKind.CLONE, localPath)
-        val label = url.trimEnd('/').substringAfterLast('/').removeSuffix(".git")
+        val label = cloneName
         val clone = transfers.start(key, label) { onProgress ->
             val credentials = credentialsPreferences.credentialsFlow.first()
             val result = gitRepository.cloneRepo(url, credentials, localPath, onProgress)

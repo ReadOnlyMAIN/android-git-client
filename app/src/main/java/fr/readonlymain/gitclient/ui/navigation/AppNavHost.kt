@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.ui.navigation
 
-import fr.readonlymain.gitclient.ui.components.settings.SshSettingsSection
+import fr.readonlymain.gitclient.ui.components.settings.SshSettingsRow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +31,7 @@ fun AppNavHost(
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     repositoriesViewModel: RepositoriesViewModel = hiltViewModel(),
     settingsViewModel: SettingsViewModel = hiltViewModel(),
-    sshSection: @Composable () -> Unit = { SshSettingsSection(snackbarHostState) }
+    sshRow: @Composable (Shape) -> Unit = { SshSettingsRow(it, snackbarHostState) }
 ) {
     val settings by settingsViewModel.uiState.collectAsStateWithLifecycle()
     ObserveUiEvents(settingsViewModel.uiEvent, snackbarHostState)
@@ -56,6 +57,7 @@ fun AppNavHost(
                 snackbarHostState = snackbarHostState,
                 viewModel = repositoriesViewModel,
                 openRepository = workspaceViewModel.uiState.value.repositoryPath,
+                isCompact = isCompact,
                 onOpen = {
                     workspaceViewModel.onRepositorySelected(it.localPath)
                     navController.switchTo(Route.Workspace.route)
@@ -69,7 +71,9 @@ fun AppNavHost(
                 state = settings,
                 onSaveCredential = { draft, success -> settingsViewModel.saveCredential(draft, success) },
                 onSyncChange = { settingsViewModel.setSyncSettings(it) },
-                sshSection = sshSection,
+                sshRow = sshRow,
+                isCompact = isCompact,
+                onMergeMethodChange = { settingsViewModel.setMergeMethod(it) },
                 onDeleteCredential = { settingsViewModel.deleteCredential(it) },
                 onSaveGitConfig = { name, email, success -> settingsViewModel.setGitConfig(name, email, success) },
                 onShowAvatarsChange = { settingsViewModel.setShowAvatars(it) },

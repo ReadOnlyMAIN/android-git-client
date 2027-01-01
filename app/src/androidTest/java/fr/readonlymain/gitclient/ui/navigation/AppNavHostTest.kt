@@ -62,7 +62,7 @@ class AppNavHostTest {
         composeTestRule.setContent {
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
-                sshSection = {},
+                sshRow = {},
                 navController = rememberNavController(),
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = {},
@@ -84,7 +84,7 @@ class AppNavHostTest {
             navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
-                sshSection = {},
+                sshRow = {},
                 navController = navController,
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = {},
@@ -102,9 +102,9 @@ class AppNavHostTest {
 
         // Check if either the list is shown or the permission warning
         try {
-            composeTestRule.onNodeWithText("Repositories list (empty)").assertExists()
+            composeTestRule.onNodeWithText("No repository yet").assertExists()
         } catch (e: AssertionError) {
-            composeTestRule.onNodeWithText("Permission is required").assertExists()
+            composeTestRule.onNodeWithText("Allow access to your files").assertExists()
         }
     }
 
@@ -116,7 +116,7 @@ class AppNavHostTest {
             navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
-                sshSection = {},
+                sshRow = {},
                 navController = navController,
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = { },
@@ -142,7 +142,7 @@ class AppNavHostTest {
             navController = rememberNavController()
             val snackbarHostState = remember { SnackbarHostState() }
             AppNavHost(
-                sshSection = {},
+                sshRow = {},
                 navController = navController,
                 themeMode = ThemeMode.SYSTEM,
                 onThemeChange = {},
