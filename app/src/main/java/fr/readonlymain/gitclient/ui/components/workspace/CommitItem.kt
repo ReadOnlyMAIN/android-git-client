@@ -82,7 +82,8 @@ fun CommitItem(
     fileCount: Int?,
     onToggle: () -> Unit,
     onShowCommit: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedCommit: String? = null
 ) {
     val commit = entry.commit
     val toPull = commit.status == CommitStatus.REMOTE_ONLY
@@ -94,7 +95,11 @@ fun CommitItem(
     Surface(
         modifier = modifier.fillMaxWidth().then(if (toPull) Modifier.dotted(shape, colors.outline) else Modifier),
         shape = shape,
-        color = if (toPull) Color.Transparent else colors.surfaceContainerHigh
+        color = when {
+            commit.commitHash == selectedCommit -> colors.secondaryContainer
+            toPull -> Color.Transparent
+            else -> colors.surfaceContainerHigh
+        }
     ) {
         Column {
             Row(

@@ -10,6 +10,8 @@ import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitInfo
 import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.GitCredential
+import fr.readonlymain.gitclient.data.model.MergeMethod
+import fr.readonlymain.gitclient.data.model.MergeOutcome
 import fr.readonlymain.gitclient.data.model.Repository
 import fr.readonlymain.gitclient.data.model.RepositoryStatus
 import fr.readonlymain.gitclient.data.model.WorkspaceSnapshot
@@ -90,6 +92,13 @@ interface GitRepository {
         deleteRemote: Boolean = false,
         forceDelete: Boolean = false
     ): Result<Unit>
+
+    /**
+     * Merges [branch] into the checked-out one. A merge with conflicts is undone and reported.
+     * [identity] signs the merge commit, when there is one.
+     */
+    suspend fun merge(repoPath: String, branch: Branch, method: MergeMethod, identity: GitConfig): Result<MergeOutcome> =
+        Result.failure(UnsupportedOperationException("Merging is not supported"))
 
     /**
      * Gets the number of commits ahead and behind the remote tracking branch.

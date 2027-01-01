@@ -16,6 +16,7 @@ import fr.readonlymain.gitclient.data.model.RepositoryStatus
 class FakeGitRepository : GitRepository {
     var currentBranch = "main"
     override suspend fun getCurrentBranch(repoPath: String): Result<String> = handleResult(currentBranch)
+    val deletions = mutableListOf<Pair<String, Boolean>>()
     var commitsToReturn = listOf<CommitInfo>()
     var branchesToReturn = listOf<String>()
     var statusToReturn = mapOf("unstaged" to emptySet<String>(), "staged" to emptySet<String>())
@@ -101,6 +102,7 @@ class FakeGitRepository : GitRepository {
         forceDelete: Boolean
     ): Result<Unit> {
         lastActionCalled = "deleteBranch"
+        deletions += branch.name to deleteRemote
         return handleResult(Unit)
     }
 

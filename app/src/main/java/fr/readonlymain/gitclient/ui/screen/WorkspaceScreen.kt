@@ -1,6 +1,8 @@
 package fr.readonlymain.gitclient.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.stringResource
+import fr.readonlymain.gitclient.ui.components.workspace.CommitDetailsPane
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
@@ -100,7 +102,8 @@ fun WorkspaceScreen(
         onHiddenChange = viewModel::onHiddenBranchesChange,
         onSelected = viewModel::onBranchSelected,
         onCreated = viewModel::onBranchCreated,
-        onDeleted = viewModel::onBranchDeleted
+        onDeleted = viewModel::onBranchDeleted,
+        onDeletedMany = viewModel::onBranchesDeleted
     )
     val transferActions = TransferActions(
         ahead = state.ahead,
@@ -122,6 +125,8 @@ fun WorkspaceScreen(
             onCheckoutBranch = viewModel::onBranchSelected,
             onHiddenChange = viewModel::onHiddenBranchesChange,
             onExpandMerge = viewModel::onExpandMerge,
+            onMerge = viewModel::onMerge,
+            selectedCommit = state.commitView?.hash.takeIf { !isCompact },
             modifier = modifier
         )
     }
@@ -175,17 +180,31 @@ fun WorkspaceScreen(
                 }
             }
         }
+        // The details of a commit take the place of the changes until they are closed.
+        val side = @Composable { modifier: Modifier ->
+            val view = state.commitView
+            if (view == null) changes(modifier) else {
+                BackHandler(onBack = viewModel::onCloseCommit)
+                CommitDetailsPane(
+                    view = view,
+                    onShowDiff = { viewModel.onShowDiff(it, DiffSource.Commit(view.hash)) },
+                    onClose = viewModel::onCloseCommit,
+                    onReset = { viewModel.onRequestReset(view.hash) },
+                    modifier = modifier
+                )
+            }
+        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(end = 12.dp, top = 12.dp, bottom = 12.dp)) {
             // Wide windows put the changes beside the branch, tall ones below it.
             if (maxWidth > maxHeight) {
                 Row(horizontalArrangement = spacedBy(12.dp)) {
-                    changes(Modifier.weight(1f).fillMaxHeight())
+                    side(Modifier.weight(1f).fillMaxHeight())
                     branchPane(Modifier.weight(2f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.padding(start = 12.dp), verticalArrangement = spacedBy(12.dp)) {
                     branchPane(Modifier.weight(1.3f).fillMaxWidth())
-                    changes(Modifier.weight(1f).fillMaxWidth())
+                    side(Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -214,7 +233,7 @@ fun WorkspaceScreen(
         )
     }
 
-    state.commitView?.let { view ->
+    state.commitView?.takeIf { isCompact }?.let { view ->
         CommitDetailsDialog(
             view = view,
             onShowDiff = { viewModel.onShowDiff(it, DiffSource.Commit(view.hash)) },
