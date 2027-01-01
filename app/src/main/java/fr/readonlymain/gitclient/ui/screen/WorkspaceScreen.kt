@@ -115,6 +115,7 @@ fun WorkspaceScreen(
             onAbortOperation = viewModel::onAbortOperation,
             onLoadMore = viewModel::onLoadMoreHistory,
             onShowCommit = viewModel::onShowCommit,
+            onExpandMerge = viewModel::onExpandMerge,
             modifier = modifier
         )
     }

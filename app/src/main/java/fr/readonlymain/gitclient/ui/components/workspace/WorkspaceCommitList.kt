@@ -1,5 +1,14 @@
 package fr.readonlymain.gitclient.ui.components.workspace
 
+import java.time.format.DateTimeFormatter
+import java.time.ZoneId
+import java.time.LocalDate
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import android.text.format.DateFormat
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import fr.readonlymain.gitclient.R
@@ -19,7 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,7 +48,8 @@ fun WorkspaceHistory(
     onAbortOperation: () -> Unit,
     onLoadMore: () -> Unit,
     onShowCommit: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onExpandMerge: (String) -> Unit = {}
 ) {
     Column(modifier, verticalArrangement = spacedBy(2.dp)) {
         if (state.status.operationInProgress) {
@@ -59,17 +69,36 @@ fun WorkspaceHistory(
             }
         }
 
+        val format = rememberHistoryFormat(state)
+        val days = remember(commits, format.zone) { historyDays(commits, format.zone) }
+        var expanded by rememberSaveable { mutableStateOf(listOf<String>()) }
+
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = spacedBy(4.dp)
+            verticalArrangement = spacedBy(2.dp)
         ) {
-            items(commits, key = { it.commitHash }) { commit ->
-                CommitItem(
-                    commit = commit,
-                    isCompact = isCompact,
-                    onClick = { onShowCommit(commit.commitHash) }
-                )
+            days.forEach { day ->
+                item(key = "day-${day.date}") { DayHeader(day.date) }
+                itemsIndexed(day.entries, key = { _, entry -> entry.commit.commitHash }) { index, entry ->
+                    val hash = entry.commit.commitHash
+                    CommitItem(
+                        entry = entry,
+                        format = format,
+                        first = index == 0,
+                        last = index == day.entries.lastIndex,
+                        expanded = hash in expanded,
+                        fileCount = state.mergeFileCounts[hash],
+                        onToggle = {
+                            if (hash in expanded) expanded = expanded - hash
+                            else {
+                                expanded = expanded + hash
+                                onExpandMerge(hash)
+                            }
+                        },
+                        onShowCommit = onShowCommit
+                    )
+                }
             }
             if (state.hasMoreHistory) {
                 item(key = "load-more") {
@@ -88,6 +117,40 @@ fun WorkspaceHistory(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DayHeader(date: LocalDate) {
+    val skeleton = if (date.year == LocalDate.now().year) "dMMM" else "dMMMy"
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(skeleton, locale) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+    }
+    Text(
+        formatter.format(date),
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+private fun rememberHistoryFormat(state: WorkspaceUiState): HistoryFormat {
+    val locale = LocalConfiguration.current.locales[0]
+    val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
+    val hasRemote = state.branches.any { it.isRemote }
+    return remember(locale, is24Hour, state.branchName, hasRemote) {
+        fun formatter(skeleton: String) =
+            DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+        val time = if (is24Hour) "Hm" else "hm"
+        HistoryFormat(
+            zone = ZoneId.systemDefault(),
+            time = formatter(time),
+            dayAndTime = formatter("dMMM$time"),
+            currentBranch = state.branchName,
+            hasRemote = hasRemote
+        )
     }
 }
 

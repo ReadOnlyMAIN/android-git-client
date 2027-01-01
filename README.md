@@ -90,11 +90,13 @@ To discard changes, tap the **bin** button, tick the files, then tap **Discard**
 
 ### History
 
+The history of the current branch is grouped by day. A merge commit unfolds the commits it brought in.
+
 | Mark | Meaning |
 |---|---|
-| Filled dot (author picture on a phone) | Local and on the remote |
-| Ring | Local only, not pushed |
-| Thin grey bar | On the remote only, pull to get it |
+| **To push** | Local only |
+| **To pull**, faded with a dotted outline | On the remote only |
+| Branch name | Last commit of that branch; a check marks the current one |
 
 Tap a commit to see its details and changed files, copy its hash, or use **Reset here**:
 

@@ -14,6 +14,8 @@ data class WorkspaceUiState(
     val branchName: String = "",
     val branches: List<Branch> = emptyList(),
     val commits: List<CommitInfo> = emptyList(),
+    /** Files changed by the merges that were expanded, by commit hash. */
+    val mergeFileCounts: Map<String, Int> = emptyMap(),
     val status: RepositoryStatus = RepositoryStatus(),
     /** The files that go into the next commit. */
     val selected: Set<String> = emptySet(),

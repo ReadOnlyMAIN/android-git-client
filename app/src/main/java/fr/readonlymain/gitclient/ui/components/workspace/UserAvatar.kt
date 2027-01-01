@@ -35,7 +35,8 @@ val LocalDownloadAvatars = compositionLocalOf { false }
 fun UserAvatar(
     email: String,
     name: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    small: Boolean = false
 ) {
     val sizePx = with(LocalDensity.current) { 40.dp.roundToPx() }
     val url = remember(email, sizePx) { avatarImageUrl(email, sizePx) }
@@ -63,7 +64,8 @@ fun UserAvatar(
         // The initial stays visible until, or unless, the picture loads over it.
         Text(
             text = name.take(1).uppercase(),
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            style = (if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge)
+                .copy(fontWeight = FontWeight.Bold),
             color = initialColor,
             textAlign = TextAlign.Center
         )
