@@ -278,7 +278,7 @@ private fun CommitHeader(
     onStartDiscard: (String?) -> Unit
 ) {
     val total = state.status.changedFiles.size
-    val toggle = toggleState(visible, state.selected)
+    val toggle = toggleState(visible, state.selected, state)
     val selectAll = stringResource(R.string.select_all_changes)
     Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         TriStateCheckbox(
@@ -324,11 +324,11 @@ private fun DiscardHeader(closable: Boolean, onCancel: () -> Unit) {
     }
 }
 
-private fun toggleState(files: Collection<String>, checked: Set<String>): ToggleableState {
+private fun toggleState(files: Collection<String>, checked: Set<String>, state: WorkspaceUiState): ToggleableState {
     val count = files.count { it in checked }
     return when {
         count == 0 -> ToggleableState.Off
-        count == files.size -> ToggleableState.On
+        count == files.size && files.none { state.isPartial(it) } -> ToggleableState.On
         else -> ToggleableState.Indeterminate
     }
 }
@@ -340,6 +340,9 @@ private fun checkboxColors(state: WorkspaceUiState) =
         checkedColor = MaterialTheme.colorScheme.error,
         checkmarkColor = MaterialTheme.colorScheme.onError
     )
+
+/** Whether only some blocks of [path] go into the commit. */
+private fun WorkspaceUiState.isPartial(path: String) = discardSelection == null && path in blocks
 
 /** Whether the checkbox of [path] can change in the current mode. */
 private fun WorkspaceUiState.canCheck(path: String) =
@@ -353,7 +356,7 @@ private fun FolderRow(
     onFilesChecked: (Collection<String>, Boolean) -> Unit,
     onExpand: () -> Unit
 ) {
-    val toggle = toggleState(row.files, checked)
+    val toggle = toggleState(row.files, checked, state)
     val expandedState = stringResource(if (row.expanded) R.string.state_expanded else R.string.state_collapsed)
     val select = stringResource(R.string.select_folder, row.path)
     Row(
@@ -408,11 +411,17 @@ private fun FileRow(
     val isChecked = path in checked
     val enabled = state.canCheck(path)
     val discarding = state.discardSelection != null
+    val previewed = state.diff?.let { it.filePath == path && it.source == DiffSource.Changes } == true
     Row(
         Modifier
             .fillMaxWidth()
             .background(
-                if (discarding && isChecked) LocalGitColors.current.deletedContainer else Color.Transparent,
+                when {
+                    discarding && isChecked -> LocalGitColors.current.deletedContainer
+                    // The file whose preview is beside the list.
+                    previewed -> MaterialTheme.colorScheme.secondaryContainer
+                    else -> Color.Transparent
+                },
                 MaterialTheme.shapes.medium
             )
             .combinedClickable(
@@ -429,9 +438,15 @@ private fun FileRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = spacedBy(8.dp)
     ) {
-        Checkbox(
-            checked = isChecked,
-            onCheckedChange = { onFilesChecked(listOf(path), it) },
+        val partial = state.isPartial(path)
+        TriStateCheckbox(
+            state = when {
+                partial -> ToggleableState.Indeterminate
+                isChecked -> ToggleableState.On
+                else -> ToggleableState.Off
+            },
+            // Checking a file in part takes the rest of it.
+            onClick = { onFilesChecked(listOf(path), partial || !isChecked) },
             enabled = enabled,
             colors = checkboxColors(state),
             modifier = Modifier.semantics { contentDescription = path }

@@ -40,14 +40,20 @@ class GitDiffTest {
         assertThat(changed(directory, "file.txt", DiffSource.Commit(first))).containsExactly("+initial")
     }
 
-    @Test fun `binary and very long files are not dumped`() = runTest {
+    @Test fun `long files are shown whole and binary or huge ones give their versions`() = runTest {
         val directory = GitTestFixture(temporary.root).repository()
         File(directory, "data.bin").writeBytes(byteArrayOf(0, 1, 2, 0, 3))
-        assertThat(repository.getDiff(directory.path, "data.bin", DiffSource.Unstaged).binary).isTrue()
+        val binary = repository.getDiff(directory.path, "data.bin", DiffSource.Unstaged)
+        assertThat(binary.binary).isTrue()
+        assertThat(binary.before).isNull()
+        assertThat(binary.after!!.bytes).isEqualTo(byteArrayOf(0, 1, 2, 0, 3))
 
-        File(directory, "long.txt").writeText("line\n".repeat(MAX_DIFF_LINES + 10))
-        val long = repository.getDiff(directory.path, "long.txt", DiffSource.Unstaged)
-        assertThat(long.truncated).isTrue()
-        assertThat(long.lines).hasSize(MAX_DIFF_LINES)
+        File(directory, "long.txt").writeText("line\n".repeat(5_000))
+        assertThat(repository.getDiff(directory.path, "long.txt", DiffSource.Unstaged).lines).hasSize(5_001)
+
+        File(directory, "huge.txt").writeText("line\n".repeat(300_000))
+        val huge = repository.getDiff(directory.path, "huge.txt", DiffSource.Unstaged)
+        assertThat(huge.binary).isTrue()
+        assertThat(huge.after!!.size).isEqualTo(1_500_000)
     }
 }

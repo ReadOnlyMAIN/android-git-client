@@ -33,9 +33,7 @@
     <string name="file_conflicted">Conflicted</string>
     <string name="back">Back</string>
     <string name="view_changes_of">View changes of %1$s</string>
-    <string name="diff_binary">Binary or very large file: no line-by-line comparison.</string>
     <string name="diff_empty">No textual changes.</string>
-    <string name="diff_truncated">The rest of this comparison is not displayed.</string>
     <string name="commit_committer">Committer: %1$s</string>
     <string name="copy_hash">Copy full hash</string>
     <string name="show_commit">Show commit details</string>
@@ -318,4 +316,39 @@
         <item quantity="other">%1$d changed files</item>
     </plurals>
     <string name="line_stats">+%1$d −%2$d</string>
+
+    <string name="blocks_outdated">%1$s changed: pick its blocks again</string>
+    <string name="blocks_in_commit">%1$d of %2$d blocks in the next commit</string>
+    <string name="included_in_commit">Included in commit</string>
+    <string name="include_in_commit">Include in commit</string>
+    <string name="include_whole_file">Include whole file</string>
+    <string name="read_only">Read only</string>
+    <string name="byte_count">%1$s bytes</string>
+    <string name="version_before">Before</string>
+    <string name="version_after">After</string>
+    <string name="image_preview">Image preview</string>
+    <string name="image_info">%1$d × %2$d px · %3$s</string>
+    <string name="preview_unavailable">No preview available</string>
+    <string name="binary_file">Binary file</string>
+    <string name="large_file">Large file</string>
+    <string name="no_text_preview">No text preview</string>
+    <string name="godot_resource">Godot resource (.%1$s)</string>
+    <string name="file_of_type">%1$s file (.%2$s)</string>
+    <string name="file_type">Type</string>
+    <string name="size_before">Size before</string>
+    <string name="size_after">Size after</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="audio_position">%1$s / %2$s</string>
+    <string name="audio_duration">Duration</string>
+    <string name="seconds">%1$s s</string>
+    <string name="sample_rate">Sample rate</string>
+    <string name="hertz">%1$s Hz</string>
+    <string name="channels">Channels</string>
+    <string name="mono">Mono</string>
+    <string name="stereo">Stereo</string>
+    <string name="bit_depth">Bit depth</string>
+    <string name="bits">%1$d-bit</string>
+    <string name="file_size">File size</string>
+    <string name="discard">Discard</string>
 </resources>

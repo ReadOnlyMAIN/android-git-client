@@ -56,7 +56,10 @@ import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHeader
 import fr.readonlymain.gitclient.ui.components.workspace.WorkspaceHistory
 import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
 import fr.readonlymain.gitclient.ui.components.workspace.CommitDetailsDialog
-import fr.readonlymain.gitclient.ui.components.workspace.DiffDialog
+import fr.readonlymain.gitclient.ui.components.workspace.FilePreviewPane
+import fr.readonlymain.gitclient.ui.components.workspace.FilePreviewSheet
+import fr.readonlymain.gitclient.ui.components.workspace.PreviewActions
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import fr.readonlymain.gitclient.ui.components.workspace.DiscardChangesDialog
 import fr.readonlymain.gitclient.ui.viewmodel.WorkspaceViewModel
 
@@ -95,6 +98,15 @@ fun WorkspaceScreen(
     var showCommitScreen by rememberSaveable { mutableStateOf(false) }
 
     val hasRepository = state.repositoryPath != null
+    val previewActions = PreviewActions(
+        onToggleBlock = viewModel::onToggleBlock,
+        onInclude = { include ->
+            state.diff?.let { viewModel.onFilesChecked(listOf(it.filePath), include) }
+        },
+        onDiscard = { state.diff?.let { viewModel.onDiscardFile(it.filePath) } }
+    )
+    // Keeps the history where it was while a preview covers it.
+    val panes = rememberSaveableStateHolder()
     val branchActions = BranchActions(
         showAllBranches = state.showAllBranches,
         hidden = state.hiddenBranches,
@@ -180,6 +192,16 @@ fun WorkspaceScreen(
                 }
             }
         }
+        // The preview of a file takes the place of the branch until it is closed.
+        val right = @Composable { modifier: Modifier ->
+            val view = state.diff
+            if (view == null) {
+                panes.SaveableStateProvider("branch") { branchPane(modifier) }
+            } else {
+                BackHandler(onBack = viewModel::onCloseDiff)
+                FilePreviewPane(view, state, previewActions, viewModel::onCloseDiff, modifier)
+            }
+        }
         // The details of a commit take the place of the changes until they are closed.
         val side = @Composable { modifier: Modifier ->
             val view = state.commitView
@@ -199,11 +221,11 @@ fun WorkspaceScreen(
             if (maxWidth > maxHeight) {
                 Row(horizontalArrangement = spacedBy(12.dp)) {
                     side(Modifier.weight(1f).fillMaxHeight())
-                    branchPane(Modifier.weight(2f).fillMaxHeight())
+                    right(Modifier.weight(2f).fillMaxHeight())
                 }
             } else {
                 Column(Modifier.padding(start = 12.dp), verticalArrangement = spacedBy(12.dp)) {
-                    branchPane(Modifier.weight(1.3f).fillMaxWidth())
+                    right(Modifier.weight(1.3f).fillMaxWidth())
                     side(Modifier.weight(1f).fillMaxWidth())
                 }
             }
@@ -242,8 +264,10 @@ fun WorkspaceScreen(
         )
     }
 
-    // Declared after the commit details, to open above them.
-    state.diff?.let { DiffDialog(it, viewModel::onCloseDiff) }
+    // Declared after the commit screens, to open above them.
+    state.diff?.takeIf { isCompact }?.let {
+        FilePreviewSheet(it, state, previewActions, viewModel::onCloseDiff)
+    }
 
     state.resetRequest?.let { ResetDialog(it, viewModel::onDismissReset, viewModel::onConfirmReset) }
 

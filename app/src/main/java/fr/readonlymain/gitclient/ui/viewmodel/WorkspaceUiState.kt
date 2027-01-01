@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
 import fr.readonlymain.gitclient.data.model.ResetPreview
+import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CommitDetails
 import fr.readonlymain.gitclient.data.model.CommitInfo
@@ -23,6 +24,8 @@ data class WorkspaceUiState(
     val status: RepositoryStatus = RepositoryStatus(),
     /** The files that go into the next commit. */
     val selected: Set<String> = emptySet(),
+    /** The files of [selected] of which only some blocks go into the commit. */
+    val blocks: Map<String, BlockSelection> = emptyMap(),
     /** The files picked to be discarded; null outside the discard mode. */
     val discardSelection: Set<String>? = null,
     val ahead: Int = 0,

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.data.model.MergeMethod
@@ -129,7 +130,10 @@ class WorkspaceViewModel @Inject constructor(
     /** Files may have been edited by another app while this one was in the background. */
     fun onResume() {
         if (state.value.branchName.isEmpty() || state.value.isLoading || resumeJob?.isActive == true) return
-        resumeJob = action { path, generation -> refresh(path, generation) }
+        resumeJob = action { path, generation ->
+            refresh(path, generation)
+            state.value.diff?.takeIf { it.source == DiffSource.Changes }?.let { onShowDiff(it.filePath, it.source) }
+        }
     }
 
     fun onLoadMoreHistory() {
@@ -235,12 +239,17 @@ class WorkspaceViewModel @Inject constructor(
         val path = state.value.repositoryPath ?: return
         val generation = version
         diffJob?.cancel()
-        val request = DiffViewState(filePath, source)
+        // Reading the same file again keeps what is shown until the new comparison is ready.
+        val shown = state.value.diff?.takeIf { it.filePath == filePath && it.source == source }?.diff
+        val request = DiffViewState(filePath, source, shown)
         state.value = state.value.copy(diff = request)
         diffJob = viewModelScope.launch {
             try {
                 val diff = gitRepository.getDiff(path, filePath, source)
-                if (current(path, generation)) state.value = state.value.copy(diff = request.copy(diff = diff))
+                if (current(path, generation)) {
+                    state.value = state.value.copy(diff = request.copy(diff = diff))
+                    if (source == DiffSource.Changes) forgetOutdatedBlocks(filePath, diff.blockVersion)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -254,6 +263,35 @@ class WorkspaceViewModel @Inject constructor(
     fun onCloseDiff() {
         diffJob?.cancel()
         state.value = state.value.copy(diff = null)
+    }
+
+    /** A file that changed since its blocks were picked is taken out of the commit. */
+    private fun forgetOutdatedBlocks(filePath: String, version: String?) {
+        val picked = state.value.blocks[filePath] ?: return
+        if (picked.version == version) return
+        state.value = state.value.copy(
+            selected = state.value.selected - filePath, blocks = state.value.blocks - filePath
+        )
+        events.trySend(UiEvent.Info(UiText.Res(R.string.blocks_outdated, filePath.substringAfterLast('/'))))
+    }
+
+    /** Takes one block of the displayed file into, or out of, the next commit. */
+    fun onToggleBlock(block: Int) {
+        val workspace = state.value
+        val view = workspace.diff ?: return
+        val diff = view.diff ?: return
+        val version = diff.blockVersion ?: return
+        val path = view.filePath
+        if (path !in workspace.status.changedFiles) return
+        val all = (0 until diff.blockCount).toSet()
+        val picked = workspace.blocks[path]?.takeIf { it.version == version }?.blocks
+            ?: if (path in workspace.selected) all else emptySet()
+        val next = if (block in picked) picked - block else picked + block
+        state.value = workspace.copy(
+            selected = if (next.isEmpty()) workspace.selected - path else workspace.selected + path,
+            blocks = if (next.isEmpty() || next == all) workspace.blocks - path
+            else workspace.blocks + (path to BlockSelection(version, next))
+        )
     }
 
     fun onRepositorySelected(repoPath: String) {
@@ -298,6 +336,7 @@ class WorkspaceViewModel @Inject constructor(
             state.value = state.value.copy(
                 branchName = actualBranch,
                 selected = emptySet(),
+                blocks = emptyMap(),
                 discardSelection = null,
                 discardRequest = null
             )
@@ -452,7 +491,8 @@ class WorkspaceViewModel @Inject constructor(
             val changed = files.filterTo(mutableSetOf()) { it in workspace.status.changedFiles }
             workspace.copy(
                 selected = if (checked) workspace.selected + changed
-                else workspace.selected - changed + workspace.lockedFiles
+                else workspace.selected - changed + workspace.lockedFiles,
+                blocks = workspace.blocks - changed
             )
         }
     }
@@ -474,6 +514,13 @@ class WorkspaceViewModel @Inject constructor(
         if (files.isNotEmpty()) state.value = state.value.copy(discardRequest = DiscardRequest(files))
     }
 
+    /** Discards one file, from its preview. */
+    fun onDiscardFile(file: String) {
+        if (file in state.value.discardableFiles) {
+            state.value = state.value.copy(discardRequest = DiscardRequest(listOf(file)))
+        }
+    }
+
     fun dismissDiscard() {
         state.value = state.value.copy(discardRequest = null)
     }
@@ -481,6 +528,7 @@ class WorkspaceViewModel @Inject constructor(
     fun confirmDiscard() {
         val request = state.value.discardRequest ?: return
         onCancelDiscard()
+        if (state.value.diff?.filePath in request.files) onCloseDiff()
         action { path, generation ->
             val result = gitRepository.discardFiles(path, request.files)
             refreshAfterOperation(result) { refreshStatus(path, generation) }
@@ -492,10 +540,17 @@ class WorkspaceViewModel @Inject constructor(
         if (message.isBlank() || !state.value.canCommit) return
         // What the screen shows now, not what a queued operation leaves behind.
         val files = state.value.selected
+        val blocks = state.value.blocks.filterKeys { it in files }
         action { path, generation ->
             val result = gitRepository.commitSelection(
-                path, gitConfigPreferences.gitConfigurationFlow.first(), message, files
+                path, gitConfigPreferences.gitConfigurationFlow.first(), message, files, blocks
             )
+            // What was left out of a partial commit stays out of the next one.
+            if (result.isSuccess && current(path, generation)) {
+                state.value = state.value.copy(
+                    selected = state.value.selected - blocks.keys, blocks = state.value.blocks - blocks.keys
+                )
+            }
             // A failed commit can still have changed the index.
             refreshAfterOperation(result) { refresh(path, generation) }
             events.send(UiEvent.Success(UiText.Res(R.string.committed)))
@@ -568,6 +623,7 @@ class WorkspaceViewModel @Inject constructor(
         val updated = copy(status = new)
         return updated.copy(
             selected = selected.intersect(new.changedFiles) + (new.staged - status.staged) + updated.lockedFiles,
+            blocks = blocks.filterKeys { it in new.changedFiles && it !in updated.lockedFiles },
             discardSelection = discardSelection?.intersect(updated.discardableFiles)
         )
     }

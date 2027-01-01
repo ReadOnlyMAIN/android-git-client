@@ -11,11 +11,30 @@ sealed interface DiffSource {
 
 enum class DiffLineKind { HUNK, ADDED, REMOVED, CONTEXT }
 
-data class DiffLine(val kind: DiffLineKind, val text: String)
+/** [text] starts with the usual +, - or space. [hunk] is the block the line belongs to. */
+data class DiffLine(
+    val kind: DiffLineKind,
+    val text: String,
+    val oldNumber: Int? = null,
+    val newNumber: Int? = null,
+    val hunk: Int = 0
+)
+
+/** One side of a comparison that has no line diff. Very large files have no [bytes]. */
+class FileVersion(val size: Long, val bytes: ByteArray?)
 
 data class FileDiff(
     val lines: List<DiffLine> = emptyList(),
     /** Binary files and very large ones have no line diff. */
     val binary: Boolean = false,
-    val truncated: Boolean = false
-)
+    /** For [binary] files only; null on the side where the file does not exist. */
+    val before: FileVersion? = null,
+    val after: FileVersion? = null,
+    /** Set when blocks of this file can be committed separately: identifies what was compared. */
+    val blockVersion: String? = null
+) {
+    val blockCount: Int get() = lines.count { it.kind == DiffLineKind.HUNK }
+}
+
+/** The blocks of a file that go into the next commit, out of the compared [version]. */
+data class BlockSelection(val version: String, val blocks: Set<Int>)

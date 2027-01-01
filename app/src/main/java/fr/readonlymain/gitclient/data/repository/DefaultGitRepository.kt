@@ -6,6 +6,7 @@ import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
 import org.eclipse.jgit.api.TransportConfigCallback
 import fr.readonlymain.gitclient.data.model.ResetMode
 import fr.readonlymain.gitclient.data.model.ResetPreview
+import fr.readonlymain.gitclient.data.model.BlockSelection
 import fr.readonlymain.gitclient.data.model.Branch
 import fr.readonlymain.gitclient.data.model.CloneResult
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -808,6 +809,16 @@ class DefaultGitRepository(
     override suspend fun getDiff(repoPath: String, filePath: String, source: DiffSource): FileDiff =
         withContext(Dispatchers.IO) {
             Git.open(File(repoPath)).use { git -> git.readDiff(filePath, source) }
+        }
+
+    override suspend fun stageBlocks(repoPath: String, blocks: Map<String, BlockSelection>): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                Git.open(File(repoPath)).use { git -> Result.success(git.stageBlocks(blocks)) }
+            } catch (e: Exception) {
+                e.preserveCancellation()
+                Result.failure(e)
+            }
         }
 
     override suspend fun abortOperation(repoPath: String): Result<Unit> = withContext(Dispatchers.IO) {
