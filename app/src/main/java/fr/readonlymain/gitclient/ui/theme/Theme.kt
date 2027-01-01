@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 
 /** Dynamic color is always available: the app requires Android 14. */
@@ -36,9 +37,11 @@ fun GitClientTheme(
         }
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalGitColors provides if (darkTheme) DarkGitColors else LightGitColors) {
+        MaterialExpressiveTheme(
+            colorScheme = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),
+            typography = Typography,
+            content = content
+        )
+    }
 }

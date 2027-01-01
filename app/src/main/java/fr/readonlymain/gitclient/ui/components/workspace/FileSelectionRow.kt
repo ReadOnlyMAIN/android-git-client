@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.FileChange
+import fr.readonlymain.gitclient.ui.theme.LocalGitColors
 
 /** A selectable file: the whole row is one checkbox with a 48 dp minimum touch target. */
 @Composable
@@ -92,7 +93,7 @@ private val FileChange.label: Int
 
 @Composable
 private fun FileChange.color(): Color = when (this) {
-    FileChange.ADDED -> MaterialTheme.colorScheme.primary
-    FileChange.MODIFIED -> MaterialTheme.colorScheme.tertiary
+    FileChange.ADDED -> LocalGitColors.current.added.text
+    FileChange.MODIFIED -> LocalGitColors.current.modified.text
     FileChange.DELETED, FileChange.CONFLICTED -> MaterialTheme.colorScheme.error
 }
