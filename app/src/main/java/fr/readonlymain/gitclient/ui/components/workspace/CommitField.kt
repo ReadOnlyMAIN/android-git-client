@@ -7,6 +7,9 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
@@ -63,7 +67,7 @@ private const val SUBJECT_LENGTH = 50
  * One field for the subject and the description of a commit, with its button. Enter in the subject
  * opens the description.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun CommitField(
     subject: TextFieldState,
@@ -85,6 +89,30 @@ fun CommitField(
     val descriptionFocus = remember { FocusRequester() }
     val showDescription = opened || description.text.isNotEmpty()
     val colors = MaterialTheme.colorScheme
+
+    // An empty description folds away once left.
+    var descriptionWasFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(descriptionFocused) {
+        if (descriptionFocused) {
+            opened = true
+            descriptionWasFocused = true
+        } else if (descriptionWasFocused) {
+            descriptionWasFocused = false
+            if (description.text.isBlank()) {
+                description.edit { delete(0, length) }
+                opened = false
+            }
+        }
+    }
+
+    // Closing the keyboard leaves the focus where it was: release it, as the user is done typing.
+    val focusManager = LocalFocusManager.current
+    val keyboardVisible = WindowInsets.isImeVisible
+    var keyboardWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardVisible) {
+        if (keyboardWasVisible && !keyboardVisible && focused) focusManager.clearFocus()
+        keyboardWasVisible = keyboardVisible
+    }
 
     LaunchedEffect(focusDescription) {
         if (focusDescription) {
