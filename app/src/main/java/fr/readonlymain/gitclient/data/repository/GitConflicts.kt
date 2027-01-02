@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import org.eclipse.jgit.api.CheckoutCommand
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.diff.RawText
+import org.eclipse.jgit.dircache.DirCache
 import org.eclipse.jgit.dircache.DirCacheEntry
 import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.lib.FileMode
@@ -24,6 +25,7 @@ import org.eclipse.jgit.lib.Repository.shortenRefName
 import org.eclipse.jgit.lib.RepositoryState
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.file.Files
 
 private const val MAX_TEXT_BYTES = 1_000_000
 private const val MAX_PREVIEW_BYTES = 20_000_000
@@ -35,11 +37,20 @@ private data class Saved(
     val resolution: Resolution,
     val stages: List<Stage>,
     /** The file as it was before, or null if there was none. */
-    val content: String?
+    val content: String?,
+    /** What the resolution left, checked before undoing it; journals of earlier builds lack it. */
+    val after: Outcome? = null
 )
 
 @Serializable
 private data class Stage(val stage: Int, val mode: Int, val id: String)
+
+/** What is at a path of the working tree; nothing when every property has its default. */
+@Serializable
+private data class FileState(val content: String? = null, val link: String? = null, val directory: Boolean = false)
+
+@Serializable
+private data class Outcome(val stages: List<Stage>, val file: FileState)
 
 @Serializable
 private data class Journal(val mergeHead: String, val files: List<Saved> = emptyList())
@@ -60,9 +71,22 @@ private fun Repository.journal(): Journal {
 
 private fun Repository.save(journal: Journal) = journalFile().writeText(Json.encodeToString(journal))
 
-private fun Repository.stagesOf(path: String): List<DirCacheEntry> {
-    val cache = readDirCache()
-    return (0 until cache.entryCount).map(cache::getEntry).filter { it.pathString == path && it.stage != 0 }
+private fun DirCache.entriesOf(path: String) =
+    (0 until entryCount).map(::getEntry).filter { it.pathString == path }
+
+private fun Repository.stagesOf(path: String) = readDirCache().entriesOf(path).filter { it.stage != 0 }
+
+private fun DirCacheEntry.toStage() = Stage(stage, fileMode.bits, objectId.name)
+
+/** Describes the file itself: a link is not followed. */
+private fun Repository.fileState(path: String): FileState {
+    val file = File(workTree, path).toPath()
+    return when {
+        Files.isSymbolicLink(file) -> FileState(link = Files.readSymbolicLink(file).toString())
+        Files.isDirectory(file) -> FileState(directory = true)
+        Files.isRegularFile(file) -> FileState(content = contentId(file.toFile()))
+        else -> FileState()
+    }
 }
 
 private fun Repository.sizeOf(id: ObjectId) = newObjectReader().use { it.getObjectSize(id, Constants.OBJ_BLOB) }
@@ -181,6 +205,10 @@ internal fun Git.readMergeState(): MergeState? {
 
 private fun contentId(bytes: ByteArray) = ObjectInserter.Formatter().idFor(Constants.OBJ_BLOB, bytes).name
 
+private fun contentId(file: File) = file.inputStream().use {
+    ObjectInserter.Formatter().idFor(Constants.OBJ_BLOB, file.length(), it).name
+}
+
 internal fun Git.readConflict(path: String): FileConflict {
     val repo = repository
     val stages = repo.stagesOf(path)
@@ -200,7 +228,7 @@ internal fun Git.readConflict(path: String): FileConflict {
 
 /** Keeps what is needed to undo the resolution of [path] before it is changed. */
 private fun Repository.remember(path: String, resolution: Resolution) {
-    val stages = stagesOf(path).map { Stage(it.stage, it.fileMode.bits, it.objectId.name) }
+    val stages = stagesOf(path).map { it.toStage() }
     check(stages.isNotEmpty()) { "$path is no longer in conflict" }
     val file = File(workTree, path)
     val content = if (!file.isFile) null else newObjectInserter().use { inserter ->
@@ -208,6 +236,13 @@ private fun Repository.remember(path: String, resolution: Resolution) {
     }
     val journal = journal()
     save(journal.copy(files = journal.files.filter { it.path != path } + Saved(path, resolution, stages, content)))
+}
+
+/** Records what resolving [path] left, without which it is not undone. */
+private fun Repository.rememberOutcome(path: String, file: FileState = fileState(path)) {
+    val outcome = Outcome(readDirCache().entriesOf(path).map { it.toStage() }, file)
+    val journal = journal()
+    save(journal.copy(files = journal.files.map { if (it.path == path) it.copy(after = outcome) else it }))
 }
 
 /** Writes the chosen lines of every block and marks the file as resolved. */
@@ -230,9 +265,11 @@ internal fun Git.resolveBlocks(path: String, version: String, choices: List<Bloc
             }
         }
     }
+    val result = output.toByteArray()
     repository.remember(path, Resolution.BLOCKS)
-    file.writeBytes(output.toByteArray())
+    file.writeBytes(result)
     add().addFilepattern(path).call()
+    repository.rememberOutcome(path, FileState(content = contentId(result)))
 }
 
 /** Takes the whole file of one side, which removes it if that side had deleted it. */
@@ -248,13 +285,17 @@ internal fun Git.resolveWithSide(path: String, side: ConflictSide) {
     } else {
         rm().addFilepattern(path).call()
     }
+    repository.rememberOutcome(path)
 }
 
 /** Accepts the file as another application left it. */
 internal fun Git.markResolved(path: String) {
     repository.remember(path, Resolution.EXTERNAL)
+    val accepted = repository.fileState(path)
     if (File(repository.workTree, path).exists()) add().addFilepattern(path).call()
     else rm().addFilepattern(path).call()
+    // The state accepted above, so that an edit made while it was being added is not lost.
+    repository.rememberOutcome(path, accepted)
 }
 
 /** Puts the conflict and the file back as they were before being settled here. */
@@ -265,6 +306,15 @@ internal fun Git.undoResolution(path: String) {
     val saved = requireNotNull(journal.files.find { it.path == path }) { "Nothing to undo for $path" }
     val cache = repo.lockDirCache()
     try {
+        val after = saved.after
+        if (after == null || cache.entriesOf(path).map { it.toStage() } != after.stages ||
+            repo.fileState(path) != after.file
+        ) {
+            throw GitOperationException(
+                GitFailureKind.REJECTED,
+                "$path may have changed since it was resolved: undoing it could lose those changes"
+            )
+        }
         val builder = cache.builder()
         (0 until cache.entryCount).map(cache::getEntry).filter { it.pathString != path }.forEach(builder::add)
         saved.stages.forEach { stage ->

@@ -141,4 +141,113 @@ class GitConflictsTest {
         assertThat(file.takeIf { it.exists() }?.readText()).isEqualTo(before)
         assertThat(repository.getRepoStatus(directory.path).conflicts).contains("notes.txt")
     }
+
+    private fun indexOf(directory: File) = Git.open(directory).use { git ->
+        val cache = git.repository.readDirCache()
+        (0 until cache.entryCount).map(cache::getEntry)
+            .map { "${it.stage} ${it.fileMode} ${it.objectId.name} ${it.pathString}" }
+    }
+
+    private fun journalOf(directory: File) = File(directory, ".git/agit-resolutions.json")
+
+    /** The undo must be rejected and leave the file, the index and the journal as they are. */
+    private suspend fun assertUndoRejected(directory: File, path: String) {
+        val file = File(directory, path)
+        fun content() = if (file.isFile) file.readBytes().toList() else null
+        val content = content()
+        val index = indexOf(directory)
+        val journal = journalOf(directory).readText()
+
+        val failure = repository.undoResolution(directory.path, path).exceptionOrNull()
+
+        assertThat((failure as? GitOperationException)?.kind).isEqualTo(GitFailureKind.REJECTED)
+        assertThat(content()).isEqualTo(content)
+        assertThat(indexOf(directory)).isEqualTo(index)
+        assertThat(journalOf(directory).readText()).isEqualTo(journal)
+    }
+
+    private suspend fun resolve(directory: File, resolution: Resolution) {
+        when (resolution) {
+            Resolution.OURS ->
+                repository.resolveWithSide(directory.path, "player.gd", ConflictSide.OURS).getOrThrow()
+            Resolution.THEIRS ->
+                repository.resolveWithSide(directory.path, "player.gd", ConflictSide.THEIRS).getOrThrow()
+            Resolution.BLOCKS -> repository.resolveBlocks(
+                directory.path, "player.gd", repository.getConflict(directory.path, "player.gd").version,
+                listOf(BlockChoice.OURS, BlockChoice.THEIRS)
+            ).getOrThrow()
+            Resolution.EXTERNAL -> {
+                File(directory, "player.gd").writeText(script("4", "d"))
+                repository.markResolved(directory.path, "player.gd").getOrThrow()
+            }
+        }
+    }
+
+    @Test fun `an edit made after a resolution is not overwritten by its undo`() = runTest {
+        Resolution.entries.forEach { resolution ->
+            val directory = conflicted()
+            resolve(directory, resolution)
+            File(directory, "player.gd").appendText("# edited elsewhere\n")
+
+            assertUndoRejected(directory, "player.gd")
+            temporary.root.listFiles()!!.forEach { it.deleteRecursively() }
+        }
+    }
+
+    @Test fun `a resolution is undone after the repository is reopened`() = runTest {
+        Resolution.entries.forEach { resolution ->
+            val directory = conflicted()
+            val file = File(directory, "player.gd")
+            val marked = file.readText()
+            val index = indexOf(directory)
+            resolve(directory, resolution)
+            val expected = if (resolution == Resolution.EXTERNAL) script("4", "d") else marked
+
+            DefaultGitRepository().undoResolution(directory.path, "player.gd").getOrThrow()
+
+            assertThat(file.readText()).isEqualTo(expected)
+            assertThat(indexOf(directory)).isEqualTo(index)
+            temporary.root.listFiles()!!.forEach { it.deleteRecursively() }
+        }
+    }
+
+    @Test fun `a file deleted after its resolution is not brought back`() = runTest {
+        val directory = conflicted()
+        resolve(directory, Resolution.OURS)
+        File(directory, "player.gd").delete()
+
+        assertUndoRejected(directory, "player.gd")
+    }
+
+    @Test fun `a file recreated after a resolution removed it is not deleted`() = runTest {
+        val directory = conflicted()
+        repository.resolveWithSide(directory.path, "notes.txt", ConflictSide.OURS).getOrThrow()
+        File(directory, "notes.txt").writeText("written again\n")
+
+        assertUndoRejected(directory, "notes.txt")
+    }
+
+    @Test fun `a resolution staged again with other content is not undone`() = runTest {
+        val directory = conflicted()
+        resolve(directory, Resolution.OURS)
+        val file = File(directory, "player.gd")
+        val resolved = file.readText()
+        file.writeText("staged elsewhere\n")
+        Git.open(directory).use { it.add().addFilepattern("player.gd").call() }
+        file.writeText(resolved)
+
+        assertUndoRejected(directory, "player.gd")
+    }
+
+    @Test fun `a journal that does not tell what the resolution left is not trusted`() = runTest {
+        val directory = conflicted()
+        resolve(directory, Resolution.OURS)
+        val journal = journalOf(directory)
+        val old = journal.readText().replace(Regex(""","after":\{.*?"file":\{[^}]*\}\}"""), "")
+        assertThat(old).doesNotContain("after")
+        journal.writeText(old)
+
+        assertThat(state(directory).resolved.single().path).isEqualTo("player.gd")
+        assertUndoRejected(directory, "player.gd")
+    }
 }
