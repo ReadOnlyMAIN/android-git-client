@@ -63,4 +63,11 @@ class GitDiffTest {
         assertThat(huge.binary).isTrue()
         assertThat(huge.after!!.size).isEqualTo(1_500_000)
     }
+
+    @Test fun `a bounded read gives up on a file holding more than its limit`() {
+        val file = temporary.newFile().apply { writeText("12345") }
+
+        assertThat(file.readAtMost(5)).isEqualTo("12345".toByteArray())
+        assertThat(file.readAtMost(4)).isNull()
+    }
 }

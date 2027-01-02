@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import org.eclipse.jgit.api.CheckoutCommand
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.diff.RawText
+import org.eclipse.jgit.dircache.DirCache
 import org.eclipse.jgit.dircache.DirCacheEntry
 import org.eclipse.jgit.lib.Constants
 import org.eclipse.jgit.lib.FileMode
@@ -24,9 +25,10 @@ import org.eclipse.jgit.lib.Repository.shortenRefName
 import org.eclipse.jgit.lib.RepositoryState
 import java.io.ByteArrayOutputStream
 import java.io.File
-
-private const val MAX_TEXT_BYTES = 1_000_000
-private const val MAX_PREVIEW_BYTES = 20_000_000
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 
 /** What is needed to bring a conflict back after it was settled here. */
 @Serializable
@@ -35,11 +37,23 @@ private data class Saved(
     val resolution: Resolution,
     val stages: List<Stage>,
     /** The file as it was before, or null if there was none. */
-    val content: String?
+    val content: String?,
+    /** Where it pointed, if it was a link. */
+    val link: String? = null,
+    val directory: Boolean = false,
+    /** What the resolution left, checked before undoing it; journals of earlier builds lack it. */
+    val after: Outcome? = null
 )
 
 @Serializable
 private data class Stage(val stage: Int, val mode: Int, val id: String)
+
+/** What is at a path of the working tree; nothing when every property has its default. */
+@Serializable
+private data class FileState(val content: String? = null, val link: String? = null, val directory: Boolean = false)
+
+@Serializable
+private data class Outcome(val stages: List<Stage>, val file: FileState)
 
 @Serializable
 private data class Journal(val mergeHead: String, val files: List<Saved> = emptyList())
@@ -58,11 +72,38 @@ private fun Repository.journal(): Journal {
     return saved?.takeIf { it.mergeHead == head } ?: Journal(head)
 }
 
-private fun Repository.save(journal: Journal) = journalFile().writeText(Json.encodeToString(journal))
+/** Replaces the journal in one step, so that an interrupted write does not lose it. */
+private fun Repository.save(journal: Journal) {
+    val temporary = temporaryPath(directory)
+    try {
+        Files.write(temporary, Json.encodeToString(journal).toByteArray())
+        Files.move(temporary, journalFile().toPath(), ATOMIC_MOVE)
+    } finally {
+        Files.deleteIfExists(temporary)
+    }
+}
 
-private fun Repository.stagesOf(path: String): List<DirCacheEntry> {
-    val cache = readDirCache()
-    return (0 until cache.entryCount).map(cache::getEntry).filter { it.pathString == path && it.stage != 0 }
+/** The index is sorted by path: its entries for [path], all stages together, are found directly. */
+private fun DirCache.entriesOf(path: String): List<DirCacheEntry> {
+    val first = findEntry(path)
+    return if (first < 0) emptyList() else (first until nextEntry(first)).map(::getEntry)
+}
+
+private fun DirCache.stagesOf(path: String) = entriesOf(path).filter { it.stage != 0 }
+
+private fun Repository.stagesOf(path: String) = readDirCache().stagesOf(path)
+
+private fun DirCacheEntry.toStage() = Stage(stage, fileMode.bits, objectId.name)
+
+/** Describes the file itself: a link is not followed. */
+private fun Repository.fileState(path: String): FileState {
+    val file = checkedRepositoryEntry(workTree.path, path).toPath()
+    return when {
+        Files.isSymbolicLink(file) -> FileState(link = Files.readSymbolicLink(file).toString())
+        Files.isDirectory(file) -> FileState(directory = true)
+        Files.isRegularFile(file) -> FileState(content = contentId(file.toFile()))
+        else -> FileState()
+    }
 }
 
 private fun Repository.sizeOf(id: ObjectId) = newObjectReader().use { it.getObjectSize(id, Constants.OBJ_BLOB) }
@@ -141,8 +182,12 @@ private fun chunks(bytes: ByteArray): List<Chunk> {
     return result
 }
 
-private fun blockCount(file: File) =
-    if (file.isFile && file.length() <= MAX_PREVIEW_BYTES) chunks(file.readBytes()).count { it is Chunk.Block } else 0
+private fun Repository.blockCount(path: String): Int {
+    // A link, or a file below one, is not read: it could lead outside the repository.
+    val file = runCatching { checkedRepositoryFile(workTree.path, path) }.getOrNull()
+    val bytes = file?.takeIf { it.isFile }?.readAtMost(MAX_PREVIEW_BYTES) ?: return 0
+    return chunks(bytes).count { it is Chunk.Block }
+}
 
 private val QuotedName = Regex("'([^']+)'")
 
@@ -161,12 +206,15 @@ internal fun Git.readMergeState(): MergeState? {
         .takeWhile { !it.startsWith("Conflicts:") }
         .filterNot { it.startsWith("#") }
         .joinToString("\n").trim()
-    val unresolved = status().call().conflicting.sorted().map { path ->
-        val stages = repo.stagesOf(path)
+    val conflicting = status().call().conflicting.sorted()
+    // Read once for all of them, after the status: reading it again for each path is slow.
+    val index = repo.readDirCache()
+    val unresolved = conflicting.map { path ->
+        val stages = index.stagesOf(path)
         val ours = stages.find { it.stage == 2 }
         val theirs = stages.find { it.stage == 3 }
         val whole = needsWholeVersion(ours, theirs, repo)
-        ConflictFile(path, if (whole) 0 else blockCount(File(repo.workTree, path)), whole, ours == null || theirs == null)
+        ConflictFile(path, if (whole) 0 else repo.blockCount(path), whole, ours == null || theirs == null)
     }
     val open = unresolved.map { it.path }.toSet()
     return MergeState(
@@ -181,6 +229,10 @@ internal fun Git.readMergeState(): MergeState? {
 
 private fun contentId(bytes: ByteArray) = ObjectInserter.Formatter().idFor(Constants.OBJ_BLOB, bytes).name
 
+private fun contentId(file: File) = file.inputStream().use {
+    ObjectInserter.Formatter().idFor(Constants.OBJ_BLOB, file.length(), it).name
+}
+
 internal fun Git.readConflict(path: String): FileConflict {
     val repo = repository
     val stages = repo.stagesOf(path)
@@ -189,7 +241,10 @@ internal fun Git.readConflict(path: String): FileConflict {
     val theirs = stages.find { it.stage == 3 }
     val whole = needsWholeVersion(ours, theirs, repo)
     val file = File(repo.workTree, path)
-    val bytes = if (!whole && file.isFile) checkedRepositoryFile(repo.workTree.path, path).readBytes() else ByteArray(0)
+    // Too large a file has no blocks, and its version then matches no content to write over.
+    val bytes = (if (!whole && file.isFile) {
+        checkedRepositoryFile(repo.workTree.path, path).readAtMost(MAX_PREVIEW_BYTES)
+    } else null) ?: ByteArray(0)
     val blocks = if (whole) emptyList() else chunks(bytes).filterIsInstance<Chunk.Block>().map { block ->
         ConflictBlock(block.heading, block.ours.map { it.text() }, block.theirs.map { it.text() })
     }
@@ -198,26 +253,80 @@ internal fun Git.readConflict(path: String): FileConflict {
     )
 }
 
-/** Keeps what is needed to undo the resolution of [path] before it is changed. */
-private fun Repository.remember(path: String, resolution: Resolution) {
-    val stages = stagesOf(path).map { Stage(it.stage, it.fileMode.bits, it.objectId.name) }
+private fun changedWhile(path: String) =
+    GitOperationException(GitFailureKind.REJECTED, "$path changed since it was read: choose again")
+
+private fun Saved.file() = FileState(content, link, directory)
+
+/** Reads what is needed to undo the resolution of [path], keeping its content in the repository. */
+private fun Repository.remember(path: String, resolution: Resolution): Saved {
+    val stages = stagesOf(path).map { it.toStage() }
     check(stages.isNotEmpty()) { "$path is no longer in conflict" }
-    val file = File(workTree, path)
-    val content = if (!file.isFile) null else newObjectInserter().use { inserter ->
-        inserter.insert(Constants.OBJ_BLOB, file.readBytes()).also { inserter.flush() }.name
+    val state = fileState(path)
+    state.content?.let { id ->
+        val file = checkedRepositoryFile(workTree.path, path)
+        val stored = newObjectInserter().use { inserter ->
+            file.inputStream().use { inserter.insert(Constants.OBJ_BLOB, file.length(), it) }
+                .also { inserter.flush() }
+        }
+        if (stored.name != id) throw changedWhile(path)
     }
-    val journal = journal()
-    save(journal.copy(files = journal.files.filter { it.path != path } + Saved(path, resolution, stages, content)))
+    return Saved(path, resolution, stages, state.content, state.link, state.directory)
+}
+
+/** Writes the file or link of [content] or [link] apart, ready to be moved into place. */
+private fun Repository.prepare(content: String?, link: String?): Path? {
+    if (content == null && link == null) return null
+    val temporary = temporaryPath(directory)
+    try {
+        if (link != null) Files.createSymbolicLink(temporary, Paths.get(link))
+        else Files.newOutputStream(temporary).use { open(ObjectId.fromString(content)).copyTo(it) }
+    } catch (e: Exception) {
+        Files.deleteIfExists(temporary)
+        throw e
+    }
+    return temporary
+}
+
+private fun Repository.swap(path: String, prepared: Path?) =
+    FileSwap.apply(checkedRepositoryEntry(workTree.path, path).toPath(), prepared, directory)
+
+/**
+ * Resolves [path] with [change], which returns what it left. The journal is written first; if the
+ * change fails, the journal and, unless [keepsFile], the file are put back as they were.
+ */
+private fun Repository.settle(saved: Saved, keepsFile: Boolean = false, change: () -> FileState) {
+    val previous = journal()
+    if (fileState(saved.path) != saved.file()) throw changedWhile(saved.path)
+    save(previous.copy(files = previous.files.filter { it.path != saved.path } + saved))
+    val left = try {
+        change()
+    } catch (e: Exception) {
+        runCatching {
+            if (!keepsFile && stagesOf(saved.path).isNotEmpty() && fileState(saved.path) != saved.file()) {
+                val prepared = prepare(saved.content, saved.link)
+                try {
+                    swap(saved.path, prepared).keep()
+                } finally {
+                    prepared?.let(Files::deleteIfExists)
+                }
+            }
+            save(previous)
+        }.onFailure(e::addSuppressed)
+        throw e
+    }
+    // Without this record the resolution is not undone.
+    val outcome = Outcome(readDirCache().entriesOf(saved.path).map { it.toStage() }, left)
+    save(previous.copy(files = previous.files.filter { it.path != saved.path } + saved.copy(after = outcome)))
 }
 
 /** Writes the chosen lines of every block and marks the file as resolved. */
 internal fun Git.resolveBlocks(path: String, version: String, choices: List<BlockChoice>) {
     val file = checkedRepositoryFile(repository.workTree.path, path)
-    val bytes = file.readBytes()
+    val bytes = file.readAtMost(MAX_PREVIEW_BYTES) ?: throw changedWhile(path)
     val chunks = chunks(bytes)
-    if (contentId(bytes) != version || chunks.count { it is Chunk.Block } != choices.size) {
-        throw GitOperationException(GitFailureKind.REJECTED, "$path changed since it was read: choose again")
-    }
+    val read = contentId(bytes)
+    if (read != version || chunks.count { it is Chunk.Block } != choices.size) throw changedWhile(path)
     val output = ByteArrayOutputStream()
     var block = 0
     chunks.forEach { chunk ->
@@ -230,31 +339,60 @@ internal fun Git.resolveBlocks(path: String, version: String, choices: List<Bloc
             }
         }
     }
-    repository.remember(path, Resolution.BLOCKS)
-    file.writeBytes(output.toByteArray())
-    add().addFilepattern(path).call()
+    val result = output.toByteArray()
+    val saved = repository.remember(path, Resolution.BLOCKS)
+    if (saved.content != read) throw changedWhile(path)
+    repository.settle(saved) {
+        val temporary = temporaryPath(repository.directory)
+        try {
+            Files.write(temporary, result)
+            repository.swap(path, temporary).keep()
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+        add().addFilepattern(path).call()
+        FileState(content = contentId(result))
+    }
 }
 
 /** Takes the whole file of one side, which removes it if that side had deleted it. */
 internal fun Git.resolveWithSide(path: String, side: ConflictSide) {
     val stage = if (side == ConflictSide.OURS) 2 else 3
-    val exists = repository.stagesOf(path).any { it.stage == stage }
-    repository.remember(path, if (side == ConflictSide.OURS) Resolution.OURS else Resolution.THEIRS)
-    if (exists) {
-        checkout()
-            .setStage(if (side == ConflictSide.OURS) CheckoutCommand.Stage.OURS else CheckoutCommand.Stage.THEIRS)
-            .addPath(path).call()
-        add().addFilepattern(path).call()
-    } else {
-        rm().addFilepattern(path).call()
+    val saved = repository.remember(path, if (side == ConflictSide.OURS) Resolution.OURS else Resolution.THEIRS)
+    val chosen = saved.stages.find { it.stage == stage }
+    // JGit would remove what stands in the way of the file, along with anything only found there.
+    val target = File(repository.workTree, path)
+    val submodule = chosen?.mode == FileMode.GITLINK.bits
+    if (!submodule && (saved.directory && !target.list().isNullOrEmpty() ||
+            generateSequence(target.parentFile) { it.parentFile }.takeWhile { it != repository.workTree }
+                .any { it.isFile })
+    ) {
+        throw GitOperationException(
+            GitFailureKind.REJECTED, "$path is blocked by files that would be deleted: move them first"
+        )
+    }
+    repository.settle(saved) {
+        if (chosen != null) {
+            checkout()
+                .setStage(if (side == ConflictSide.OURS) CheckoutCommand.Stage.OURS else CheckoutCommand.Stage.THEIRS)
+                .addPath(path).call()
+            add().addFilepattern(path).call()
+        } else {
+            rm().addFilepattern(path).call()
+        }
+        repository.fileState(path)
     }
 }
 
 /** Accepts the file as another application left it. */
 internal fun Git.markResolved(path: String) {
-    repository.remember(path, Resolution.EXTERNAL)
-    if (File(repository.workTree, path).exists()) add().addFilepattern(path).call()
-    else rm().addFilepattern(path).call()
+    val saved = repository.remember(path, Resolution.EXTERNAL)
+    repository.settle(saved, keepsFile = true) {
+        if (saved.file() != FileState()) add().addFilepattern(path).call()
+        else rm().addFilepattern(path).call()
+        // The state accepted above, so that an edit made while it was being added is not lost.
+        saved.file()
+    }
 }
 
 /** Puts the conflict and the file back as they were before being settled here. */
@@ -263,26 +401,41 @@ internal fun Git.undoResolution(path: String) {
     check(repo.merging()) { "There is no merge in progress" }
     val journal = repo.journal()
     val saved = requireNotNull(journal.files.find { it.path == path }) { "Nothing to undo for $path" }
-    val cache = repo.lockDirCache()
+    // Read the backup whole before anything is changed.
+    val prepared = repo.prepare(saved.content, saved.link)
     try {
-        val builder = cache.builder()
-        (0 until cache.entryCount).map(cache::getEntry).filter { it.pathString != path }.forEach(builder::add)
-        saved.stages.forEach { stage ->
-            builder.add(DirCacheEntry(path, stage.stage).apply {
-                fileMode = FileMode.fromBits(stage.mode)
-                setObjectId(ObjectId.fromString(stage.id))
-            })
+        val cache = repo.lockDirCache()
+        try {
+            val after = saved.after
+            if (after == null || cache.entriesOf(path).map { it.toStage() } != after.stages ||
+                repo.fileState(path) != after.file
+            ) {
+                throw GitOperationException(
+                    GitFailureKind.REJECTED,
+                    "$path may have changed since it was resolved: undoing it could lose those changes"
+                )
+            }
+            val builder = cache.builder()
+            (0 until cache.entryCount).map(cache::getEntry).filter { it.pathString != path }.forEach(builder::add)
+            saved.stages.forEach { stage ->
+                builder.add(DirCacheEntry(path, stage.stage).apply {
+                    fileMode = FileMode.fromBits(stage.mode)
+                    setObjectId(ObjectId.fromString(stage.id))
+                })
+            }
+            val swap = repo.swap(path, prepared)
+            try {
+                check(builder.commit()) { "Cannot write the index" }
+            } catch (e: Exception) {
+                runCatching { swap.revert() }.onFailure(e::addSuppressed)
+                throw e
+            }
+            swap.keep()
+        } finally {
+            cache.unlock()
         }
-        check(builder.commit()) { "Cannot write the index" }
     } finally {
-        cache.unlock()
-    }
-    val file = File(repo.workTree, path)
-    if (saved.content == null) {
-        file.delete()
-    } else {
-        file.parentFile?.mkdirs()
-        file.writeBytes(repo.open(ObjectId.fromString(saved.content)).getBytes(MAX_PREVIEW_BYTES))
+        prepared?.let(Files::deleteIfExists)
     }
     repo.save(journal.copy(files = journal.files - saved))
 }
