@@ -8,6 +8,17 @@ import java.io.ByteArrayOutputStream
 private fun KeyPair.publicLine(comment: String): String =
     ByteArrayOutputStream().also { writePublicKey(it, comment) }.toString(Charsets.UTF_8.name()).trim()
 
+/** An empty passphrase is refused without being tried. The encoded copy is wiped afterwards. */
+private fun KeyPair.decrypts(passphrase: String): Boolean {
+    if (passphrase.isEmpty()) return false
+    val bytes = passphrase.toByteArray(Charsets.UTF_8)
+    return try {
+        decrypt(bytes)
+    } finally {
+        bytes.fill(0)
+    }
+}
+
 /** ECDSA, which every supported Android version provides without an extra library. */
 fun generateSshKey(name: String, host: String): SshKey {
     val pair = KeyPair.genKeyPair(JSch(), KeyPair.ECDSA, 256)
@@ -29,7 +40,7 @@ fun importSshKey(name: String, host: String, privateKey: String, passphrase: Str
     val pair = KeyPair.load(JSch(), text.toByteArray(), null)
     try {
         val encrypted = pair.isEncrypted
-        if (encrypted) require(pair.decrypt(passphrase)) { "Wrong passphrase" }
+        if (encrypted) require(pair.decrypts(passphrase)) { "Wrong passphrase" }
         require(pair.keyType == KeyPair.RSA || pair.keyType == KeyPair.ECDSA) {
             "Unsupported key type: use an RSA or ECDSA key"
         }
