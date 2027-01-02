@@ -7,11 +7,14 @@ import fr.readonlymain.gitclient.data.model.GitConfig
 import fr.readonlymain.gitclient.data.model.Resolution
 import kotlinx.coroutines.test.runTest
 import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.lib.Constants
+import org.eclipse.jgit.lib.ObjectInserter
 import org.eclipse.jgit.lib.RepositoryState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.nio.file.Files
 
 class GitConflictsTest {
     @get:Rule val temporary = TemporaryFolder()
@@ -249,5 +252,137 @@ class GitConflictsTest {
 
         assertThat(state(directory).resolved.single().path).isEqualTo("player.gd")
         assertUndoRejected(directory, "player.gd")
+    }
+
+    @Test fun `a missing backup leaves the resolution in place`() = runTest {
+        val directory = conflicted()
+        val marked = File(directory, "player.gd").readBytes()
+        resolve(directory, Resolution.OURS)
+        val id = ObjectInserter.Formatter().idFor(Constants.OBJ_BLOB, marked).name
+        assertThat(File(directory, ".git/objects/${id.take(2)}/${id.drop(2)}").delete()).isTrue()
+        val content = File(directory, "player.gd").readText()
+        val index = indexOf(directory)
+
+        val result = repository.undoResolution(directory.path, "player.gd")
+
+        assertThat(result.isFailure).isTrue()
+        assertThat(File(directory, "player.gd").readText()).isEqualTo(content)
+        assertThat(indexOf(directory)).isEqualTo(index)
+    }
+
+    @Test fun `a file too large to preview is saved and restored byte for byte`() = runTest {
+        val directory = conflicted()
+        val file = File(directory, "icon.png")
+        val large = ByteArray(53_000_000) { (it % 251).toByte() }
+        file.writeBytes(large)
+        repository.resolveWithSide(directory.path, "icon.png", ConflictSide.THEIRS).getOrThrow()
+
+        repository.undoResolution(directory.path, "icon.png").getOrThrow()
+
+        assertThat(file.readBytes().contentEquals(large)).isTrue()
+        assertThat(repository.getRepoStatus(directory.path).conflicts).contains("icon.png")
+    }
+
+    @Test fun `a resolution that cannot be recorded in the index leaves the conflict`() = runTest {
+        val directory = conflicted()
+        val file = File(directory, "player.gd")
+        val marked = file.readText()
+        val version = repository.getConflict(directory.path, "player.gd").version
+        val index = indexOf(directory)
+        File(directory, ".git/index.lock").createNewFile()
+
+        val results = listOf(
+            repository.resolveBlocks(
+                directory.path, "player.gd", version, listOf(BlockChoice.OURS, BlockChoice.OURS)
+            ),
+            repository.resolveWithSide(directory.path, "player.gd", ConflictSide.THEIRS),
+            repository.markResolved(directory.path, "player.gd")
+        )
+
+        assertThat(results.none { it.isSuccess }).isTrue()
+        assertThat(file.readText()).isEqualTo(marked)
+        assertThat(indexOf(directory)).isEqualTo(index)
+        assertThat(state(directory).resolved).isEmpty()
+    }
+
+    @Test fun `an undo that cannot write leaves the resolution in place`() = runTest {
+        val directory = conflicted()
+        resolve(directory, Resolution.OURS)
+        val file = File(directory, "player.gd")
+        val resolved = file.readText()
+        val index = indexOf(directory)
+        val journal = journalOf(directory).readText()
+        val lock = File(directory, ".git/index.lock").apply { createNewFile() }
+
+        assertThat(repository.undoResolution(directory.path, "player.gd").isFailure).isTrue()
+        lock.delete()
+        directory.setWritable(false)
+        try {
+            assertThat(repository.undoResolution(directory.path, "player.gd").isFailure).isTrue()
+        } finally {
+            directory.setWritable(true)
+        }
+
+        assertThat(file.readText()).isEqualTo(resolved)
+        assertThat(indexOf(directory)).isEqualTo(index)
+        assertThat(journalOf(directory).readText()).isEqualTo(journal)
+    }
+
+    @Test fun `a link is not followed out of the repository`() = runTest {
+        val directory = conflicted()
+        val file = File(directory, "player.gd")
+        val outside = File(temporary.root, "outside.gd").apply { writeText(file.readText()) }
+        val marked = outside.readText()
+        file.delete()
+        Files.createSymbolicLink(file.toPath(), outside.toPath())
+
+        assertThat(state(directory).unresolved.single { it.path == "player.gd" }.blocks).isEqualTo(0)
+
+        repository.resolveWithSide(directory.path, "player.gd", ConflictSide.OURS).getOrThrow()
+        repository.undoResolution(directory.path, "player.gd").getOrThrow()
+
+        assertThat(outside.readText()).isEqualTo(marked)
+        assertThat(Files.isSymbolicLink(file.toPath())).isTrue()
+
+        repository.resolveWithSide(directory.path, "player.gd", ConflictSide.OURS).getOrThrow()
+        outside.writeText(file.readText())
+        file.delete()
+        Files.createSymbolicLink(file.toPath(), outside.toPath())
+
+        assertUndoRejected(directory, "player.gd")
+    }
+
+    @Test fun `a file grown beyond the preview limit is not split into blocks`() = runTest {
+        val directory = conflicted()
+        val file = File(directory, "player.gd")
+        file.appendText("#\n".repeat(10_000_001))
+        val content = file.length()
+
+        val conflict = repository.getConflict(directory.path, "player.gd")
+        val result = repository.resolveBlocks(
+            directory.path, "player.gd", conflict.version, listOf(BlockChoice.OURS, BlockChoice.OURS)
+        )
+
+        assertThat(conflict.blocks).isEmpty()
+        assertThat(result.isFailure).isTrue()
+        assertThat(file.length()).isEqualTo(content)
+    }
+
+    @Test fun `a folder put where a conflicted file was is not deleted`() = runTest {
+        val directory = conflicted()
+        val file = File(directory, "player.gd")
+        file.delete()
+        file.mkdir()
+        val kept = File(file, "kept.txt").apply { writeText("untracked\n") }
+        val index = indexOf(directory)
+
+        ConflictSide.entries.forEach { side ->
+            val failure = repository.resolveWithSide(directory.path, "player.gd", side).exceptionOrNull()
+            assertThat((failure as? GitOperationException)?.kind).isEqualTo(GitFailureKind.REJECTED)
+        }
+
+        assertThat(kept.readText()).isEqualTo("untracked\n")
+        assertThat(indexOf(directory)).isEqualTo(index)
+        assertThat(state(directory).resolved).isEmpty()
     }
 }
