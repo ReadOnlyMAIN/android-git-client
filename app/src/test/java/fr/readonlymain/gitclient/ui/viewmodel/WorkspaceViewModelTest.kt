@@ -69,7 +69,8 @@ class WorkspaceViewModelTest {
             gitRepository = fakeRepository,
             repositoriesPreferences = fakeRepoPrefs,
             credentialsPreferences = fakeCredPrefs,
-            gitConfigPreferences = fakeConfigPrefs, TransferManager()
+            gitConfigPreferences = fakeConfigPrefs, transfers = TransferManager(),
+            io = mainDispatcherRule.testDispatcher
         )
     }
 

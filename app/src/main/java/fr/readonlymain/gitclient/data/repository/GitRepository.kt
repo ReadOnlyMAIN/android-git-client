@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.RepositorySummary
 import fr.readonlymain.gitclient.data.model.ResetMode
 import fr.readonlymain.gitclient.data.model.ResetPreview
 import fr.readonlymain.gitclient.data.model.CommitDetails
@@ -46,6 +47,14 @@ interface GitRepository {
         val commits = if (historyLimit > 0) getCommits(repoPath, branch, historyLimit) else emptyList()
         val (ahead, behind) = getTrackingStatus(repoPath, branch).getOrThrow()
         return WorkspaceSnapshot(branch, branches, commits, ahead, behind, getRepoStatus(repoPath))
+    }
+
+    /** What the list of repositories shows, without reading the history or the branch list. */
+    suspend fun readSummary(repoPath: String): Result<RepositorySummary> = runCatchingCancellable {
+        val branch = getCurrentBranch(repoPath).getOrThrow()
+        // A branch without a remote has nothing to push or pull.
+        val (ahead, behind) = getTrackingStatus(repoPath, branch).getOrDefault(0 to 0)
+        RepositorySummary(branch, ahead, behind, getRepoStatus(repoPath).changedFiles.size)
     }
 
     suspend fun getBranches(repoPath: String): Result<List<Branch>> =

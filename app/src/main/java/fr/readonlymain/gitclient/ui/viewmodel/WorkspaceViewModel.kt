@@ -1,5 +1,7 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.CommitDraft
 import fr.readonlymain.gitclient.data.model.UiText
@@ -55,13 +57,26 @@ private const val HISTORY_PAGE_SIZE = 24
 private const val RESULT_SHOWN_MILLIS = 2_000L
 
 @HiltViewModel
-class WorkspaceViewModel @Inject constructor(
+class WorkspaceViewModel internal constructor(
     private val gitRepository: GitRepository,
     private val repositoriesPreferences: RepositoriesPreferences,
     private val credentialsPreferences: CredentialsPreferences,
     private val gitConfigPreferences: GitConfigPreferences,
-    private val transfers: TransferManager
+    private val transfers: TransferManager,
+    private val io: CoroutineDispatcher
 ) : ViewModel() {
+    @Inject
+    constructor(
+        gitRepository: GitRepository,
+        repositoriesPreferences: RepositoriesPreferences,
+        credentialsPreferences: CredentialsPreferences,
+        gitConfigPreferences: GitConfigPreferences,
+        transfers: TransferManager
+    ) : this(
+        gitRepository, repositoriesPreferences, credentialsPreferences, gitConfigPreferences, transfers,
+        Dispatchers.IO
+    )
+
     private val state = mutableStateOf(WorkspaceUiState())
     val uiState: State<WorkspaceUiState> = state
     private val draft = mutableStateOf<CommitDraftEditor?>(null)
@@ -107,13 +122,19 @@ class WorkspaceViewModel @Inject constructor(
             repositoriesPreferences.selectedRepoFlow.catch { error ->
                 if (error is CancellationException) throw error
                 events.send(UiEvent.Error(UiText.Res(R.string.error_read_selection)))
-            }.distinctUntilChanged().collectLatest { path ->
+            }.distinctUntilChanged().collectLatest { saved ->
+                // A selection made here is canonical already; one read from storage may not be.
+                val before = version
+                val path = if (saved == null || saved == state.value.repositoryPath) saved
+                else withContext(io) { canonicalRepositoryPath(saved) }
+                // Another repository was picked in the meantime.
+                if (before != version && state.value.repositoryPath != path) return@collectLatest
                 val generation = ++version
                 operations.clear()
                 draft.value = null
                 historyLimit = HISTORY_PAGE_SIZE
                 state.value = WorkspaceUiState(
-                    repositoryPath = path?.let(::canonicalRepositoryPath),
+                    repositoryPath = path,
                     showAllBranches = state.value.showAllBranches
                 )
                 updateBusy()
@@ -122,9 +143,7 @@ class WorkspaceViewModel @Inject constructor(
                     if (generation != version) return@safely
                     state.value = state.value.copy(showAllBranches = all)
                     if (path != null) {
-                        val repository = repositoriesPreferences.repositoriesFlow.first().find {
-                            canonicalRepositoryPath(it.localPath) == canonicalRepositoryPath(path)
-                        }
+                        val repository = repositoriesPreferences.repositoriesFlow.first().at(path)
                         if (generation != version) return@safely
                         state.value = state.value.copy(
                             repositoryName = repository?.name ?: java.io.File(path).name
@@ -134,7 +153,7 @@ class WorkspaceViewModel @Inject constructor(
                             initial = repositoriesPreferences.readCommitDraft(repository.id)
                         }
                         if (generation != version) return@safely
-                        val editor = CommitDraftEditor(canonicalRepositoryPath(path), initial) { fields ->
+                        val editor = CommitDraftEditor(path, initial) { fields ->
                             if (repository != null) repositoriesPreferences.saveCommitDraft(repository.id, fields)
                         }
                         draft.value = editor
@@ -154,11 +173,18 @@ class WorkspaceViewModel @Inject constructor(
                 if (error is CancellationException) throw error
             }.collect { saved ->
                 val path = state.value.repositoryPath ?: return@collect
-                val name = saved.find { canonicalRepositoryPath(it.localPath) == path }?.name ?: return@collect
-                if (name != state.value.repositoryName) state.value = state.value.copy(repositoryName = name)
+                val name = saved.at(path)?.name ?: return@collect
+                if (state.value.repositoryPath == path && name != state.value.repositoryName) {
+                    state.value = state.value.copy(repositoryName = name)
+                }
             }
         }
     }
+
+    /** The repository in [path], which is canonical. Saved paths are only resolved if none reads the same. */
+    private suspend fun List<Repository>.at(path: String): Repository? =
+        find { it.localPath == path }
+            ?: if (isEmpty()) null else withContext(io) { find { canonicalRepositoryPath(it.localPath) == path } }
 
     /** Files may have been edited by another app while this one was in the background. */
     fun onResume() {
@@ -436,6 +462,7 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun onRepositorySelected(repoPath: String) {
+        if (state.value.repositoryPath == repoPath) return
         val path = canonicalRepositoryPath(repoPath)
         if (state.value.repositoryPath == path) return
         val previous = state.value
@@ -830,8 +857,9 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
+    /** [path] was captured from the state, so it is canonical already. */
     private fun current(path: String, generation: Long) =
-        generation == version && state.value.repositoryPath == canonicalRepositoryPath(path)
+        generation == version && state.value.repositoryPath == path
 
     private suspend fun refresh(path: String, generation: Long) = refreshes.withLock {
         if (!current(path, generation)) return@withLock

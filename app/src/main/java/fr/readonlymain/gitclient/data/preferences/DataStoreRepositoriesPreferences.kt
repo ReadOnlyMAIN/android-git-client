@@ -1,5 +1,10 @@
 package fr.readonlymain.gitclient.data.preferences
 
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -80,23 +85,29 @@ class DataStoreRepositoriesPreferences @Inject constructor(
 
     private fun hiddenKey(path: String) = stringSetPreferencesKey("hidden_branches:" + canonicalRepositoryPath(path))
 
-    override fun hiddenBranchesFlow(path: String): Flow<Set<String>> =
-        context.dataStore.data.map { it[hiddenKey(path)].orEmpty() }
+    override fun hiddenBranchesFlow(path: String): Flow<Set<String>> = flow {
+        val key = hiddenKey(path)
+        emitAll(context.dataStore.data.map { it[key].orEmpty() })
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun saveHiddenBranches(path: String, branches: Set<String>) {
-        context.dataStore.edit { it[hiddenKey(path)] = branches }
+        val key = withContext(Dispatchers.IO) { hiddenKey(path) }
+        context.dataStore.edit { it[key] = branches }
     }
 
     private fun colorsKey(path: String) = stringPreferencesKey("branch_colors:" + canonicalRepositoryPath(path))
 
     // Losing the colors is harmless, so unreadable ones are assigned again.
-    override fun branchColorsFlow(path: String): Flow<Map<String, Int>> = context.dataStore.data.map { preferences ->
-        preferences[colorsKey(path)]?.let { runCatching { Json.decodeFromString<Map<String, Int>>(it) }.getOrNull() }
-            .orEmpty()
-    }
+    override fun branchColorsFlow(path: String): Flow<Map<String, Int>> = flow {
+        val key = colorsKey(path)
+        emitAll(context.dataStore.data.map { preferences ->
+            preferences[key]?.let { runCatching { Json.decodeFromString<Map<String, Int>>(it) }.getOrNull() }.orEmpty()
+        })
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun saveBranchColors(path: String, colors: Map<String, Int>) {
-        context.dataStore.edit { it[colorsKey(path)] = Json.encodeToString(colors) }
+        val key = withContext(Dispatchers.IO) { colorsKey(path) }
+        context.dataStore.edit { it[key] = Json.encodeToString(colors) }
     }
 
     override suspend fun saveCloneDirectory(path: String?) {
@@ -118,12 +129,15 @@ class DataStoreRepositoriesPreferences @Inject constructor(
      * @param repository The [Repository] object to be added.
      */
     override suspend fun addRepository(repository: Repository) {
-        context.dataStore.edit { preferences ->
-            val json = preferences[REPOSITORIES_KEY]
-            val currentList = decode(json)
-            requireUniqueRepository(currentList, repository)
-            val newList = currentList + repository
-            preferences[REPOSITORIES_KEY] = Json.encodeToString(newList)
+        // The uniqueness rule resolves every saved path, inside the transaction.
+        withContext(Dispatchers.IO) {
+            context.dataStore.edit { preferences ->
+                val json = preferences[REPOSITORIES_KEY]
+                val currentList = decode(json)
+                requireUniqueRepository(currentList, repository)
+                val newList = currentList + repository
+                preferences[REPOSITORIES_KEY] = Json.encodeToString(newList)
+            }
         }
     }
 

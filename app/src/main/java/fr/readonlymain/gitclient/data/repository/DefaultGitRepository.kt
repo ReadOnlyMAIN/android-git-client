@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import fr.readonlymain.gitclient.data.model.RepositorySummary
 import java.util.concurrent.ConcurrentHashMap
 import fr.readonlymain.gitclient.data.ssh.SshAccess
 import fr.readonlymain.gitclient.data.ssh.SavedSshAccess
@@ -99,6 +100,27 @@ class DefaultGitRepository(
                 Result.failure(e)
             }
         }
+
+    override suspend fun readSummary(repoPath: String): Result<RepositorySummary> =
+        withContext(Dispatchers.IO) {
+            try {
+                Git.open(File(repoPath)).use { git ->
+                    val branch = git.repository.branch
+                    val (ahead, behind) = try {
+                        trackingOf(git.repository, branch)
+                    } catch (e: Exception) {
+                        e.preserveCancellation()
+                        0 to 0
+                    }
+                    ensureActive()
+                    Result.success(RepositorySummary(branch, ahead, behind, statusOf(git).changedFiles.size))
+                }
+            } catch (e: Exception) {
+                e.preserveCancellation()
+                Result.failure(e)
+            }
+        }
+
     override suspend fun readWorkspace(repoPath: String, historyLimit: Int): WorkspaceSnapshot =
         withContext(Dispatchers.IO) {
             Git.open(File(repoPath)).use { git ->
