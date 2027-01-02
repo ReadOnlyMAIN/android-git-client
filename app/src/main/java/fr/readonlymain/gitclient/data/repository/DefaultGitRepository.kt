@@ -748,6 +748,7 @@ class DefaultGitRepository(
             tips.all { it in locals && it in remotes } -> CommitStatus.SYNCED
             remotes.isEmpty() && tips.all { it in locals } -> CommitStatus.LOCAL_ONLY
             locals.isEmpty() && tips.all { it in remotes } -> CommitStatus.REMOTE_ONLY
+            inheritsSynced(prefix, page) -> CommitStatus.SYNCED
             else -> null
         }
         RevWalk(repo).use { walk ->
@@ -801,6 +802,20 @@ class DefaultGitRepository(
             context.ensureActive()
             return Collections.unmodifiableList(prefix + commits)
                 .also { cachedHistory[hidden != null] = CachedHistory(key, it, pending) }
+        }
+    }
+
+    /**
+     * A parent of a synced commit is synced too. True when this alone settles the whole [page],
+     * which spares deeper pages another walk from every ref. [page] lists children before parents.
+     */
+    private fun inheritsSynced(emitted: List<CommitInfo>, page: List<RevCommit>): Boolean {
+        val synced = HashSet<String>()
+        emitted.forEach { if (it.status == CommitStatus.SYNCED) synced.addAll(it.parents) }
+        return page.all { commit ->
+            (commit.name in synced).also { inherited ->
+                if (inherited) commit.parents.forEach { synced.add(it.name) }
+            }
         }
     }
     //endregion
