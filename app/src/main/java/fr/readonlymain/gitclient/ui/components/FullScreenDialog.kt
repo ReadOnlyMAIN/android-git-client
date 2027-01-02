@@ -11,13 +11,35 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import fr.readonlymain.gitclient.R
+
+/**
+ * Makes the system bar icons of an edge-to-edge dialog contrast with the app theme: a dialog has its
+ * own window, which the theme of the activity does not reach.
+ */
+@Composable
+internal fun DialogSystemBars() {
+    val view = LocalView.current
+    val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = lightSurface
+            isAppearanceLightNavigationBars = lightSurface
+        }
+    }
+}
 
 /** A screen-sized dialog with a title and a back button. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -27,6 +49,7 @@ fun FullScreenDialog(title: String, onDismiss: () -> Unit, content: @Composable 
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        DialogSystemBars()
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             topBar = {
