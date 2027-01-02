@@ -41,7 +41,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +99,10 @@ fun editInAnotherApp(context: Context, file: File): Boolean = try {
 fun ConflictSheet(view: ConflictViewState, merge: MergeState, actions: ResolverActions, onClose: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        ),
         sheetGesturesEnabled = false,
         dragHandle = null
     ) {
@@ -149,7 +153,7 @@ private fun Resolver(
             val total = content.blocks.size
             if (total > 0) {
                 Text(
-                    stringResource(R.string.conflicts_in_file, view.choices.size, total),
+                    pluralStringResource(R.plurals.conflicts_in_file, total, view.choices.size, total),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )

@@ -21,11 +21,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -56,7 +58,10 @@ data class PreviewActions(
 fun FilePreviewSheet(view: DiffViewState, state: WorkspaceUiState, actions: PreviewActions, onClose: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onClose,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+        ),
         // The content scrolls; a swipe must not close the sheet.
         sheetGesturesEnabled = false,
         dragHandle = null
@@ -132,8 +137,8 @@ private fun Preview(
             val total = diff?.blockCount ?: 0
             if (diff?.blockVersion != null && total > 1) {
                 Text(
-                    stringResource(
-                        R.string.blocks_in_commit, blocks?.size ?: if (included) total else 0, total
+                    pluralStringResource(
+                        R.plurals.blocks_in_commit, total, blocks?.size ?: if (included) total else 0, total
                     ),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">AGit Client</string>
     <string name="channel_transfer_progress">Transfer progress</string>
     <string name="channel_transfer_result">Transfer results</string>
@@ -223,7 +223,8 @@
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
-    <string name="files_selected_of">%1$d of %2$d selected</string>
+    <!-- No word of this label depends on the number. -->
+    <string name="files_selected_of" tools:ignore="PluralsCandidate">%1$d of %2$d selected</string>
     <string name="filter_selected">Selected %1$d</string>
     <string name="filter_kind">%1$s %2$d</string>
     <string name="select_all_changes">Select all listed changes</string>
@@ -233,7 +234,8 @@
         <item quantity="one">Discard %d file</item>
         <item quantity="other">Discard %d files</item>
     </plurals>
-    <string name="selected_count">%1$d selected</string>
+    <!-- No word of this label depends on the number. -->
+    <string name="selected_count" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="subject_end">subject end</string>
     <string name="subject_length">%1$d/%2$d</string>
     <string name="action_with_count">%1$s · %2$d</string>
@@ -274,7 +276,8 @@
     <string name="force_delete_many_explanation">Even if their commits are not merged</string>
     <string name="branches">Branches</string>
     <string name="new_branch">New branch</string>
-    <string name="current_branch_hidden">Current branch: %1$s · %2$d hidden in graph</string>
+    <!-- No word of this label depends on the number. -->
+    <string name="current_branch_hidden" tools:ignore="PluralsCandidate">Current branch: %1$s · %2$d hidden in graph</string>
     <string name="close">Close</string>
     <string name="show_all_in_graph">Show all in graph</string>
     <string name="delete_branches_menu">Delete branches…</string>
@@ -290,7 +293,6 @@
     <string name="merge_into_current">Merge into current branch</string>
     <string name="merge_fast_forward_explanation">Create a merge commit only when needed.</string>
     <string name="merge_commit_always_explanation">Keep the branch visible in the history.</string>
-    <string name="merge_squash">Squash</string>
     <string name="merge_squash_explanation">Bring the changes in, ready to commit.</string>
     <string name="merge_action">Merge</string>
     <string name="merged">%1$s merged into %2$s</string>
@@ -306,7 +308,10 @@
     <string name="line_stats">+%1$d −%2$d</string>
 
     <string name="blocks_outdated">%1$s changed: pick its blocks again</string>
-    <string name="blocks_in_commit">%1$d of %2$d blocks in the next commit</string>
+    <plurals name="blocks_in_commit">
+        <item quantity="one">%1$d of %2$d block in the next commit</item>
+        <item quantity="other">%1$d of %2$d blocks in the next commit</item>
+    </plurals>
     <string name="included_in_commit">Included in commit</string>
     <string name="include_in_commit">Include in commit</string>
     <string name="include_whole_file">Include whole file</string>
@@ -394,10 +399,16 @@
     <string name="commit_merge">Commit merge</string>
     <string name="from_the_merge">From the merge · always included</string>
     <string name="other_changes">Your other changes</string>
-    <string name="files_selected_merge">%1$d of %2$d files · %3$d from the merge</string>
+    <plurals name="files_selected_merge">
+        <item quantity="one">%1$d of %2$d file · %3$d from the merge</item>
+        <item quantity="other">%1$d of %2$d files · %3$d from the merge</item>
+    </plurals>
     <string name="resolve_conflicts">Resolve conflicts</string>
     <string name="conflicts">Conflicts</string>
-    <string name="conflicts_resolved">%1$d of %2$d conflicts resolved</string>
+    <plurals name="conflicts_resolved">
+        <item quantity="one">%1$d of %2$d conflict resolved</item>
+        <item quantity="other">%1$d of %2$d conflicts resolved</item>
+    </plurals>
     <string name="merge_into">%1$s into %2$s</string>
     <plurals name="conflicts_count">
         <item quantity="one">%d conflict</item>
@@ -422,7 +433,10 @@
     <string name="use_selected_version">Use selected version</string>
     <string name="mark_resolved">Mark as resolved</string>
     <string name="edit_in_app">Edit in another app</string>
-    <string name="conflicts_in_file">%1$d of %2$d conflicts resolved in this file</string>
+    <plurals name="conflicts_in_file">
+        <item quantity="one">%1$d of %2$d conflict resolved in this file</item>
+        <item quantity="other">%1$d of %2$d conflicts resolved in this file</item>
+    </plurals>
     <string name="no_markers">No conflict markers left in this file.</string>
     <string name="cannot_open_file">This file cannot be opened in another app</string>
     <string name="pushed">Pushed</string>
