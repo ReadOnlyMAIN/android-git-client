@@ -20,6 +20,11 @@ data class ResetPreview(
     val lostCommits: Int,
     /** Tracked files with uncommitted changes. */
     val changedFiles: Int,
-    /** Untracked files that a hard reset would overwrite. */
-    val overwrittenFiles: List<String>
+    /** Files and directories holding untracked content, ignored or not, that a hard reset would destroy. */
+    val overwrittenFiles: List<String>,
+    /**
+     * Digest of the index and of the uncommitted contents that a hard reset would discard,
+     * or null when they could not be verified.
+     */
+    val hardResetState: String?
 )
