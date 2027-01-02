@@ -20,6 +20,15 @@ Activity / navigation routes
 
 The repository lock is **in-process only**. It does not prevent another application from modifying project files; JGit's filesystem locking and error handling remain necessary.
 
+Operations that can lose local content check the repository again before they write:
+
+* A hard reset is revalidated just before it runs, and refused if it would overwrite untracked content or if the index or uncommitted contents changed since the preview.
+* Undoing a conflict resolution is refused if the file or its index entries no longer are what the resolution left.
+
+These checks narrow the window but give no atomicity with other applications writing to the repository.
+
+Every transport goes through `safeGitTransport`, which keeps TLS verification on whatever a Git configuration says. A new transport command must use it.
+
 ## Long-running transfers
 
 Clone, fetch, pull and push belong to `TransferManager`, an application-scoped singleton, not to a ViewModel. A screen only starts, observes and cancels them, so leaving the screen or the app does not interrupt them. A transfer is identified by its kind and repository path; starting it twice returns the running one.

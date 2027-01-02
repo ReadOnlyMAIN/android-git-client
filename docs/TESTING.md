@@ -51,6 +51,8 @@ Inspect the runner's `OK (...)` / `FAILURES` result, not only the adb process ex
 * Real loopback HTTPS object transfer, Basic authentication challenges, host scoping, server failures, downgrade redirects and cancellation.
 * Real Android AES-GCM round trips, fresh IVs, ciphertext tampering, missing keys, DataStore reopen and concurrent encrypted writes.
 * Visible settings errors without secret disclosure; forms stay open after failed writes.
+* Hard resets against ignored files, file and directory collisions and stale previews; conflict resolutions and their undo after external edits.
+* Refusal of untrusted TLS certificates, including when a repository sets `http.sslVerify=false`; import of generated encrypted SSH keys.
 * UI-driven staging and commits against a temporary real repository; compact commit panels and activity recreation.
 
 HTTPS fixtures trust a certificate created for that test only and restore the JVM's original TLS factory afterward. No production TLS checks are disabled. No external Git account, real token or personal repository is required.
@@ -60,6 +62,10 @@ Windows JVM file-replacement behavior is not Android's filesystem behavior. The 
 ## Validation history
 
 The project does not use CI: run the local checks and the Android suite, on API 34 and 36, before a release.
+
+The v0.2 stabilisation was validated locally on 2027-01-02 with JDK 21: 237 JVM tests, Lint without errors, debug, unsigned release and test APK builds, and 41 instrumented tests on disposable API 34 and API 36.1 emulators. The two remaining Lint warnings (`TrustAllX509TrustManager`) point to a class of JGit that the app neutralizes. No signed release and no physical device were part of this round.
+
+Measured on the desktop JVM with synthetic repositories, so only comparable with each other: reading the merge state of 500 conflicts among 20,000 files went from 4.2 s to 0.1 s (median), and loading 4,800 commits page by page, two commits ahead of the remote, from 2.4 s to 0.4 s.
 
 The architecture follow-up was validated locally with Gradle 9.4.1 and then 9.6.0 / JDK 21: 76 JVM tests and successful lint/debug/release builds. The 21 instrumented tests passed on a dedicated API 36 emulator. Local build outputs were isolated from Android Studio's locked output files.
 
@@ -96,6 +102,5 @@ The Android history test creates 200 commits, verifies complete and consistent r
 * Real hosting-provider authentication, revoked tokens and interrupted transfers.
 * Recovery UX for lost Keystore keys; activity recreation tests are not an end-to-end OS backup/restore test.
 * Signed, minified release installation and Git smoke tests; release compilation alone does not validate runtime R8 behavior.
-* Existing roadmap safety work, notably confirmation before discarding changes and explicit conflict presentation.
 
 A green test suite is a release prerequisite, not a declaration that all these product gates are complete.

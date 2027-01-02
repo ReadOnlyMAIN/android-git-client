@@ -119,7 +119,7 @@ Tap a commit to see its details and changed files, copy its hash, or use **Reset
 | Mixed | Moves the branch and unstages; files are not modified |
 | Hard | Moves the branch and overwrites tracked files; uncommitted changes are lost |
 
-The app states what will be lost before resetting.
+The app states what will be lost before resetting. A hard reset is refused if it would overwrite untracked content, ignored or not. It is also refused if the index or uncommitted files changed since that summary: review the reset again. Do not let another application write to the repository while a reset runs.
 
 ### Branches
 
@@ -149,7 +149,7 @@ When a pull or a merge stops on conflicts, **Resolve conflicts** takes the place
 | Binary file, image or audio | Pick one whole version, then **Use selected version** |
 | Changed on one side, deleted on the other | Pick the file or its deletion |
 
-**Edit in another app** lends the file to the editor you choose. Once it has no conflict marker left, mark it as resolved. **Undo** brings a resolved file back to its conflict.
+**Edit in another app** lends the file to the editor you choose. Once it has no conflict marker left, mark it as resolved. **Undo** brings a resolved file back to its conflict. It is refused if the file or its index entry changed since it was resolved, so that newer edits are not lost. Files resolved with an earlier development build cannot be undone.
 
 When every file is resolved, **Continue**, then **Commit merge**. Files brought by the merge are always included; your other changes are committed only if you tick them. **Abort merge** discards the resolutions and the merged changes.
 
@@ -181,6 +181,7 @@ Clone, fetch, pull and push continue when you leave the app, with a progress not
 * No rebasing, no cherry-pick, revert, stash, tags or force push.
 * No line-by-line conflict editor: text conflicts are settled by block, or in another application.
 * Plain `http://` remotes do not work: use HTTPS or SSH.
+* TLS certificates are always verified: `http.sslVerify=false` in a repository is ignored, so a server needs a certificate that the device trusts.
 * Text changes are not shown for files over 1 MB.
 
 # 🔒 Privacy and security
@@ -202,7 +203,7 @@ Clone, fetch, pull and push continue when you leave the app, with a progress not
 
 # 🧪 Project Status
 
-AGit Client is currently in **pre-release** stage (`v0.1`).
+AGit Client is currently in **pre-release** stage. The published version is `0.1.0`; `0.2` is not published yet.
 
 Development is focused on **v0.2**. Its first priority is to correct, optimize, and stabilize the existing application logic. Functional additions and UX/UI improvements belong to a second phase, after the internal reliability work has been validated, although some of them are already present in the development code.
 
