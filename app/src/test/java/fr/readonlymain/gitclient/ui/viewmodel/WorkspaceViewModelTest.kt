@@ -69,7 +69,8 @@ class WorkspaceViewModelTest {
             gitRepository = fakeRepository,
             repositoriesPreferences = fakeRepoPrefs,
             credentialsPreferences = fakeCredPrefs,
-            gitConfigPreferences = fakeConfigPrefs, TransferManager()
+            gitConfigPreferences = fakeConfigPrefs, transfers = TransferManager(),
+            io = mainDispatcherRule.testDispatcher
         )
     }
 
@@ -100,6 +101,19 @@ class WorkspaceViewModelTest {
         runCurrent()
 
         assertThat(fakeRepository.deletions).containsExactly("local" to false, "both" to false, "server" to true)
+    }
+
+    @Test
+    fun `deleting one ticked branch reports it in the singular`() = runTest {
+        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+        runCurrent()
+
+        viewModel.uiEvent.test {
+            viewModel.onBranchesDeleted(listOf(Branch("old", isLocal = true, isRemote = false)), forceDelete = false)
+
+            assertThat((awaitItem() as UiEvent.Success).message)
+                .isEqualTo(UiText.Plural(R.plurals.branches_deleted, 1))
+        }
     }
 
     @Test

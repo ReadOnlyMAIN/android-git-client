@@ -13,6 +13,7 @@ class SerializedGitRepository @Inject constructor(
     private val delegate: DefaultGitRepository,
     private val coordinator: RepositoryOperationCoordinator
 ) : GitRepository {
+    override suspend fun readSummary(repoPath: String) = locked(repoPath) { delegate.readSummary(repoPath) }
     override suspend fun readWorkspace(repoPath: String, historyLimit: Int) =
         locked(repoPath) { delegate.readWorkspace(repoPath, historyLimit) }
     override suspend fun getBranches(repoPath: String) = locked(repoPath) { delegate.getBranches(repoPath) }

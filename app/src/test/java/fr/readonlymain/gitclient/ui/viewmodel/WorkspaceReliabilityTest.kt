@@ -1,5 +1,12 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import java.nio.file.Files
+import java.io.File
+import org.junit.rules.TemporaryFolder
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.UiText
 import fr.readonlymain.gitclient.transfer.TransferManager
@@ -24,6 +31,7 @@ class WorkspaceReliabilityTest {
     @get:Rule val main = MainDispatcherRule()
     private val preferences = FakeRepositoriesPreferences()
     private val fake = FakeGitRepository()
+    @get:Rule val temporary = TemporaryFolder()
     private fun viewModel(repository: GitRepository = fake) = WorkspaceViewModel(
         repository, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager()
     )
@@ -148,6 +156,67 @@ class WorkspaceReliabilityTest {
             assertThat(preferences.repositoriesFlow.first()).hasSize(1)
         }
     }
+
+    @Test fun `a linked selection read from storage opens its canonical repository`() = runTest {
+        val (directory, link) = linkedDirectory()
+        preferences.addRepository(Repository(name = "Saved", localPath = link))
+        preferences.saveSelectedRepo(link)
+        val paths = mutableListOf<String>()
+        val repository = object : GitRepository by fake {
+            override suspend fun readWorkspace(repoPath: String, historyLimit: Int): WorkspaceSnapshot {
+                paths += repoPath
+                return super<GitRepository>.readWorkspace(repoPath, historyLimit)
+            }
+        }
+
+        val vm = resolvingViewModel(repository, UnconfinedTestDispatcher(testScheduler))
+        runCurrent()
+
+        assertThat(vm.uiState.value.repositoryPath).isEqualTo(directory)
+        assertThat(vm.uiState.value.repositoryName).isEqualTo("Saved")
+        assertThat(vm.uiState.value.branchName).isEqualTo("main")
+        assertThat(paths).containsExactly(directory)
+        vm.onRepositorySelected(link)
+        assertThat(paths).containsExactly(directory)
+    }
+
+    @Test fun `a repository picked while the saved one is still resolved wins`() = runTest {
+        val (_, link) = linkedDirectory()
+        preferences.saveSelectedRepo(link)
+        val written = CompletableDeferred<Unit>()
+        val slow = object : RepositoriesPreferences by preferences {
+            override suspend fun saveSelectedRepo(path: String) {
+                written.await()
+                preferences.saveSelectedRepo(path)
+            }
+        }
+        val vm = WorkspaceViewModel(
+            fake, slow, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager(),
+            StandardTestDispatcher(testScheduler)
+        )
+        assertThat(vm.uiState.value.repositoryPath).isNull()
+
+        vm.onRepositorySelected("/picked")
+        // The former selection is resolved before the new one is written.
+        runCurrent()
+        assertThat(vm.uiState.value.repositoryPath).isEqualTo(canonicalRepositoryPath("/picked"))
+
+        written.complete(Unit)
+        runCurrent()
+        assertThat(vm.uiState.value.repositoryPath).isEqualTo(canonicalRepositoryPath("/picked"))
+        assertThat(vm.uiState.value.branchName).isEqualTo("main")
+    }
+
+    private fun linkedDirectory(): Pair<String, String> {
+        val directory = temporary.newFolder("target").canonicalFile
+        val link = File(temporary.root, "link")
+        Files.createSymbolicLink(link.toPath(), directory.toPath())
+        return directory.path to link.absolutePath
+    }
+
+    private fun resolvingViewModel(repository: GitRepository, io: CoroutineDispatcher) = WorkspaceViewModel(
+        repository, preferences, FakeCredentialsPreferences(), FakeGitConfigPreferences(), TransferManager(), io
+    )
 
     @Test fun `canonical aliases are rejected by the repository uniqueness rule`() {
         val existing = Repository(localPath = "/repo")

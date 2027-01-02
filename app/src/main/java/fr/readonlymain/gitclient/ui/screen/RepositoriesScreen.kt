@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.Repository
-import fr.readonlymain.gitclient.data.model.canonicalRepositoryPath
 import fr.readonlymain.gitclient.data.model.repositoryLocation
 import fr.readonlymain.gitclient.ui.components.EmptyPage
 import fr.readonlymain.gitclient.ui.components.ObserveUiEvents
@@ -137,7 +136,7 @@ fun RepositoriesScreen(
             repository = repository,
             location = repositoryLocation(repository, storage),
             summary = viewModel.summaries[repository.id],
-            isOpen = openRepository == canonicalRepositoryPath(repository.localPath),
+            isOpen = viewModel.isOpen(repository, openRepository),
             shape = shape,
             onOpen = { onOpen(repository) },
             onEdit = { activeDialog = RepositoryDialogState.Edit(repository) },

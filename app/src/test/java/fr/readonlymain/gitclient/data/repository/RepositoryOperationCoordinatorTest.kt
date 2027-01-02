@@ -1,5 +1,6 @@
 package fr.readonlymain.gitclient.data.repository
 
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -14,7 +15,7 @@ class RepositoryOperationCoordinatorTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test fun `aliases serialize while independent repositories can progress`() = runTest {
-        val coordinator = RepositoryOperationCoordinator()
+        val coordinator = RepositoryOperationCoordinator(UnconfinedTestDispatcher(testScheduler))
         val gate = CompletableDeferred<Unit>()
         val events = mutableListOf<String>()
         val path = temporary.newFolder("repo")
@@ -29,7 +30,7 @@ class RepositoryOperationCoordinatorTest {
     }
 
     @Test fun `cancelled waiter never executes and does not strand the lock`() = runTest {
-        val coordinator = RepositoryOperationCoordinator()
+        val coordinator = RepositoryOperationCoordinator(UnconfinedTestDispatcher(testScheduler))
         val gate = CompletableDeferred<Unit>()
         val path = temporary.root.path
         val first = launch { coordinator.withRepository(path) { gate.await() } }

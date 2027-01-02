@@ -1,5 +1,8 @@
 package fr.readonlymain.gitclient.ui.viewmodel
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import fr.readonlymain.gitclient.R
 import fr.readonlymain.gitclient.data.model.UiText
 import androidx.compose.runtime.getValue
@@ -45,12 +48,20 @@ import javax.inject.Inject
  * @property uiEvent A shared flow that emits [CloneResult] events to notify the UI of operation outcomes.
  */
 @HiltViewModel
-class RepositoriesViewModel @Inject constructor(
+class RepositoriesViewModel internal constructor(
     private val gitRepository: GitRepository,
     private val repositoriesPreferences: RepositoriesPreferences,
     private val credentialsPreferences: CredentialsPreferences,
-    private val transfers: TransferManager
+    private val transfers: TransferManager,
+    private val io: CoroutineDispatcher
 ) : ViewModel() {
+    @Inject
+    constructor(
+        gitRepository: GitRepository,
+        repositoriesPreferences: RepositoriesPreferences,
+        credentialsPreferences: CredentialsPreferences,
+        transfers: TransferManager
+    ) : this(gitRepository, repositoriesPreferences, credentialsPreferences, transfers, Dispatchers.IO)
 
     val repositories: StateFlow<List<Repository>> =
         repositoriesPreferences.repositoriesFlow.catch { error ->
@@ -85,20 +96,32 @@ class RepositoriesViewModel @Inject constructor(
     var summaries by mutableStateOf(emptyMap<String, RepositorySummary>())
         private set
 
+    /** Saved paths that lead elsewhere than they read, such as through a link, and where to. */
+    private var pathAliases by mutableStateOf(emptyMap<String, String>())
+
     private var summaryJob: Job? = null
+
+    /** Whether [repository] is the one in [openPath], which is canonical. */
+    fun isOpen(repository: Repository, openPath: String?) =
+        openPath == (pathAliases[repository.localPath] ?: repository.localPath)
 
     /** Reads what each repository currently holds, one after the other. */
     fun refreshSummaries(repositories: List<Repository>) {
         summaryJob?.cancel()
         summaryJob = viewModelScope.launch {
-            summaries = summaries.filterKeys { id -> repositories.any { it.id == id } }
+            val ids = repositories.mapTo(HashSet()) { it.id }
+            summaries = summaries.filterKeys { it in ids }
+            pathAliases = withContext(io) {
+                buildMap {
+                    repositories.forEach {
+                        val canonical = runCatching { canonicalRepositoryPath(it.localPath) }.getOrNull()
+                        if (canonical != null && canonical != it.localPath) put(it.localPath, canonical)
+                    }
+                }
+            }
             repositories.forEach { repository ->
                 val summary = try {
-                    val path = repository.localPath
-                    val branch = gitRepository.getCurrentBranch(path).getOrThrow()
-                    // A branch without a remote has nothing to push or pull.
-                    val (ahead, behind) = gitRepository.getTrackingStatus(path, branch).getOrDefault(0 to 0)
-                    RepositorySummary(branch, ahead, behind, gitRepository.getRepoStatus(path).changedFiles.size)
+                    gitRepository.readSummary(repository.localPath).getOrNull()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -230,10 +253,18 @@ class RepositoriesViewModel @Inject constructor(
             try {
                 val selectedRepo = repositoriesPreferences.selectedRepoFlow.first()
 
+                // Resolved before any file goes, and only if the answer is needed.
+                val canonical = if (deleteFiles || selectedRepo != null && selectedRepo != repo.localPath) {
+                    withContext(io) { canonicalRepositoryPath(repo.localPath) }
+                } else repo.localPath
+                val wasSelected = selectedRepo != null &&
+                    (selectedRepo == repo.localPath || withContext(io) { canonicalRepositoryPath(selectedRepo) } == canonical)
+
                 if (deleteFiles) {
-                    val root = java.io.File(canonicalRepositoryPath(repo.localPath)).toPath()
-                    val nested = repositoriesPreferences.repositoriesFlow.first().filter {
-                        it.id != repo.id && java.io.File(canonicalRepositoryPath(it.localPath)).toPath().startsWith(root)
+                    val others = repositoriesPreferences.repositoriesFlow.first().filter { it.id != repo.id }
+                    val nested = withContext(io) {
+                        val root = java.io.File(canonical).toPath()
+                        others.filter { java.io.File(canonicalRepositoryPath(it.localPath)).toPath().startsWith(root) }
                     }
                     require(nested.isEmpty()) {
                         "The folder also contains ${nested.joinToString { it.name }}"
@@ -243,7 +274,7 @@ class RepositoriesViewModel @Inject constructor(
 
                 repositoriesPreferences.deleteRepository(repo.id)
 
-                if (selectedRepo != null && canonicalRepositoryPath(repo.localPath) == canonicalRepositoryPath(selectedRepo)) {
+                if (wasSelected) {
                     repositoriesPreferences.resetSelectedRepo()
                 }
             } catch (e: Exception) {
