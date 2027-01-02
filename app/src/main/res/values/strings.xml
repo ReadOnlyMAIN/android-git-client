@@ -289,7 +289,10 @@
         <item quantity="other">Delete %1$d branches?</item>
     </plurals>
     <string name="only_on_remote_warning">%1$s only exists on %2$s: it will be removed from the server.</string>
-    <string name="branches_deleted">%1$d branches deleted</string>
+    <plurals name="branches_deleted">
+        <item quantity="one">%1$d branch deleted</item>
+        <item quantity="other">%1$d branches deleted</item>
+    </plurals>
     <string name="merge_into_current">Merge into current branch</string>
     <string name="merge_fast_forward_explanation">Create a merge commit only when needed.</string>
     <string name="merge_commit_always_explanation">Keep the branch visible in the history.</string>
@@ -471,8 +474,14 @@
     <string name="merge_delete_conflicts">Not before the conflicts are resolved</string>
     <string name="switching_to">Switching to %1$s</string>
     <string name="deleting_branch">Deleting %1$s</string>
-    <string name="deleting_branches">Deleting %1$d branches</string>
+    <plurals name="deleting_branches">
+        <item quantity="one">Deleting %1$d branch</item>
+        <item quantity="other">Deleting %1$d branches</item>
+    </plurals>
     <string name="merging">Merging %1$s</string>
     <string name="discarding_file">Discarding %1$s</string>
-    <string name="discarding_files">Discarding %1$d files</string>
+    <plurals name="discarding_files">
+        <item quantity="one">Discarding %1$d file</item>
+        <item quantity="other">Discarding %1$d files</item>
+    </plurals>
 </resources>

@@ -583,12 +583,12 @@ class WorkspaceViewModel @Inject constructor(
                 Result.failure(Exception("$name: ${error.localizedMessage}", error))
             } ?: Result.success(Unit)
             refreshAfterOperation(result) { refresh(path, generation) }
-            events.send(UiEvent.Success(UiText.Res(R.string.branches_deleted, branches.size)))
+            events.send(UiEvent.Success(UiText.Plural(R.plurals.branches_deleted, branches.size)))
         }
         track(
             job,
             branches.singleOrNull()?.let { UiText.Res(R.string.deleting_branch, it.name) }
-                ?: UiText.Res(R.string.deleting_branches, branches.size)
+                ?: UiText.Plural(R.plurals.deleting_branches, branches.size)
         )
     }
 
@@ -753,7 +753,7 @@ class WorkspaceViewModel @Inject constructor(
         track(
             job,
             request.files.singleOrNull()?.let { UiText.Res(R.string.discarding_file, it.substringAfterLast('/')) }
-                ?: UiText.Res(R.string.discarding_files, request.files.size)
+                ?: UiText.Plural(R.plurals.discarding_files, request.files.size)
         )
     }
 

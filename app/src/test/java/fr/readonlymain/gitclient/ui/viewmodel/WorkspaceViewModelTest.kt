@@ -103,6 +103,19 @@ class WorkspaceViewModelTest {
     }
 
     @Test
+    fun `deleting one ticked branch reports it in the singular`() = runTest {
+        fakeRepoPrefs.saveSelectedRepo(testRepo.localPath)
+        runCurrent()
+
+        viewModel.uiEvent.test {
+            viewModel.onBranchesDeleted(listOf(Branch("old", isLocal = true, isRemote = false)), forceDelete = false)
+
+            assertThat((awaitItem() as UiEvent.Success).message)
+                .isEqualTo(UiText.Plural(R.plurals.branches_deleted, 1))
+        }
+    }
+
+    @Test
     fun `picking blocks takes a file in part until all or none are picked`() = runTest {
         fakeRepository.statusToReturn = mapOf("unstaged" to setOf("a.gd"), "staged" to emptySet())
         fakeRepository.diffToReturn = FileDiff(
