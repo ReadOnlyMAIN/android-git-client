@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import fr.readonlymain.gitclient.R
+import fr.readonlymain.gitclient.ui.components.DialogSystemBars
 import fr.readonlymain.gitclient.data.model.DiffSource
 import fr.readonlymain.gitclient.ui.components.workspace.ChangesPanel
 import fr.readonlymain.gitclient.ui.components.workspace.CommitField
@@ -79,6 +80,7 @@ fun CommitScreen(
         onDismissRequest = back,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        DialogSystemBars()
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
