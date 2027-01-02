@@ -293,7 +293,6 @@
     <string name="merge_into_current">Merge into current branch</string>
     <string name="merge_fast_forward_explanation">Create a merge commit only when needed.</string>
     <string name="merge_commit_always_explanation">Keep the branch visible in the history.</string>
-    <string name="merge_squash">Squash</string>
     <string name="merge_squash_explanation">Bring the changes in, ready to commit.</string>
     <string name="merge_action">Merge</string>
     <string name="merged">%1$s merged into %2$s</string>
