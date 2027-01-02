@@ -9,6 +9,10 @@ import org.eclipse.jgit.transport.http.HttpConnectionFactory
 import java.io.IOException
 import java.net.Proxy
 import java.net.URL
+import java.security.SecureRandom
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.KeyManager
+import javax.net.ssl.TrustManager
 
 /** Validate rewritten URLs too, and never forward an authenticated HTTP request across origins. */
 internal fun safeGitTransport(ssh: SshSessionFactory) = TransportConfigCallback { transport ->
@@ -26,14 +30,23 @@ internal fun safeGitTransport(ssh: SshSessionFactory) = TransportConfigCallback 
             }
             override fun create(url: URL): HttpConnection {
                 check(url)
-                return delegate.create(url)
+                return VerifiedHttpConnection(delegate.create(url))
             }
             override fun create(url: URL, proxy: Proxy): HttpConnection {
                 check(url)
-                return delegate.create(url, proxy)
+                return VerifiedHttpConnection(delegate.create(url, proxy))
             }
         }
     }
+}
+
+/**
+ * JGit replaces the platform TLS checks when a Git configuration sets `http.sslVerify=false`.
+ * Ignoring those two calls keeps the certificate and the host name verified.
+ */
+private class VerifiedHttpConnection(delegate: HttpConnection) : HttpConnection by delegate {
+    override fun configure(km: Array<KeyManager>?, tm: Array<TrustManager>?, random: SecureRandom?) = Unit
+    override fun setHostnameVerifier(hostnameverifier: HostnameVerifier?) = Unit
 }
 
 internal fun sameOrigin(first: URL, second: URL): Boolean =
