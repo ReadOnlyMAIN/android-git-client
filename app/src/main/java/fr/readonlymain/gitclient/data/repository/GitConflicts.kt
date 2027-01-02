@@ -30,9 +30,6 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 
-private const val MAX_TEXT_BYTES = 1_000_000
-private const val MAX_PREVIEW_BYTES = 20_000_000
-
 /** What is needed to bring a conflict back after it was settled here. */
 @Serializable
 private data class Saved(

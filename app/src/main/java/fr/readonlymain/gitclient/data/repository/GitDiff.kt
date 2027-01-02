@@ -33,18 +33,23 @@ import org.eclipse.jgit.treewalk.filter.PathFilter
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 
-private const val MAX_DIFF_FILE_BYTES = 1_000_000
-private const val MAX_PREVIEW_BYTES = 20_000_000
+/** The largest file read as text: diffed line by line or split into blocks of a conflict. */
+internal const val MAX_TEXT_BYTES = 1_000_000
+/** The largest file whose content is loaded to be shown. This does not limit what can be saved. */
+internal const val MAX_PREVIEW_BYTES = 20_000_000
 private const val CONTEXT_LINES = 3
 
-/** A file as one side of a comparison holds it. [read] gives it as Git would store it. */
-private class Content(val mode: FileMode, val size: Long, val read: () -> ByteArray)
+/**
+ * A file as one side of a comparison holds it. [read] gives it as Git would store it, or null if it
+ * holds more bytes than asked for, which can happen to a file changed since [size] was taken.
+ */
+private class Content(val mode: FileMode, val size: Long, val read: (limit: Int) -> ByteArray?)
 
 internal fun Git.readDiff(path: String, source: DiffSource): FileDiff {
     val (old, new) = repository.sidesOf(path, source)
-    if (listOfNotNull(old, new).any { it.size > MAX_DIFF_FILE_BYTES }) return preview(old, new)
-    val oldBytes = old?.read?.invoke()
-    val newBytes = new?.read?.invoke()
+    if (listOfNotNull(old, new).any { it.size > MAX_TEXT_BYTES }) return preview(old, new)
+    val oldBytes = old?.let { it.read(MAX_TEXT_BYTES) ?: return preview(old, new) }
+    val newBytes = new?.let { it.read(MAX_TEXT_BYTES) ?: return preview(old, new) }
     if (listOfNotNull(oldBytes, newBytes).any { RawText.isBinary(it) }) return preview(old, new)
 
     val before = RawText(oldBytes ?: ByteArray(0))
@@ -64,7 +69,7 @@ internal fun Git.readDiff(path: String, source: DiffSource): FileDiff {
 
 private fun preview(old: Content?, new: Content?): FileDiff {
     fun version(content: Content) =
-        FileVersion(content.size, if (content.size <= MAX_PREVIEW_BYTES) content.read() else null)
+        FileVersion(content.size, if (content.size <= MAX_PREVIEW_BYTES) content.read(MAX_PREVIEW_BYTES) else null)
     return FileDiff(binary = true, before = old?.let(::version), after = new?.let(::version))
 }
 
@@ -192,14 +197,17 @@ internal fun Git.stageBlocks(selections: Map<String, BlockSelection>) {
     val repo = repository
     val prepared = selections.map { (path, selection) ->
         val (old, new) = repo.sidesOf(path, DiffSource.Changes)
-        val oldBytes = old?.read?.invoke()
-        val newBytes = new?.read?.invoke()
-        if (!canSplit(path, old, new) || versionOf(oldBytes!!, newBytes!!) != selection.version) {
+        // Blocks are only offered for text: a side grown beyond that has changed since.
+        val oldBytes = old?.read?.invoke(MAX_TEXT_BYTES)
+        val newBytes = new?.read?.invoke(MAX_TEXT_BYTES)
+        if (!canSplit(path, old, new) || oldBytes == null || newBytes == null ||
+            versionOf(oldBytes, newBytes) != selection.version
+        ) {
             throw GitOperationException(
                 GitFailureKind.REJECTED, "$path changed since its blocks were picked: review them again"
             )
         }
-        Triple(path, new!!.mode, applyBlocks(oldBytes, newBytes, selection.blocks))
+        Triple(path, new.mode, applyBlocks(oldBytes, newBytes, selection.blocks))
     }
     val blobs = repo.newObjectInserter().use { inserter ->
         prepared.map { (path, mode, bytes) -> Triple(path, mode, inserter.insert(Constants.OBJ_BLOB, bytes)) }
@@ -246,10 +254,11 @@ private fun Repository.stored(mode: FileMode, id: ObjectId): Content {
     // A submodule is recorded as the commit it points to, which is not in this repository.
     if (mode == FileMode.GITLINK) {
         val text = "Subproject commit ${id.name}\n".toByteArray()
-        return Content(mode, text.size.toLong()) { text }
+        return Content(mode, text.size.toLong()) { limit -> text.takeIf { it.size <= limit } }
     }
     val size = newObjectReader().use { it.getObjectSize(id, Constants.OBJ_BLOB) }
-    return Content(mode, size) { open(id, Constants.OBJ_BLOB).getCachedBytes(MAX_PREVIEW_BYTES) }
+    // A stored object does not change, so its size is enough to honour the limit.
+    return Content(mode, size) { limit -> if (size > limit) null else open(id, Constants.OBJ_BLOB).getCachedBytes(limit) }
 }
 
 private fun Repository.inTree(commit: ObjectId?, path: String): Content? {
@@ -279,8 +288,9 @@ private fun Repository.inWorkTree(path: String): Content? {
         null
     }
     val (mode, size) = visit { mode, file -> mode to file.entryContentLength } ?: return null
-    return Content(mode, size) {
-        checkNotNull(visit { _, file -> file.openEntryStream().use { it.readBytes() } })
+    return Content(mode, size) { limit ->
+        val bytes = checkNotNull(visit { _, file -> file.openEntryStream().use { it.readNBytes(limit + 1) } })
+        bytes.takeIf { it.size <= limit }
     }
 }
 
