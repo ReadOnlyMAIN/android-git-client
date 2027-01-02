@@ -1,6 +1,7 @@
 package fr.readonlymain.gitclient.data.repository
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
@@ -64,8 +65,12 @@ internal class FileSwap private constructor(private val target: Path, private va
                 if (prepared != null && Files.isRegularFile(target, NOFOLLOW_LINKS) &&
                     Files.isRegularFile(prepared, NOFOLLOW_LINKS)
                 ) {
-                    // Shared storage may not support permissions.
-                    runCatching { Files.setPosixFilePermissions(prepared, Files.getPosixFilePermissions(target)) }
+                    try {
+                        Files.setPosixFilePermissions(prepared, Files.getPosixFilePermissions(target))
+                    } catch (_: IOException) {
+                        // Shared storage may not support permissions.
+                    } catch (_: UnsupportedOperationException) {
+                    }
                 }
                 Files.move(target, aside, ATOMIC_MOVE)
             }
