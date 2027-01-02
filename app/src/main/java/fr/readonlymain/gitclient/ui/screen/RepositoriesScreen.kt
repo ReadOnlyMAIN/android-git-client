@@ -153,7 +153,7 @@ fun RepositoriesScreen(
     val content = @Composable {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                ScreenTitle(title, subtitle, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp))
+                ScreenTitle(title, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), subtitle)
                 if (!hasManageStoragePermission) {
                     EmptyPage(
                         R.drawable.ic_filled_folder,
