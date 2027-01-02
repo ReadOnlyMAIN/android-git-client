@@ -368,6 +368,37 @@ class GitConflictsTest {
         assertThat(file.length()).isEqualTo(content)
     }
 
+    @Test fun `additions and deletions on both sides are listed together`() = runTest {
+        val fixture = GitTestFixture(temporary.root)
+        val directory = fixture.repository("several")
+        fun write(name: String, text: String) = File(directory, name).writeText(text)
+        Git.open(directory).use { git ->
+            write("removed.txt", "base\n")
+            fixture.commit(git, "base")
+            git.checkout().setCreateBranch(true).setName("feature").call()
+            write("added.txt", "theirs\n")
+            write("file.txt", "theirs\n")
+            git.rm().addFilepattern("removed.txt").call()
+            fixture.commit(git, "theirs")
+            git.checkout().setName("trunk").call()
+            write("added.txt", "ours\n")
+            write("file.txt", "ours\n")
+            write("removed.txt", "ours\n")
+            fixture.commit(git, "ours")
+            git.repository.config.apply {
+                setString("user", null, "name", "Test")
+                setString("user", null, "email", "test@example.invalid")
+            }
+            git.merge().include(git.repository.resolve("feature")).call()
+        }
+
+        val files = state(directory).unresolved
+
+        assertThat(files.map { it.path }).containsExactly("added.txt", "file.txt", "removed.txt").inOrder()
+        assertThat(files.map { it.blocks }).containsExactly(1, 1, 0).inOrder()
+        assertThat(files.map { it.deleted }).containsExactly(false, false, true).inOrder()
+    }
+
     @Test fun `a folder put where a conflicted file was is not deleted`() = runTest {
         val directory = conflicted()
         val file = File(directory, "player.gd")

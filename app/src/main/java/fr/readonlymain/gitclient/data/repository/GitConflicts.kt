@@ -83,10 +83,15 @@ private fun Repository.save(journal: Journal) {
     }
 }
 
-private fun DirCache.entriesOf(path: String) =
-    (0 until entryCount).map(::getEntry).filter { it.pathString == path }
+/** The index is sorted by path: its entries for [path], all stages together, are found directly. */
+private fun DirCache.entriesOf(path: String): List<DirCacheEntry> {
+    val first = findEntry(path)
+    return if (first < 0) emptyList() else (first until nextEntry(first)).map(::getEntry)
+}
 
-private fun Repository.stagesOf(path: String) = readDirCache().entriesOf(path).filter { it.stage != 0 }
+private fun DirCache.stagesOf(path: String) = entriesOf(path).filter { it.stage != 0 }
+
+private fun Repository.stagesOf(path: String) = readDirCache().stagesOf(path)
 
 private fun DirCacheEntry.toStage() = Stage(stage, fileMode.bits, objectId.name)
 
@@ -201,8 +206,11 @@ internal fun Git.readMergeState(): MergeState? {
         .takeWhile { !it.startsWith("Conflicts:") }
         .filterNot { it.startsWith("#") }
         .joinToString("\n").trim()
-    val unresolved = status().call().conflicting.sorted().map { path ->
-        val stages = repo.stagesOf(path)
+    val conflicting = status().call().conflicting.sorted()
+    // Read once for all of them, after the status: reading it again for each path is slow.
+    val index = repo.readDirCache()
+    val unresolved = conflicting.map { path ->
+        val stages = index.stagesOf(path)
         val ours = stages.find { it.stage == 2 }
         val theirs = stages.find { it.stage == 3 }
         val whole = needsWholeVersion(ours, theirs, repo)
