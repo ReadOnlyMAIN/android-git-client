@@ -153,7 +153,7 @@ private fun Resolver(
             val total = content.blocks.size
             if (total > 0) {
                 Text(
-                    stringResource(R.string.conflicts_in_file, view.choices.size, total),
+                    pluralStringResource(R.plurals.conflicts_in_file, total, view.choices.size, total),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )

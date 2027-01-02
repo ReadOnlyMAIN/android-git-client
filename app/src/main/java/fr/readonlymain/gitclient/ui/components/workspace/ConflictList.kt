@@ -99,7 +99,7 @@ fun ConflictList(
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = spacedBy(6.dp)) {
                     Text(stringResource(R.string.conflicts), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        stringResource(R.string.conflicts_resolved, resolved.size, total),
+                        pluralStringResource(R.plurals.conflicts_resolved, total, resolved.size, total),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     LinearProgressIndicator(
