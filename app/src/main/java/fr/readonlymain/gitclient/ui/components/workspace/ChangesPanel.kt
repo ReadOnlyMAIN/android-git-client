@@ -47,6 +47,7 @@ import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -91,9 +92,9 @@ fun ChangesPanel(
 ) = key(state.repositoryPath) {
     val query = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState() }
     // Bits of FileChange ordinals, which saved state can hold as is.
-    var kindMask by rememberSaveable { mutableStateOf(0) }
+    var kindMask by rememberSaveable { mutableIntStateOf(0) }
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
-    var collapsed by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var collapsed by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
     val motion = MaterialTheme.motionScheme
     val status = state.status
@@ -188,9 +189,8 @@ fun ChangesPanel(
                                 ) { row ->
                                     when (row) {
                                         is ChangeRow.Folder -> FolderRow(row, checked, state, onFilesChecked) {
-                                            collapsed = ArrayList(
+                                            collapsed =
                                                 if (row.expanded) collapsed + row.path else collapsed - row.path
-                                            )
                                         }
 
                                         is ChangeRow.File -> FileRow(
